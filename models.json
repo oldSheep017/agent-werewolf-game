@@ -1,0 +1,85 @@
+{
+  "provider": "siliconflow",
+  "agents": [
+    {
+      "id": "deepseek",
+      "brand": "deepseek",
+      "label": "DeepSeek V4 Flash",
+      "modelId": "deepseek-ai/DeepSeek-V4-Flash",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T17:05:44.566Z"
+    },
+    {
+      "id": "qwen",
+      "brand": "qwen",
+      "label": "Qwen 3.6 · 35B",
+      "modelId": "Qwen/Qwen3.6-35B-A3B",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T17:05:44.567Z"
+    },
+    {
+      "id": "glm",
+      "brand": "glm",
+      "label": "GLM 4.5 Air",
+      "modelId": "zai-org/GLM-4.5-Air",
+      "jsonMode": false,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T17:05:44.567Z"
+    },
+    {
+      "id": "kimi",
+      "brand": "kimi",
+      "label": "Kimi K2.6",
+      "modelId": "Pro/moonshotai/Kimi-K2.6",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T17:05:44.567Z"
+    },
+    {
+      "id": "longcat",
+      "brand": "longcat",
+      "label": "LongCat 2.0",
+      "modelId": "meituan-longcat/LongCat-2.0",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T18:59:59.956Z"
+    },
+    {
+      "id": "hunyuan",
+      "brand": "hunyuan",
+      "label": "混元 A13B",
+      "modelId": "tencent/Hunyuan-A13B-Instruct",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T17:05:44.567Z"
+    },
+    {
+      "id": "ling",
+      "brand": "ling",
+      "label": "Ling mini 2.0",
+      "modelId": "inclusionAI/Ling-mini-2.0",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-26T17:05:44.567Z"
+    }
+  ],
+  "excluded": [
+    {
+      "modelId": "stepfun-ai/Step-3.5-Flash",
+      "reason": "复杂技能请求在 500 输出 Token 内未返回行动正文，已从新局默认池移除。"
+    },
+    {
+      "modelId": "ByteDance-Seed/Seed-OSS-36B-Instruct",
+      "reason": "本次配置未返回行动正文，不读取推理通道作为行动。"
+    }
+  ]
+}

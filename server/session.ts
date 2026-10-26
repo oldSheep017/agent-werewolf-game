@@ -6,6 +6,7 @@ import {
   type Mode,
   type State,
 } from "./engine";
+import type { AgentSpec } from "../shared/agents";
 import { config, demoProvider, modelProvider, type Provider } from "./provider";
 export class Session {
   game: Game;
@@ -25,8 +26,9 @@ export class Session {
     limits = { rounds: 8, calls: 120 },
     private provider?: Provider,
     private persist: (s: Session) => void = () => {},
+    pool?: readonly AgentSpec[],
   ) {
-    this.game = new Game(mode, limits);
+    this.game = new Game(mode, limits, pool);
     this.commit();
   }
   commit() {
@@ -45,7 +47,18 @@ export class Session {
       running: this.running,
       inFlight: this.inFlight,
       pending: !!this.pending,
-      error: this.error,
+      error:
+        i !== this.frames.length - 1
+          ? null
+          : !this.error
+            ? null
+            : god
+              ? this.error
+              : this.error.includes("超时")
+                ? "模型请求超时，已暂停，可重试当前行动。"
+                : /HTTP \d{3}/.test(this.error)
+                  ? `模型接口异常（${this.error.match(/HTTP \d{3}/)![0]}），已暂停，可重试。`
+                  : "当前玩家请求失败或行动格式不合法，已暂停。可重试，详情见上帝视角。",
       liveId: this.game.s.id,
     };
   }
@@ -149,7 +162,23 @@ export class Session {
           return;
         }
         s.usage.calls++;
+        const agent = s.players.find((p) => p.id === task.playerId)?.agent;
+        const modelId =
+          s.mode === "model"
+            ? (agent?.modelId ?? process.env.MODEL_ID ?? "unknown")
+            : "demo";
+        const per = ((s.usage.byModel ??= {})[modelId] ??= {
+          calls: 0,
+          failures: 0,
+          elapsedMs: 0,
+          inputTokens: 0,
+          outputTokens: 0,
+          unknownUsage: 0,
+        });
+        per.calls++;
         const audit: Audit = {
+          modelId: s.mode === "model" ? modelId : undefined,
+          agentId: agent?.id,
           atEvent: s.events.length,
           playerId: task.playerId,
           kind: task.kind,
@@ -158,20 +187,26 @@ export class Session {
         };
         const started = Date.now();
         let action: unknown;
+        let outputError: string | undefined;
         try {
           const reply = await (
             this.provider ?? (s.mode === "demo" ? demoProvider : modelProvider)
-          )(packet, this.abort.signal, correction);
+          )(packet, this.abort.signal, correction, agent);
           if (this.closed) return;
           audit.elapsedMs = reply.elapsedMs;
           audit.inputTokens = reply.inputTokens;
           audit.outputTokens = reply.outputTokens;
           s.usage.elapsedMs += reply.elapsedMs;
+          per.elapsedMs += reply.elapsedMs;
+          per.inputTokens += reply.inputTokens ?? 0;
+          per.outputTokens += reply.outputTokens ?? 0;
           if (
             reply.inputTokens === undefined ||
             reply.outputTokens === undefined
-          )
+          ) {
             s.usage.unknownUsage++;
+            per.unknownUsage++;
+          }
           s.usage.inputTokens += reply.inputTokens ?? 0;
           s.usage.outputTokens += reply.outputTokens ?? 0;
           const c = config();
@@ -186,15 +221,21 @@ export class Session {
                 reply.outputTokens * c.outputPrice) /
               1e6;
           action = reply.action;
+          outputError = reply.outputError;
         } catch (e) {
           if (this.closed) return;
           audit.elapsedMs = Date.now() - started;
           s.usage.elapsedMs += audit.elapsedMs;
+          per.elapsedMs += audit.elapsedMs;
+          per.unknownUsage++;
+          per.failures++;
           s.usage.unknownUsage++;
           const reason = e instanceof Error ? e.message : "请求失败";
           // Do not store provider body, headers or credentials in errors.
           audit.error =
-            reason.includes("HTTP") || reason.includes("配置")
+            reason.includes("HTTP") ||
+            reason.includes("配置") ||
+            reason.includes("超时")
               ? reason.slice(0, 120)
               : "请求失败或超时，请检查本机网络及模型配置";
           s.audits.push(audit);
@@ -205,10 +246,12 @@ export class Session {
           return;
         }
         try {
+          if (outputError) throw new Error(outputError);
           g.validate(action, task);
         } catch (e) {
           correction = e instanceof Error ? e.message : "行动格式不合法";
           audit.error = correction;
+          per.failures++;
           s.audits.push(audit);
           s.usage.failures++;
           this.commit();

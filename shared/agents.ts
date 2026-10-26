@@ -1,0 +1,47 @@
+export const BRANDS = {
+  longcat: {
+    name: "LongCat · 美团",
+    icon: "longcat-color",
+    background: "#fff3df",
+  },
+  openai: { name: "ChatGPT", icon: "openai", background: "#e6f3ef" },
+  claude: { name: "Claude", icon: "claude-color", background: "#fbecdf" },
+  gemini: { name: "Gemini", icon: "gemini-color", background: "#f0efff" },
+  deepseek: { name: "DeepSeek", icon: "deepseek-color", background: "#e8efff" },
+  qwen: { name: "通义千问", icon: "qwen-color", background: "#f1eaff" },
+  doubao: { name: "豆包", icon: "doubao-color", background: "#fff0e6" },
+  glm: { name: "GLM · 智谱", icon: "zhipu-color", background: "#eef2ff" },
+  kimi: { name: "Kimi", icon: "kimi-color", background: "#f4f4f0" },
+  stepfun: { name: "阶跃星辰", icon: "stepfun-color", background: "#e9f4ff" },
+  hunyuan: { name: "腾讯混元", icon: "hunyuan-color", background: "#eef3ff" },
+  ling: { name: "Ling · 蚂蚁百灵", icon: "ling-color", background: "#fff0f1" },
+} as const;
+export type BrandId = keyof typeof BRANDS;
+export type AgentSpec = {
+  id: string;
+  brand: BrandId;
+  label: string;
+  modelId: string | null;
+  jsonMode: boolean;
+  enableThinking?: boolean;
+  provider?: "siliconflow" | "demo";
+  verifiedAt?: string;
+};
+export const LEGACY_BRANDS: BrandId[] = [
+  "openai",
+  "claude",
+  "gemini",
+  "deepseek",
+  "qwen",
+  "doubao",
+];
+export const DEMO_AGENTS: AgentSpec[] = (
+  ["deepseek", "qwen", "glm", "kimi", "longcat", "hunyuan", "ling"] as BrandId[]
+).map((brand) => ({
+  id: `demo-${brand}`,
+  brand,
+  label: BRANDS[brand].name,
+  modelId: null,
+  jsonMode: false,
+  provider: "demo",
+}));

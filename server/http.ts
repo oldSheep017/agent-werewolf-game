@@ -11,6 +11,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Session } from "./session";
 import { RULES, view, type State } from "./engine";
 import { config } from "./provider";
+import { modelPool } from "./catalog";
 const validId = (id: string) => /^[a-f0-9-]{36}$/.test(id);
 export function createApi(dataDir: string) {
   mkdirSync(dataDir, { recursive: true });
@@ -24,11 +25,14 @@ export function createApi(dataDir: string) {
     );
     renameSync(file + ".tmp", file);
   }
+  const defaultMode =
+    config().ready && modelPool().length >= 6 ? "model" : "demo";
   let session = new Session(
-    "demo",
+    defaultMode,
     { rounds: 8, calls: 120 },
     undefined,
     persist,
+    defaultMode === "model" ? modelPool() : undefined,
   );
   const send = (res: ServerResponse, status: number, data: unknown) => {
     res.writeHead(status, {
@@ -163,8 +167,18 @@ export function createApi(dataDir: string) {
           calls > 200
         )
           throw new Error("轮数范围 1—12，请求预算范围 1—200");
+        const pool = b.mode === "model" ? modelPool() : undefined;
+        if (b.mode === "model" && (!pool || pool.length < 6))
+          throw new Error("真实模式需要至少六个不同模型，请检查 models.json");
+        const next = new Session(
+          b.mode,
+          { rounds, calls },
+          undefined,
+          persist,
+          pool,
+        );
         session.close();
-        session = new Session(b.mode, { rounds, calls }, undefined, persist);
+        session = next;
         send(res, 200, { id: session.game.s.id });
         return true;
       }

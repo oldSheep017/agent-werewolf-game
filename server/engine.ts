@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { DEMO_AGENTS, BRANDS, type AgentSpec } from "../shared/agents";
 
 export type Role = "wolf" | "seer" | "witch" | "villager";
 export type Mode = "demo" | "model";
@@ -89,7 +90,12 @@ export const RULES = [
     "普通观战只显示公开事件；上帝视角可看身份、私有情报、夜间行动和策略摘要（模型自述，不代表事实）。死亡玩家停止接收新情报。回放严格按当时事件展示，结束后的身份揭晓不会提前出现。演示模式是规则机器人，不是真实 AI。",
   ],
 ];
-export type Player = (typeof CAST)[number] & { role: Role; alive: boolean };
+export type Player = (typeof CAST)[number] & {
+  role: Role;
+  alive: boolean;
+  seat?: number;
+  agent?: AgentSpec;
+};
 export type Task = { kind: Kind; playerId: string; runoff?: boolean };
 export type Action = {
   type: Kind;
@@ -108,7 +114,16 @@ export type Event = {
   playerId?: string;
   data?: unknown;
 };
+export type ModelUsage = {
+  calls: number;
+  failures: number;
+  elapsedMs: number;
+  inputTokens: number;
+  outputTokens: number;
+  unknownUsage: number;
+};
 export type Usage = {
+  byModel?: Record<string, ModelUsage>;
   calls: number;
   failures: number;
   elapsedMs: number;
@@ -119,6 +134,8 @@ export type Usage = {
   costAvailable: boolean;
 };
 export type Audit = {
+  modelId?: string;
+  agentId?: string;
   atEvent: number;
   playerId: string;
   kind: Kind;
@@ -155,7 +172,14 @@ export type State = {
   audits: Audit[];
 };
 export type Packet = {
-  player: { id: string; name: string; role: Role; style: string };
+  player: {
+    id: string;
+    name: string;
+    role: Role;
+    style: string;
+    agentId?: string;
+    modelId?: string;
+  };
   teammates?: { id: string; name: string }[];
   round: number;
   stage: Stage;
@@ -180,9 +204,37 @@ export function visible(e: Event, id: string) {
     (Array.isArray(e.audience) && e.audience.includes(id))
   );
 }
+function shuffle<T>(items: readonly T[]): T[] {
+  const list = [...items];
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
 export class Game {
   s: State;
-  constructor(mode: Mode = "demo", limits = { rounds: 8, calls: 120 }) {
+  constructor(
+    mode: Mode = "demo",
+    limits = { rounds: 8, calls: 120 },
+    pool: readonly AgentSpec[] = DEMO_AGENTS,
+  ) {
+    if (
+      pool.length < 6 ||
+      new Set(pool.map((a) => a.id)).size !== pool.length ||
+      new Set(pool.map((a) => a.brand)).size !== pool.length ||
+      pool.some((a) => !(a.brand in BRANDS))
+    )
+      throw new Error("Agent 池不足六个或有重复 / 无对应头像");
+    if (
+      mode === "model" &&
+      pool !== DEMO_AGENTS &&
+      (pool.some((a) => !a.modelId) ||
+        new Set(pool.map((a) => a.modelId)).size !== pool.length)
+    )
+      throw new Error("真实模型池必须具有不同模型 ID");
+    const picked = shuffle(pool).slice(0, 6);
+    const personas = shuffle(CAST);
     const roles: Role[] = [
       "wolf",
       "wolf",
@@ -201,7 +253,14 @@ export class Game {
       mode,
       round: 0,
       stage: "ready",
-      players: CAST.map((p, i) => ({ ...p, role: roles[i], alive: true })),
+      players: personas.map((p, i) => ({
+        ...p,
+        id: `p${i + 1}`,
+        seat: i + 1,
+        agent: { ...picked[i] },
+        role: roles[i],
+        alive: true,
+      })),
       events: [],
       tasks: [],
       night: { victim: null, wolfVotes: {}, potion: "none", poison: null },
@@ -213,6 +272,7 @@ export class Game {
       result: null,
       limits,
       usage: {
+        byModel: {},
         calls: 0,
         failures: 0,
         elapsedMs: 0,
@@ -320,7 +380,14 @@ export class Game {
       targets = s.candidates.filter((id) => id !== p.id);
     if (task.kind === "speak" || task.kind === "wolfDiscuss") targets = [];
     const packet: Packet = {
-      player: { id: p.id, name: p.name, role: p.role, style: p.style },
+      player: {
+        id: p.id,
+        name: p.name,
+        role: p.role,
+        style: p.style,
+        agentId: p.agent?.id,
+        modelId: p.agent?.modelId ?? undefined,
+      },
       round: s.round,
       stage: s.stage,
       roster: s.players.map(({ id, name, alive }) => ({ id, name, alive })),
@@ -354,8 +421,23 @@ export class Game {
     const a = action as Action,
       p = this.packet(task);
     const allowed = ["type", "targetId", "text", "potion", "strategySummary"];
-    if (Object.keys(a).some((k) => !allowed.includes(k)))
-      throw new Error("出现未允许的行动字段");
+    const extra = Object.keys(a).filter((k) => !allowed.includes(k));
+    if (extra.length) {
+      const fields =
+        task.kind === "speak" || task.kind === "wolfDiscuss"
+          ? "type、text、strategySummary"
+          : task.kind === "potion"
+            ? "type、potion、targetId、strategySummary"
+            : "type、targetId、strategySummary";
+      throw new Error(
+        `未允许字段：${extra
+          .slice(0, 5)
+          .map((k) => k.slice(0, 24))
+          .join(
+            "、",
+          )}。本次只允许 ${fields}，返回行动值，不要返回 schema 或包装对象`,
+      );
+    }
     if (a.type !== task.kind) throw new Error("行动类型不属于当前阶段");
     if (
       typeof a.strategySummary !== "string" ||
@@ -396,7 +478,9 @@ export class Game {
           !(a.targetId === null && p.task.allowAbstain) &&
           !p.task.legalTargets.includes(a.targetId!)
         )
-          throw new Error("目标非法");
+          throw new Error(
+            `目标非法：targetId收到${typeof a.targetId === "string" ? JSON.stringify(a.targetId).slice(0, 60) : typeof a.targetId}。只允许实际座位ID ${JSON.stringify([...p.task.legalTargets, ...(p.task.allowAbstain ? [null] : [])])}；不可填写名字、enum或对象`,
+          );
       }
     }
   }
@@ -601,7 +685,7 @@ export function view(s: State, god = false) {
     stage: s.stage,
     result: s.result,
     limits: s.limits,
-    usage: s.usage,
+    usage: { ...s.usage, byModel: god || reveal ? s.usage.byModel : undefined },
     players: s.players.map(({ role, ...p }) => ({
       ...p,
       ...(god || reveal ? { role } : {}),

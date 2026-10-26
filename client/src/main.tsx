@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { view, Role, Event, Audit } from "../../server/engine";
 import "./style.css";
+import { BRANDS, LEGACY_BRANDS, type AgentSpec } from "../../shared/agents";
 type View = ReturnType<typeof view> & {
   cursor: number;
   frameCount: number;
@@ -20,6 +21,8 @@ type RecordItem = {
   frameCount: number;
 };
 type Config = {
+  provider?: string;
+  agents?: AgentSpec[];
   ready: boolean;
   model: string;
   priced: boolean;
@@ -174,68 +177,37 @@ function Wolf({ size = 40 }: { size?: number }) {
     </svg>
   );
 }
+function brandFor(agent: AgentSpec | undefined, index: number) {
+  return BRANDS[agent?.brand ?? LEGACY_BRANDS[index] ?? "openai"];
+}
+function agentLabel(player: View["players"][number], index: number) {
+  return player.agent?.label ?? brandFor(undefined, index).name;
+}
 function Avatar({
+  agent,
   index,
   color,
   dead = false,
 }: {
+  agent?: AgentSpec;
   index: number;
   color: string;
   dead?: boolean;
 }) {
-  const hair = [
-    "M20 42V29Q20 10 43 14Q65 12 64 37L57 32 51 21 31 33 24 33Z",
-    "M22 42Q14 21 35 14Q65 7 66 39L55 30 50 23 29 30Z",
-    "M18 61V32Q18 10 42 12Q68 10 68 38v25L57 57 57 32 30 29 27 60Z",
-    "M20 40V29Q22 12 43 14Q61 13 64 35L53 28 27 30Z",
-    "M17 65V33Q18 12 42 12Q69 11 69 40v27L57 61 59 35 45 24 29 35 28 65Z",
-    "M21 41V27l7-11 11 3 9-8 16 15 1 16-12-10-25 3Z",
-  ][index];
+  const brand = brandFor(agent, index);
   return (
-    <svg
-      className={"portrait" + (dead ? " dead" : "")}
-      viewBox="0 0 86 94"
+    <div
+      className={"portrait agent-avatar" + (dead ? " dead" : "")}
+      style={
+        {
+          background: brand.background,
+          "--agent-accent": color,
+        } as React.CSSProperties
+      }
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={"bg" + index} x2="1" y2="1">
-          <stop stopColor={color} stopOpacity=".45" />
-          <stop offset="1" stopColor="#182026" />
-        </linearGradient>
-      </defs>
-      <rect width="86" height="94" rx="14" fill={"url(#bg" + index + ")"} />
-      <circle cx="44" cy="34" r="24" fill={color} opacity=".08" />
-      <path
-        d="M5 94V82q3-17 27-19h22q24 2 27 19v12"
-        fill={color}
-        opacity=".9"
-      />
-      <path d="m32 62 11 12 11-12 7 6-10 26H32l-8-25Z" fill="#1a2229" />
-      <path d="M35 53h16v16q-8 9-16 0Z" fill="#b7a087" />
-      <ellipse cx="43" cy="39" rx="20" ry="25" fill="#c4ae96" />
-      <path d={hair} fill="#23292e" />
-      <path
-        d="M32 41h4m14 0h4M42 42l-2 9h5M36 57q7 3 13-1"
-        stroke="#635b51"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      {[0, 3].includes(index) && (
-        <g stroke="#343c41" fill="none">
-          <rect x="27" y="35" width="14" height="12" rx="4" />
-          <rect x="46" y="35" width="14" height="12" rx="4" />
-          <path d="M41 39h5" />
-        </g>
-      )}
-      {index === 5 && (
-        <path
-          d="m30 53 5 11 9 3 10-5 3-10-7 5H37Z"
-          fill="#33363a"
-          opacity=".75"
-        />
-      )}
-      <path d="M12 93h62" stroke="#ffffff" opacity=".08" />
-    </svg>
+      <img src={`/icons/brands/${brand.icon}.svg`} alt="" draggable={false} />
+    </div>
   );
 }
 function App() {
@@ -327,6 +299,13 @@ function App() {
               activeId: prev.stage === "night" ? null : prev.activeId,
               taskKind: prev.stage === "night" ? null : prev.taskKind,
               privateState: null,
+              usage:
+                prev.stage === "finished"
+                  ? prev.usage
+                  : { ...prev.usage, byModel: undefined },
+              error: prev.error
+                ? "当前请求未成功，已暂停。可重试，详情见上帝视角。"
+                : null,
             }
           : prev,
       );
@@ -496,6 +475,11 @@ function App() {
           </button>
         </div>
       </div>
+      <p className="seat-brand-note">
+        {v.mode === "demo"
+          ? "演示机器人 · Logo 仅作席位标识，不调用真实模型。"
+          : "SiliconFlow 多模型实战 · 六个不同 Agent · 图标跟随真实模型 · 每局独立随机座位与身份"}
+      </p>
       <main className={"theatre-layout" + (seeking ? " is-seeking" : "")}>
         <section className="stage-panel" aria-label="六人圆桌剧场">
           <div className="stage-top">
@@ -602,10 +586,15 @@ function App() {
                     (isActive ? " active" : "") +
                     (!p.alive ? " eliminated" : "")
                   }
-                  aria-label={`${p.name}，${p.alive ? "存活" : "已淘汰"}，查看记录`}
+                  aria-label={`${p.name}，${agentLabel(p, i)} 图标，${p.alive ? "存活" : "已淘汰"}，查看记录`}
                 >
                   <div className="player-portrait">
-                    <Avatar index={i} color={p.color} dead={!p.alive} />
+                    <Avatar
+                      agent={p.agent}
+                      index={i}
+                      color={p.color}
+                      dead={!p.alive}
+                    />
                     <span className="seat-number">0{i + 1}</span>
                     {isActive && (
                       <span className="speaking-indicator">
@@ -629,7 +618,12 @@ function App() {
                   >
                     {p.role ? roles[p.role] : "身份未公开"}
                   </span>
-                  <span className="player-style">{p.tag}</span>
+                  <span
+                    className="player-style"
+                    title={`${p.agent?.modelId ?? "演示机器人"} · ${p.tag}`}
+                  >
+                    {agentLabel(p, i)}
+                  </span>
                 </button>
               );
             })}
@@ -952,7 +946,8 @@ function App() {
                 <span className="eyebrow">A NEW STORY</span>
                 <h2>重新拉开帷幕</h2>
                 <p className="modal-intro">
-                  本局已自动存入本机档案。新局会重新随机分配身份。
+                  本局已自动存入本机档案。新局会独立随机抽取六个不同
+                  Agent、分配座位人物和身份。
                 </p>
                 <div className="mode-options">
                   <button
@@ -969,7 +964,9 @@ function App() {
                   >
                     <b>真实模型</b>
                     <span>
-                      {config?.ready ? config.model : "尚未配置 · 查看模型接入"}
+                      {config?.ready
+                        ? `从 ${config.agents?.length ?? 6} 个模型随机选六`
+                        : "尚未配置 · 查看模型接入"}
                     </span>
                   </button>
                 </div>
@@ -1010,10 +1007,10 @@ function App() {
             {modal === "config" && (
               <>
                 <span className="eyebrow">MODEL CONNECTION</span>
-                <h2>给玩家接入真实模型</h2>
+                <h2>多模型接入</h2>
                 <p className="modal-intro">
                   {config?.ready
-                    ? `已读取模型：${config.model}`
+                    ? `已配置：${config.model}`
                     : "当前尚未配置。演示模式仍可完整运行。"}
                 </p>
                 <div className="config-card">
@@ -1028,17 +1025,38 @@ function App() {
                     <code>.env</code>。
                   </li>
                   <li>
-                    填写 <code>MODEL_BASE_URL</code>、<code>MODEL_ID</code> 和{" "}
-                    <code>MODEL_API_KEY</code>。地址以服务商给定的 API
-                    基础路径为准，例如包含 <code>/v1</code>。
+                    填写 <code>MODEL_PROVIDER=siliconflow</code>、
+                    <code>MODEL_BASE_URL</code> 和 <code>MODEL_API_KEY</code>
+                    。地址以服务商给定的 API 基础路径为准，例如包含{" "}
+                    <code>/v1</code>。
                   </li>
-                  <li>重启本地服务，重新开局时选择“真实模型”。</li>
+                  <li>
+                    候选模型在 models.json
+                    中配置；重启后重新开局，选择“真实模型”。
+                  </li>
                 </ol>
                 <p className="help">
-                  第一版支持 Chat Completions 风格的文本 JSON
-                  接口；各玩家独立请求。单次超时 45 秒，输出上限 500
-                  Token。尚未用真实服务商验证兼容性。
+                  SiliconFlow
+                  候选模型已分别通过真实接口连通性测试。每局随机抽六个不同模型，各玩家独立请求。单次超时
+                  45 秒，正文上限 500 Token；实际用量以接口返回为准。
                 </p>
+                {!!config?.agents?.length && (
+                  <div className="model-pool-list">
+                    {config.agents.map((agent) => (
+                      <div key={agent.id}>
+                        <img
+                          src={`/icons/brands/${BRANDS[agent.brand].icon}.svg`}
+                          alt=""
+                        />
+                        <div>
+                          <b>{agent.label}</b>
+                          <code>{agent.modelId}</code>
+                        </div>
+                        <span>已验证连通</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="price-note">
                   {config?.priced
                     ? `费用单价已配置，核验日期 ${config.priceDate}。估算不等于账单。`
@@ -1089,6 +1107,7 @@ function App() {
               <>
                 <div className="player-detail-head">
                   <Avatar
+                    agent={selectedPlayer.agent}
                     index={v.players.findIndex((p) => p.id === selected)}
                     color={selectedPlayer.color}
                   />
@@ -1104,9 +1123,35 @@ function App() {
                           : "身份未公开"}
                       </small>
                     </h2>
-                    <p>{selectedPlayer.style}</p>
+                    <p>
+                      {agentLabel(
+                        selectedPlayer,
+                        v.players.findIndex((p) => p.id === selected),
+                      )}{" "}
+                      · {selectedPlayer.style}
+                    </p>
+                    {selectedPlayer.agent?.modelId && (
+                      <p className="agent-model-id">
+                        {selectedPlayer.agent.modelId}
+                      </p>
+                    )}
                   </div>
                 </div>
+                {selectedPlayer.agent?.modelId && (god || ended) && (
+                  <div className="agent-usage-note">
+                    本模型：
+                    {v.usage.byModel?.[selectedPlayer.agent.modelId]?.calls ??
+                      0}{" "}
+                    次请求 ·{" "}
+                    {(
+                      (v.usage.byModel?.[selectedPlayer.agent.modelId]
+                        ?.inputTokens ?? 0) +
+                      (v.usage.byModel?.[selectedPlayer.agent.modelId]
+                        ?.outputTokens ?? 0)
+                    ).toLocaleString()}{" "}
+                    Token（接口已返回的用量）
+                  </div>
+                )}
                 <h3 className="detail-label">公开发言历史</h3>
                 <div className="history-list">
                   {v.events
@@ -1146,7 +1191,8 @@ function App() {
                       .map((a: Audit, i: number) => (
                         <details key={i} className="audit">
                           <summary>
-                            第 {a.packet.round} 轮 · {tasks[a.kind]}
+                            第 {a.packet.round} 轮 · {tasks[a.kind]} ·{" "}
+                            {a.modelId ?? "演示"}
                             {a.error ? " · 请求未成功" : ""}
                           </summary>
                           <pre>{JSON.stringify(a.packet, null, 2)}</pre>
