@@ -351,3 +351,25 @@ test("replay never shows a future live error even in god view", () => {
   assert.equal(s.inspect(false, 0).error, null);
   assert.ok(s.inspect(true).error?.includes("sentinel"));
 });
+
+// Regression: an actual wolf spoke a team reminder in public and waited for dawn after dawn.
+test("wolf requests distinguish public daylight speech from private night discussion", () => {
+  const g = new Game();
+  const wolf = g.s.players.find(p => p.role === "wolf")!;
+  g.s.stage = "day";
+  g.s.round = 1;
+  const daytime = g.packet({kind: "speak", playerId: wolf.id});
+  const publicSystem = messages(daytime)[0].content;
+  assert.ok(publicSystem.includes("当前频道：全场公开发言"));
+  assert.ok(publicSystem.includes("现在已经天亮"));
+  assert.ok(publicSystem.includes("原样广播"));
+  assert.ok(publicSystem.includes("而不是忘了当前听众"));
+  assert.ok(!publicSystem.includes("当前频道：狼人同伴私聊"));
+  assert.equal(messages(daytime)[1].content, JSON.stringify(daytime));
+  g.s.stage = "night";
+  const night = g.packet({kind: "wolfDiscuss", playerId: wolf.id});
+  const privateSystem = messages(night)[0].content;
+  assert.ok(privateSystem.includes("当前频道：狼人同伴私聊"));
+  assert.ok(!privateSystem.includes("现在已经天亮"));
+  assert.equal(messages(night)[1].content, JSON.stringify(night));
+});

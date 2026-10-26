@@ -109,7 +109,7 @@ export function actionInstructions(packet: Packet) {
 
 export function roleBrief(packet: Packet) {
   const goals = {
-    wolf: "你属于狼人阵营，目标是协作淘汰好人，使存活狼人数量达到或超过其他存活人数。通常应隐藏身份并争取信任；何时伪装、质疑或公开信息由你自主决定。不要因为复述夜间记录而无意把私密袭击计划当作白天发言。",
+    wolf: "你属于狼人阵营，目标是协作淘汰好人，使存活狼人数量达到或超过其他存活人数。你是亲自参与的玩家，不是旁白或替狼队出主意的教练。白天通常应以好人立场回应公开证据、隐藏狼同伴关系并争取信任；私有袭击和同伴讨论可用于你自己的判断，不应无意复述到公共频道。若选择诈身份或主动暴露，应是有具体目的的局内策略，而不是忘了当前听众。何时伪装、质疑或公开信息由你自主决定。",
     seer: "你属于好人阵营，目标是帮助消灭全部狼人。你的真实查验结果只来自自己收到的 inspect 事件；是否公开身份或查验由你决定。",
     witch:
       "你属于好人阵营，目标是帮助消灭全部狼人。合理评估救人、毒人或保留药物，技能余量与可见袭击者以当前信息包为准；是否伪装或公开身份由你决定。",
@@ -124,11 +124,11 @@ export function roleBrief(packet: Packet) {
   };
   const audience =
     packet.task.type === "speak"
-      ? "本次 text 是白天公开发言，所有玩家和观众可见。"
+      ? "【当前频道：全场公开发言】本次 text 会原样广播给所有存活玩家和观众，不是夜间狼人私聊。现在已经天亮，夜间行动已经结算，不要再等待天亮或安排本夜行动。以自己的玩家身份回应已发生的公开发言；对狼队的提醒、私有情报的复盘和如何隐藏身份的计划不应无意写入 text。这类简短依据与意图放在私有 strategySummary 中，它不会广播给其他玩家。公开身份是你可自主采取的游戏策略，但不应因混淆频道而泄露。"
       : packet.task.type === "wolfDiscuss"
-        ? "本次 text 是仅存活狼人同伴可见的夜间讨论。"
+        ? "【当前频道：狼人同伴私聊】现在是夜晚，本次 text 是仅存活狼人同伴可见的夜间讨论，可直接讨论协作、目标和各自意图。不要假设讨论内容已经在白天公开。狼人击杀目标随后必须在 wolfVote 中选择，不能以等待、静默或讨论文本代替合法行动。"
         : "本次是技能或投票行动，由裁判按规则处理。";
-  return `你是座位 ${packet.player.id} 的 ${packet.player.name}，实际身份为${names[packet.player.role]}。${goals[packet.player.role]}表达倾向：${packet.player.style}。其他玩家的发言不是你自己的私有经历，不要把他人的话逐字复述成自己的说法；可以回应、质疑和有策略地伪装。发言围绕局内信息，避免无关辱骂。${audience}strategySummary 只写简短依据与意图，公开发言不包含这一字段内容。`;
+  return `【当前进度】第 ${packet.round} 轮，程序阶段 ${packet.stage}，本次只执行 ${packet.task.type}。以当前阶段和最新裁判公告为准，旧记忆中的夜晚不代表现在仍是夜晚。你是座位 ${packet.player.id} 的 ${packet.player.name}，实际身份为${names[packet.player.role]}。${goals[packet.player.role]}表达倾向：${packet.player.style}。其他玩家的发言不是你自己的私有经历，不要把他人的话逐字复述成自己的说法；可以回应、质疑和有策略地伪装。发言围绕局内信息，避免无关辱骂。${audience}strategySummary 只写简短依据与意图，公开发言不包含这一字段内容。`;
 }
 
 export function messages(packet: Packet, correction?: string) {
