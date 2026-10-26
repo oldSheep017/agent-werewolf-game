@@ -2,6 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { view, Role, Event, Audit } from "../../server/engine";
 import "./style.css";
+import {
+  RoleCard,
+  RoleBadge,
+  RoleGallery,
+  IDENTITY_CARDS,
+  cardImage,
+  type CardVariant,
+} from "./IdentityCards";
 import { BRANDS, LEGACY_BRANDS, type AgentSpec } from "../../shared/agents";
 type View = ReturnType<typeof view> & {
   cursor: number;
@@ -73,6 +81,13 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
 }
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
+    cards: (
+      <>
+        <rect x="8" y="5" width="12" height="16" rx="2" />
+        <path d="M5 17H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9" />
+        <path d="m12 11 2-2 2 2-2 3Z" />
+      </>
+    ),
     play: <path d="m9 5 11 7-11 7Z" />,
     pause: (
       <>
@@ -211,6 +226,9 @@ function Avatar({
   );
 }
 function App() {
+  const [artStyle, setArtStyle] = useState<CardVariant>(() =>
+    localStorage.getItem("theater-card-style") === "anime" ? "anime" : "flat",
+  );
   const [v, setV] = useState<View | null>(null),
     [config, setConfig] = useState<Config | null>(null),
     [god, setGod] = useState(false),
@@ -416,6 +434,22 @@ function App() {
     setCursor(null);
     setPlaying(false);
   };
+  const stylePicker = (
+    <div className="card-style-switch" role="group" aria-label="身份卡画风">
+      {(["flat", "anime"] as CardVariant[]).map((variant) => (
+        <button
+          key={variant}
+          className={artStyle === variant ? "selected" : ""}
+          onClick={() => {
+            setArtStyle(variant);
+            localStorage.setItem("theater-card-style", variant);
+          }}
+        >
+          {variant === "flat" ? "扁平插画" : "动画插画"}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className={"app " + (night ? "is-night" : "is-day")}>
       <header className="masthead">
@@ -431,6 +465,10 @@ function App() {
           </div>
         </div>
         <nav>
+          <button onClick={() => setModal("identities")}>
+            <Icon name="cards" />
+            身份图鉴
+          </button>
           <button onClick={() => setModal("rules")}>
             <Icon name="book" />
             游戏规则
@@ -583,10 +621,14 @@ function App() {
                   className={
                     "player player-" +
                     i +
+                    (p.role
+                      ? ` identity-known role-${p.role}`
+                      : " identity-hidden") +
                     (isActive ? " active" : "") +
                     (!p.alive ? " eliminated" : "")
                   }
-                  aria-label={`${p.name}，${agentLabel(p, i)} 图标，${p.alive ? "存活" : "已淘汰"}，查看记录`}
+                  data-role={p.role ?? "hidden"}
+                  aria-label={`${p.name}，${p.role ? roles[p.role] : "身份未公开"}，${p.alive ? "存活" : "已淘汰"}，查看身份卡与记录`}
                 >
                   <div className="player-portrait">
                     <Avatar
@@ -595,6 +637,11 @@ function App() {
                       color={p.color}
                       dead={!p.alive}
                     />
+                    {p.role && (
+                      <span className="player-role-card" aria-hidden="true">
+                        <img src={cardImage(p.role, artStyle)} alt="" />
+                      </span>
+                    )}
                     <span className="seat-number">0{i + 1}</span>
                     {isActive && (
                       <span className="speaking-indicator">
@@ -608,21 +655,15 @@ function App() {
                     )}
                   </div>
                   <div className="player-name">
-                    {p.name}
+                    <span title={p.name}>{p.name}</span>
                     <span className={"life-dot " + (p.alive ? "alive" : "")} />
                   </div>
-                  <span
-                    className={
-                      "role-label " + (p.role === "wolf" ? "wolf" : "")
-                    }
-                  >
-                    {p.role ? roles[p.role] : "身份未公开"}
-                  </span>
+                  <RoleBadge role={p.role} />
                   <span
                     className="player-style"
                     title={`${p.agent?.modelId ?? "演示机器人"} · ${p.tag}`}
                   >
-                    {agentLabel(p, i)}
+                    {p.name === agentLabel(p, i) ? p.tag : agentLabel(p, i)}
                   </span>
                 </button>
               );
@@ -886,7 +927,14 @@ function App() {
           }}
         >
           <section
-            className={"modal " + (modal === "rules" ? "rules-modal" : "")}
+            className={
+              "modal " +
+              (modal === "rules"
+                ? "rules-modal"
+                : modal === "identities"
+                  ? "identity-modal"
+                  : "")
+            }
             role="dialog"
             aria-modal="true"
             aria-label={modal === "rules" ? "完整游戏规则" : "剧场详情"}
@@ -898,6 +946,17 @@ function App() {
             >
               <Icon name="close" />
             </button>
+            {modal === "identities" && (
+              <>
+                <span className="eyebrow">IDENTITY CARD COLLECTION</span>
+                <h2>四种身份，四种立场。</h2>
+                <p className="modal-intro">
+                  狼人、女巫、预言家、村民。卡底标注身份名称，实际玩家身份按观战视角展示。
+                </p>
+                {stylePicker}
+                <RoleGallery variant={artStyle} />
+              </>
+            )}
             {modal === "rules" && (
               <>
                 <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
@@ -919,6 +978,8 @@ function App() {
                     村民 <b>× 2</b>
                   </span>
                 </div>
+                {stylePicker}
+                <RoleGallery variant={artStyle} />
                 <div className="rules-list">
                   {config?.rules.map(([title, text], i) => (
                     <article key={title}>
@@ -1135,6 +1196,25 @@ function App() {
                         {selectedPlayer.agent.modelId}
                       </p>
                     )}
+                  </div>
+                </div>
+                {stylePicker}
+                <div className="player-identity-panel">
+                  <RoleCard role={selectedPlayer.role} variant={artStyle} />
+                  <div className="identity-explanation">
+                    <RoleBadge role={selectedPlayer.role} />
+                    <p>
+                      {selectedPlayer.role
+                        ? IDENTITY_CARDS[selectedPlayer.role].summary
+                        : "当前视角中该玩家身份尚未公开，终局后揭晓。"}
+                    </p>
+                    <small>
+                      {selectedPlayer.role
+                        ? god
+                          ? "上帝视角 · 这份身份信息不会进入其他玩家的请求。"
+                          : "终局已揭晓身份。"
+                        : "公开发言中的自报身份仍是玩家说法，不会自动成为真实身份。"}
+                    </small>
                   </div>
                 </div>
                 {selectedPlayer.agent?.modelId && (god || ended) && (

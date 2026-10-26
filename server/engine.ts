@@ -258,6 +258,7 @@ export class Game {
         id: `p${i + 1}`,
         seat: i + 1,
         agent: { ...picked[i] },
+        name: picked[i].label,
         role: roles[i],
         alive: true,
       })),

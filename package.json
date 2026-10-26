@@ -7,7 +7,7 @@
     "dev": "tsx scripts/dev.ts",
     "start": "tsx scripts/dev.ts --production",
     "check": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
     "build": "npm run check && vite build"
   },
   "dependencies": {
