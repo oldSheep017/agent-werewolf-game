@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { view, Role, Event, Audit } from "../../server/engine";
 import "./style.css";
+import "./theatre-theme.css";
 import {
   RoleCard,
   RoleBadge,
