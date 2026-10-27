@@ -398,6 +398,10 @@ button:hover:not(:disabled) {
  
 }
 .chronicle {
+  /* The stage determines the grid row height; long logs must not size it. */
+  contain: size;
+  height: auto;
+  min-height: 0;
   background: var(--paper);
   border: 1px solid var(--edge);
   border-radius: 24px;
@@ -405,6 +409,7 @@ button:hover:not(:disabled) {
  
 }
 .chronicle-heading {
+  flex-shrink: 0;
   padding: 26px 24px 20px;
  
 }
@@ -421,6 +426,7 @@ button:hover:not(:disabled) {
  
 }
 .log-tabs {
+  flex-shrink: 0;
   border-color: var(--edge);
   gap: 22px;
   padding: 0 24px;
@@ -441,6 +447,12 @@ button:hover:not(:disabled) {
  
 }
 .log-scroll {
+  height: 0;
+  min-height: 0;
+  flex: 1 1 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
   padding: 8px 24px 15px;
   scrollbar-color: #a1ad9a70 transparent;
  
@@ -477,6 +489,7 @@ button:hover:not(:disabled) {
  
 }
 .referee {
+  flex-shrink: 0;
   background: var(--room);
   border: 1px solid var(--edge);
   border-radius: 13px;
@@ -658,6 +671,7 @@ button:hover:not(:disabled) {
  
 }
 .chronicle {
+  contain: none;
   height: 430px;
  
 }
