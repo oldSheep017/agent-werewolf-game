@@ -7,7 +7,7 @@ import {
   type Provider,
   type Reply,
 } from "../server/provider";
-import { view, type Action, type Role, type Packet } from "../server/engine";
+import { view, MAX_SPEECH_CHARS, type Action, type Role, type Packet } from "../server/engine";
 const quickDemo: Provider = (packet, signal) =>
   demoProvider(packet, signal).then((r) => ({ ...r, elapsedMs: 0 }));
 function legal(p: Packet): Action {
@@ -116,12 +116,23 @@ test("junk context fields echoed onto the action are dropped instead of pausing"
   assert.equal(response.type, kind);
   s.close();
 });
+test("speech beyond the old 180-character cap is preserved without compression", async () => {
+  const text = "我想把这件事说完整。".repeat(30);
+  assert.ok([...text].length > 180 && [...text].length < MAX_SPEECH_CHARS);
+  const p: Provider = async (packet) => ({ action: { ...legal(packet), text }, elapsedMs: 1 });
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal((s.game.s.audits.at(-1)!.response as Action).text, text);
+  s.close();
+});
 test("overlong speech is clipped at a sentence boundary instead of retrying", async () => {
   let calls = 0;
   const p: Provider = async (packet) => {
     calls++;
     return {
-      action: { ...legal(packet), text: "我先观察局势。".repeat(30) },
+      action: { ...legal(packet), text: "我先观察局势。".repeat(200) },
       elapsedMs: 1,
     };
   };
@@ -131,7 +142,7 @@ test("overlong speech is clipped at a sentence boundary instead of retrying", as
   assert.equal(s.error, null);
   assert.equal(calls, 1);
   const text = (s.game.s.audits.at(-1)!.response as Action).text!;
-  assert.ok([...text].length <= 180);
+  assert.ok([...text].length <= MAX_SPEECH_CHARS);
   assert.ok(text.endsWith("。"));
   s.close();
 });
@@ -139,14 +150,14 @@ test("overlong speech without sentence marks is hard-clipped to the limit", asyn
   let calls = 0;
   const p: Provider = async (packet) => {
     calls++;
-    return { action: { ...legal(packet), text: "啊".repeat(200) }, elapsedMs: 1 };
+    return { action: { ...legal(packet), text: "啊".repeat(1400) }, elapsedMs: 1 };
   };
   const s = new Session("model", { rounds: 8, calls: 120 }, p);
   await s.step();
   await s.step();
   assert.equal(s.error, null);
   assert.equal(calls, 1);
-  assert.equal([...(s.game.s.audits.at(-1)!.response as Action).text!].length, 180);
+  assert.equal([...(s.game.s.audits.at(-1)!.response as Action).text!].length, MAX_SPEECH_CHARS);
   s.close();
 });
 test("overlong strategy summary is truncated instead of retrying", async () => {
@@ -291,13 +302,16 @@ test("closing game invalidates old response and cannot affect a new game", async
   assert.equal(next.game.s.round, 0);
   assert.equal(next.game.s.usage.calls, 0);
 });
-test("budget includes retries and aborts without fabricating a winner", async () => {
+test("call budget does not abort the match or invent a winner", async () => {
   const p: Provider = async () => ({ action: { bad: true }, elapsedMs: 1 });
   const s = new Session("model", { rounds: 8, calls: 2 }, p);
   await s.step();
   await s.step();
-  assert.equal(s.game.s.usage.calls, 2);
-  assert.equal(s.game.s.result, "aborted");
+  assert.equal(s.game.s.result, null);
+  assert.ok(s.game.s.usage.calls > s.game.s.limits.calls);
+  await s.step();
+  assert.equal(s.game.s.result, null);
+  assert.ok(s.game.s.usage.calls > s.game.s.limits.calls);
 });
 test("complete independent-player match can be replayed with no future secrets", async () => {
   const packets: Packet[] = [];

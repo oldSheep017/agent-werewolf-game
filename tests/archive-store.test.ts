@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, unlinkSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, unlinkSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -158,6 +158,45 @@ test("debounced upload fires without an explicit flush", async () => {
     assert.equal(mirror.uploaded, 1);
     assert.ok(memory.objects.has(`auto/${A}.json.gz`));
     await mirror.flush();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("flush waits for a failed upload to finish its retry", async () => {
+  const dir = temp();
+  let calls = 0;
+  class FlakyOss extends MemoryOss {
+    override async put(key: string, body: Buffer) {
+      if (++calls === 1) throw new Error("temporary failure");
+      return super.put(key, body);
+    }
+  }
+  try {
+    const memory = new FlakyOss();
+    const mirror = new OssMirror(dir, { prefix: "retry", debounceMs: 60000, client: memory });
+    createArchiveStore(dir, mirror).save(A, payload(A), meta);
+    await mirror.flush(A);
+    assert.equal(mirror.uploaded, 1);
+    assert.equal(mirror.failed, 1);
+    assert.ok(memory.objects.has(`retry/${A}.json.gz`));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("backfill uploads existing local archives and skips malformed files", async () => {
+  const dir = temp();
+  try {
+    writeFileSync(join(dir, `${A}.json`), payload(A));
+    writeFileSync(join(dir, `${B}.json`), payload(B));
+    writeFileSync(join(dir, "33333333-3333-3333-3333-333333333333.json"), "broken");
+    const memory = new MemoryOss();
+    const mirror = new OssMirror(dir, { prefix: "backfill", debounceMs: 60000, client: memory });
+    assert.deepEqual(await mirror.backfillLocal(), { queued: 2, skipped: 1 });
+    assert.equal(mirror.uploaded, 2);
+    assert.ok(memory.objects.has(`backfill/${A}.json.gz`));
+    assert.ok(memory.objects.has(`backfill/${B}.json.gz`));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -6,6 +6,8 @@ import { RULES, view, type GameSize, type State } from "./engine";
 import { config } from "./provider";
 import { modelPool } from "./catalog";
 import { createArchiveStore, validId, type ArchiveStore } from "./archive-store";
+import { buildPostgameAnalysis } from "./analysis";
+import { beginVoiceReview, voiceSnapshot } from "./review-voices";
 export function createApi(
   dataDir: string,
   store: ArchiveStore = createArchiveStore(dataDir),
@@ -24,6 +26,7 @@ export function createApi(
         frameCount: s.frames.length,
       },
     );
+    if (last.result && last.mode === "model") void beginVoiceReview(last, dataDir);
   }
   const defaultMode =
     config().ready && modelPool().length >= 6 ? "model" : "demo";
@@ -131,6 +134,16 @@ export function createApi(
             liveId: session.game.s.id,
           });
         }
+        return true;
+      }
+      if (req.method === "GET" && url.pathname === "/api/analysis") {
+        const fs = await frames(url.searchParams.get("id"));
+        const last = fs.at(-1)!;
+        if (last.stage !== "finished" || !last.result)
+          throw new Error("对局尚未结束，暂时无法生成赛后复盘");
+        const report = buildPostgameAnalysis(last);
+        if (last.mode === "model") void beginVoiceReview(last, dataDir);
+        send(res, 200, { ...report, voices: last.mode === "model" ? voiceSnapshot(dataDir, last.id) : null });
         return true;
       }
       if (req.method === "GET" && url.pathname === "/api/records") {

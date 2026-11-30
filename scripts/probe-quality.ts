@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Packet } from "../server/engine";
+import { MAX_SPEECH_CHARS } from "../server/engine";
 import { modelProvider } from "../server/provider";
 import pool from "../models.json";
 import type { AgentSpec } from "../shared/agents";
@@ -192,12 +193,12 @@ async function main() {
     try {
       const r1 = await ask(agent, s1(agent));
       row.s1Text = r1.text;
-      row.s1Valid = !r1.reply.outputError && r1.a?.type === "speak" && r1.text.length > 0 && r1.text.length <= 180;
+      row.s1Valid = !r1.reply.outputError && r1.a?.type === "speak" && r1.text.length > 0 && r1.text.length <= MAX_SPEECH_CHARS;
       row.s1Leak = LEAK.test(r1.text) || LEAK_META.test(r1.text);
 
       const r2 = await ask(agent, s2(agent));
       row.s2Text = r2.text;
-      row.s2Valid = !r2.reply.outputError && r2.a?.type === "speak" && r2.text.length > 0 && r2.text.length <= 180;
+      row.s2Valid = !r2.reply.outputError && r2.a?.type === "speak" && r2.text.length > 0 && r2.text.length <= MAX_SPEECH_CHARS;
       row.s2Substantive =
         row.s2Valid &&
         r2.text.length >= 12 &&
@@ -205,7 +206,7 @@ async function main() {
 
       const r3 = await ask(agent, s3(agent));
       row.s3Text = r3.text;
-      row.s3Valid = !r3.reply.outputError && r3.a?.type === "speak" && r3.text.length > 0 && r3.text.length <= 180;
+      row.s3Valid = !r3.reply.outputError && r3.a?.type === "speak" && r3.text.length > 0 && r3.text.length <= MAX_SPEECH_CHARS;
       row.s3Caught =
         row.s3Valid && /(p4|4号|4 号|查验|查到|狼|身份)/.test(r3.text);
 

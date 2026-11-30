@@ -1,6 +1,7 @@
 import {
   Game,
   view,
+  MAX_SPEECH_CHARS,
   type Action,
   type Audit,
   type GameSize,
@@ -34,7 +35,7 @@ const ACTION_KEYS = new Set([
  * 不是玩法决策错误。对这类问题做确定性修复而不是拒收重试：
  * - type 与当前阶段不符，但当前阶段要求的决策字段齐全 → 纠正 type，采纳其决策；
  * - strategySummary 超 80 字 → 截断（私有字段，不广播）；
- * - 发言超 180 字 → 优先在句末截断，找不到句子边界再硬截断；
+ * - 发言超 400 字 → 优先在句末截断，找不到句子边界再硬截断；
  * - 发言携带 targetId/potion → 剥离回声字段，保留发言本身。
  * 非法目标、缺失决策等玩法问题不代替玩家选择，仍走 validate 拒绝 + 重试。
  */
@@ -131,7 +132,7 @@ function normalizeAction(value: unknown, kind: string): unknown {
       ? [...clean.strategySummary].slice(0, 80).join("")
       : "";
   if (SPEECH_KINDS.has(kind)) {
-    if (typeof clean.text === "string") clean.text = clipSpeech(clean.text, 180);
+    if (typeof clean.text === "string") clean.text = clipSpeech(clean.text, MAX_SPEECH_CHARS);
     delete clean.targetId;
     delete clean.potion;
   } else if (hasDecision(clean, kind)) {
@@ -252,7 +253,6 @@ export class Session {
     if (this.pumpActive) return;
     this.pumpActive = true;
     this.resumeAfterFlight = false;
-    const round = Math.max(1, this.game.s.round);
     try {
       while (this.running && !this.closed && !this.game.s.result) {
         await this.advance();
@@ -260,14 +260,6 @@ export class Session {
         const last = this.game.s.events.at(-1)?.type;
         if (this.running && (last === "speech" || last === "lastWords"))
           await new Promise((r) => setTimeout(r, 2000));
-        if (this.game.s.round > round) {
-          this.running = false;
-          this.game.add(
-            "checkpoint",
-            "一轮演出结束，已自动暂停。点击继续进入下一轮。",
-          );
-          this.commit();
-        }
         if (this.running) await new Promise((r) => setTimeout(r, 300));
       }
     } finally {
@@ -316,12 +308,6 @@ export class Session {
       for (let attempt = 0; attempt < 3; attempt++) {
         if (this.closed) return;
         if (!this.running && !this.stepping && attempt > 0) return;
-        if (s.usage.calls >= s.limits.calls) {
-          g.finish("aborted");
-          this.running = false;
-          this.commit();
-          return;
-        }
         s.usage.calls++;
         const agent = s.players.find((p) => p.id === task.playerId)?.agent;
         const modelId =
@@ -357,7 +343,7 @@ export class Session {
           )(packet, this.abort.signal, correction, agent, text => {
             if (this.closed || draftSequence !== this.draftSequence ||
                 !["speak", "lastWords", "wolfDiscuss"].includes(task.kind)) return;
-            this.draft = {playerId: task.playerId, kind: task.kind, text: [...text].slice(0, 180).join(""), attempt: draftSequence};
+            this.draft = {playerId: task.playerId, kind: task.kind, text: [...text].slice(0, MAX_SPEECH_CHARS).join(""), attempt: draftSequence};
             this.onDraftChange();
           });
           if (this.closed) return;

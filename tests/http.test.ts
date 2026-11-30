@@ -77,6 +77,10 @@ test("local API projects private/public views, guards cross-origin writes, and s
     assert.equal(archived.running, false);
     const records = await fetch(base + "records").then((r) => r.json());
     assert.equal(records.length, 2);
+    const analysisDenied = await fetch(base + "analysis?god=false");
+    assert.equal(analysisDenied.status, 400);
+    const analysisEarly = await fetch(base + "analysis");
+    assert.equal(analysisEarly.status, 400);
   } finally {
     await new Promise<void>((r) => server.close(() => r()));
     rmSync(dir, { recursive: true, force: true });
@@ -122,8 +126,10 @@ test("real HTTP adapter sends exactly one legal player context and reads provide
     const packet = g.packet();
     const response = await modelProvider(packet, new AbortController().signal);
     assert.equal(auth, "Bearer test-only-not-real");
-    assert.equal(sent.max_tokens, 1200);
+    assert.equal(sent.max_tokens, 2400);
     assert.equal(sent.messages.length, 2);
+    assert.ok(sent.messages[0].content.includes("没有建议字数，也不要求缩短"));
+    assert.ok(sent.messages[0].content.includes("绝不能留下半句话"));
     assert.deepEqual(
       JSON.parse(sent.messages[1].content),
       JSON.parse(JSON.stringify(packet)),

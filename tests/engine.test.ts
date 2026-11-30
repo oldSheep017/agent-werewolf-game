@@ -4,6 +4,7 @@ import {
   Game,
   rolesFor,
   view,
+  MAX_SPEECH_CHARS,
   type Action,
   type Role,
   type Task,
@@ -294,7 +295,7 @@ test("malformed, overlong, unknown, off-phase, dead-target actions do not mutate
     null,
     [],
     { type: "vote", targetId: "p5", strategySummary: "" },
-    { type: "wolfDiscuss", text: "a".repeat(181), strategySummary: "" },
+    { type: "wolfDiscuss", text: "a".repeat(MAX_SPEECH_CHARS + 1), strategySummary: "" },
     { type: "wolfDiscuss", text: "ok", strategySummary: "", admin: true },
     { type: "wolfDiscuss", text: "ok", strategySummary: "", targetId: "p1" },
   ])

@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { DEMO_AGENTS, BRANDS, type AgentSpec } from "../shared/agents";
 
+export const MAX_SPEECH_CHARS = 1200;
 export type Role = "wolf" | "seer" | "witch" | "villager" | "guard" | "hunter" | "fool" | "wolfKing";
 export type Mode = "demo" | "model";
 export type Kind =
@@ -138,7 +139,7 @@ export const RULES = [
   ],
   [
     "发言与投票",
-    "每天从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。每次发言最多 180 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。",
+    `每天从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。`,
   ],
   [
     "平票处理",
@@ -146,7 +147,7 @@ export const RULES = [
   ],
   [
     "控制与预算",
-    "默认最多 8 轮、120 次请求（含重试），每次最多输出 1200 Token；45 秒超时，非法输出最多重试 2 次。接口异常或连续非法输出暂停，不代替玩家选择。达到轮数或请求上限标记对局中止，已产生的胜负优先。每次继续最多自动推进一轮，之后暂停。",
+    "默认最多 8 轮、120 次请求（含重试），每次最多输出 2400 Token；45 秒超时，非法输出最多重试 2 次。接口异常或连续非法输出暂停，不代替玩家选择。达到轮数或请求上限标记对局中止，已产生的胜负优先。每次继续最多自动推进一轮，之后暂停。",
   ],
   [
     "视角与记录",
@@ -492,7 +493,7 @@ export class Game {
         good: "好人阵营获胜",
         wolves: "狼人阵营获胜",
         draw: "双方同时全灭，本局平局",
-        aborted: "对局中止：已达到轮数或调用预算上限",
+        aborted: "对局中止：已达到轮数上限",
       }[result],
     );
     this.add(
@@ -647,9 +648,9 @@ export class Game {
       if (
         typeof a.text !== "string" ||
         !a.text.trim() ||
-        [...a.text].length > 180
+        [...a.text].length > MAX_SPEECH_CHARS
       )
-        throw new Error("发言必须为 1—180 字");
+        throw new Error(`发言必须为 1—${MAX_SPEECH_CHARS} 字`);
       if (a.targetId !== undefined || a.potion !== undefined)
         throw new Error("发言不能携带技能或投票");
     } else if (

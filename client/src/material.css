@@ -32,6 +32,11 @@
   letter-spacing: 1.5px;
   color: var(--ink);
 }
+.theatre-dialog h2.analysis-title {
+  margin-top: 0;
+  color: #f0c14e;
+  text-shadow: 0 1px 0 #1a120880;
+}
 .theatre-dialog .modal-intro {
   margin-top: 12px;
 }

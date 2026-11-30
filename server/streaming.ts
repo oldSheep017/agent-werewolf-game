@@ -1,4 +1,5 @@
 /** Extract only the root JSON `text` string; never stream private JSON fields. */
+import { MAX_SPEECH_CHARS } from "./engine";
 export function speechText(source: string): string {
   const s = source.trimStart().replace(/^```(?:json)?\s*/i, "");
   if (s[0] !== "{") return "";
@@ -44,7 +45,7 @@ export function speechText(source: string): string {
     }
     i = ws(i); if (s[i] !== ",") break; i++;
   }
-  return [...result].slice(0, 180).join("");
+  return [...result].slice(0, MAX_SPEECH_CHARS).join("");
 }
 export type CompletionBody = {
   choices?: {message?: {content?: string}; finish_reason?: string}[];

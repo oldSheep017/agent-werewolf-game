@@ -1,5 +1,5 @@
 import OSS from "ali-oss";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { gzip, gunzip } from "node:zlib";
 import { promisify } from "node:util";
@@ -97,6 +97,7 @@ export class OssMirror {
   private indexLoaded = false;
   lastError: string | null = null;
   uploaded = 0;
+  failed = 0;
   constructor(private dir: string, private s: MirrorSettings) {}
   private key(id: string) {
     return `${this.s.prefix}/${id}.json.gz`;
@@ -138,6 +139,35 @@ export class OssMirror {
       if (!id || key === id) this.enqueue(key);
     while (this.queue.length || this.current) await this.startWork();
   }
+  async backfillLocal() {
+    let queued = 0;
+    let skipped = 0;
+    for (const file of await readdir(this.dir)) {
+      if (!file.endsWith(".json")) continue;
+      const id = file.slice(0, -5);
+      if (!ID.test(id)) continue;
+      try {
+        const data = JSON.parse(await readFile(join(this.dir, file), "utf8"));
+        const last = data.frames?.at(-1);
+        if (data.schemaVersion !== 1 || !Array.isArray(data.frames) || !last || last.id !== id) {
+          skipped++;
+          continue;
+        }
+        this.schedule(id, {
+          createdAt: last.createdAt,
+          mode: last.mode,
+          round: last.round,
+          result: last.result,
+          frameCount: data.frames.length,
+        });
+        queued++;
+      } catch {
+        skipped++;
+      }
+    }
+    await this.flush();
+    return { queued, skipped };
+  }
   private startWork(): Promise<void> {
     if (this.current) return this.current;
     this.current = this.drain()
@@ -159,18 +189,15 @@ export class OssMirror {
         this.lastError = null;
         this.uploaded++;
       } catch (e) {
+        this.failed++;
         this.lastError = e instanceof Error ? e.message : String(e);
         const n = (this.attempts.get(id) ?? 0) + 1;
         console.warn(`[archive] OSS 上传失败（${id}，第 ${n} 次）：${this.lastError}`);
         if (n <= 3) {
           this.attempts.set(id, n);
           this.dirty.set(id, meta);
-          const t = setTimeout(() => {
-            this.timers.delete(id);
-            this.enqueue(id);
-            void this.startWork();
-          }, 2000 * n);
-          this.timers.set(id, t);
+          await new Promise((done) => setTimeout(done, 2000 * n));
+          this.enqueue(id);
         }
       }
     }

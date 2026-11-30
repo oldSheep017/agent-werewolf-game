@@ -26,6 +26,10 @@ import Tooltip from "@mui/material/Tooltip";
 import "./style.css";
 import { TheatreMusic } from "./TheatreMusic";
 import { AssessmentTimeline } from "./Assessments";
+import { PostgameAnalysisReport } from "./PostgameAnalysis";
+import { Emphasized } from "./speech-mark";
+import type { PostgameAnalysis } from "../../server/analysis";
+import type { VoiceReview } from "../../server/review-voices";
 import "./theatre-theme.css";
 import { theatreTheme } from "./mui-theme";
 import "./material.css";
@@ -358,6 +362,13 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     ),
     arrow: <path d="m8 5 7 7-7 7" />,
     check: <path d="m5 12 4 4L20 5" />,
+    tomb: (
+      <>
+        <path d="M8 21V12a4 4 0 0 1 8 0v9" />
+        <path d="M6 21h12" />
+        <path d="M12 14v3" />
+      </>
+    ),
     lock: (
       <>
         <rect x="5" y="10" width="14" height="11" rx="2" />
@@ -468,7 +479,7 @@ function RevealedSpeech({ text, live }: { text: string; live: boolean }) {
   }, [chars, live]);
   return (
     <>
-      {naturalSeats(live ? chars.slice(0, count).join("") : text)}
+      <Emphasized text={naturalSeats(live ? chars.slice(0, count).join("") : text)} />
       {live && <i className="stream-caret" aria-hidden="true" />}
     </>
   );
@@ -476,7 +487,7 @@ function RevealedSpeech({ text, live }: { text: string; live: boolean }) {
 type DraftUpdate = {liveId: string; draft: {playerId: string; kind: string; text: string; attempt: number} | null};
 function App() {
   const [liveDraft, setLiveDraft] = useState<DraftUpdate | null>(null);
-  const [heldSpeech, setHeldSpeech] = useState<{gameId: string; playerId: string; text: string} | null>(null);
+  const [heldSpeech, setHeldSpeech] = useState<{gameId: string; playerId: string; text: string; kind: string} | null>(null);
   const lastSpeechSeen = useRef("");
   const [artStyle, setArtStyle] = useState<CardVariant>(() =>
     localStorage.getItem("theater-card-style") === "anime" ? "anime" : "flat",
@@ -492,6 +503,8 @@ function App() {
     [selected, setSelected] = useState<string | null>(null),
     [tab, setTab] = useState("record"),
     [records, setRecords] = useState<RecordItem[]>([]),
+    [analysis, setAnalysis] = useState<(PostgameAnalysis & { voices: VoiceReview | null }) | null>(null),
+    [analysisLoading, setAnalysisLoading] = useState(false),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [mode, setMode] = useState("demo"),
@@ -584,6 +597,7 @@ function App() {
   function changeView(next: boolean) {
     setGod(next);
     if (!next) {
+      if (modal === "analysis") setModal(null);
       setTab("record");
       setV((prev) =>
         prev
@@ -634,6 +648,20 @@ function App() {
       setNotice((e as Error).message);
     }
   }
+  async function openAnalysis() {
+    if (!v) return;
+    setAnalysisLoading(true);
+    setAnalysis(null);
+    try {
+      const query = new URLSearchParams({ id: v.id });
+      setAnalysis(await api<PostgameAnalysis & { voices: VoiceReview | null }>("analysis?" + query));
+      setModal("analysis");
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }
   async function newGame() {
     setBusy(true);
     try {
@@ -677,6 +705,16 @@ function App() {
     if (!god && v?.stage !== "finished" && tab === "assessments") setTab("record");
   }, [god, v?.stage, tab]);
   useEffect(() => {
+    if (modal !== "analysis" || analysis?.voices?.status !== "pending") return;
+    const id = analysis.gameId;
+    const timer = setInterval(() => {
+      void api<PostgameAnalysis & { voices: VoiceReview | null }>("analysis?" + new URLSearchParams({ id }))
+        .then(setAnalysis)
+        .catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [modal, analysis?.gameId, analysis?.voices?.status]);
+  useEffect(() => {
     setHeldSpeech(null);
     const speech = v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1);
     const marker = v ? v.id + ":" + (speech?.id ?? "none") : "";
@@ -684,7 +722,7 @@ function App() {
     lastSpeechSeen.current = marker;
     if (!v || !speech?.playerId || cursor !== null || recordId ||
         !previous.startsWith(v.id + ":") || previous === marker) return;
-    setHeldSpeech({gameId: v.id, playerId: speech.playerId, text: speech.text});
+    setHeldSpeech({gameId: v.id, playerId: speech.playerId, text: speech.text, kind: speech.type});
     const timer = setTimeout(() => setHeldSpeech(null), 2400);
     return () => clearTimeout(timer);
   }, [v?.id, v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1)?.id, cursor, recordId]);
@@ -698,7 +736,8 @@ function App() {
     );
   const active = v.players.find((p) => p.id === v.activeId),
     night = v.stage === "night",
-    ended = v.stage === "finished";
+    ended = v.stage === "finished",
+    balloting = v.taskKind === "vote" || v.taskKind === "sheriffVote";
   const eventList = v.events
     .filter((e) => god || e.audience === "public")
     .filter((e) =>
@@ -712,8 +751,8 @@ function App() {
     (god || ["speak", "lastWords"].includes(liveDraft.draft?.kind ?? "")) ? liveDraft.draft : null;
   const lastSpeech = v.events.filter((e) => (e.type === "speech" || e.type === "lastWords")).at(-1);
   const replaySpeech = replay && ["speech", "lastWords"].includes(v.events.at(-1)?.type ?? "") ? v.events.at(-1) : null;
-  const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.text, live: true} :
-    replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false} :
+  const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.text, live: true, kind: draft.kind} :
+    replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false, kind: replaySpeech.type} :
     !replay && (v.stage === "day" || v.stage === "tie") && heldSpeech?.gameId === v.id ? {...heldSpeech, live: false} : null;
   const focusPlayer = !seeking && focusSpeech ? v.players.find(p => p.id === focusSpeech.playerId) : null;
   const selectedPlayer = v.players.find((p) => p.id === selected);
@@ -935,6 +974,22 @@ function App() {
               </Button>
             </>
           )}
+          {ended && (
+            <Button
+              variant="outlined"
+              color="inherit"
+              startIcon={<Icon name="book" />}
+              onClick={() => void openAnalysis()}
+              disabled={analysisLoading}
+              sx={{
+                borderColor: "var(--edge)",
+                background: "var(--room)",
+                color: "var(--ink)",
+              }}
+            >
+              {analysisLoading ? "正在整理复盘…" : "上帝赛后复盘"}
+            </Button>
+          )}
           <span className="control-separator" />
           <Button
             variant="text"
@@ -1016,7 +1071,7 @@ function App() {
               </button>
             </div>
           )}
-          <div className={"arena" + (focusPlayer ? " has-speaker" : "") + (night && !focusPlayer ? " has-ritual" : "")} data-seats={v.players.length}>
+          <div className={"arena" + (focusPlayer ? " has-speaker" : "") + (night && !focusPlayer ? " has-ritual" : "") + (balloting ? " is-balloting" : "")} data-seats={v.players.length}>
             <div className="orbit orbit-outer" />
             <div className="orbit orbit-inner" />
             <div className="table">
@@ -1074,6 +1129,7 @@ function App() {
               const positions =
                 SEAT_POSITIONS[v.players.length] ?? SEAT_POSITIONS[6];
               const isActive = p.alive && v.activeId === p.id;
+              const acting = isActive && balloting;
               const seat = p.seat ?? i + 1;
               const position = positions[seat - 1];
               const side = seatSide(position);
@@ -1105,6 +1161,7 @@ function App() {
                       ? ` identity-known role-${p.role}`
                       : " identity-hidden") +
                     (isActive ? " active" : "") +
+                    (acting ? " is-acting" : "") +
                     (focusPlayer?.id === p.id ? " is-speaking" : "") +
                     (runoffIds.has(p.id) ? " is-voted" : "") +
                     (!p.alive ? " eliminated" : "")
@@ -1136,6 +1193,11 @@ function App() {
                     )}
                   </div>
                   <div className="player-label">
+                    {acting && (
+                      <span className="seat-action">
+                        {v.taskKind === "sheriffVote" ? "正在投警长" : "正在封存选票"}
+                      </span>
+                    )}
                     <div className="player-name">
                       <span title={p.name}>{p.name}</span>
                     </div>
@@ -1171,7 +1233,10 @@ function App() {
             {focusPlayer && focusSpeech && <>
               <div className="speaker-scrim" aria-hidden="true" />
               <div className="speaker-spotlight" key={focusPlayer.id}>
-                <span className="spotlight-status">{focusSpeech.live ? "正在发言" : replay ? "回放台词" : "发言完毕"}
+                <span className="spotlight-status">{focusSpeech.kind === "lastWords" && <Icon name="tomb" size={14} />}
+                  {focusSpeech.kind === "lastWords"
+                    ? (focusSpeech.live ? "正在留遗言" : replay ? "回放遗言" : "遗言")
+                    : (focusSpeech.live ? "正在发言" : replay ? "回放台词" : "发言完毕")}
                   {draft?.kind === "wolfDiscuss" ? " · 狼人私聊" : ""}</span>
                 <div className="spotlight-avatar"><Avatar agent={focusPlayer.agent} index={v.players.findIndex(p => p.id === focusPlayer.id)} color={focusPlayer.color} /></div>
                 <button className="spotlight-nameplate" onClick={() => {setSelected(focusPlayer.id); setModal("player");}}>
@@ -1179,8 +1244,12 @@ function App() {
                   <strong>{focusPlayer.name}</strong>
                 </button>
                 <div className="spotlight-dialogue" role="status" aria-live="polite" aria-label={focusPlayer.name + "的台词"}>
-                  <p><RevealedSpeech key={`${focusSpeech.playerId}:${focusSpeech.live ? "live" : "done"}`} text={focusSpeech.text} live={focusSpeech.live} /></p>
-                  <small>{focusSpeech.live ? (v.mode === "demo" ? "演示逐字展示 · 未校验" : "实时生成 · 未校验") : "已记录的公开发言"}</small>
+                  <p ref={(el) => {
+                    if (!el || !focusSpeech.live) return;
+                    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+                    if (nearBottom) el.scrollTop = el.scrollHeight;
+                  }}><RevealedSpeech key={`${focusSpeech.playerId}:${focusSpeech.live ? "live" : "done"}`} text={focusSpeech.text} live={focusSpeech.live} /></p>
+                  <small>{focusSpeech.live ? (v.mode === "demo" ? "演示逐字展示 · 未校验" : "实时生成 · 未校验") : focusSpeech.kind === "lastWords" ? "已记录的遗言" : "已记录的公开发言"}</small>
                 </div>
               </div>
             </>}
@@ -1375,7 +1444,7 @@ function App() {
         <span>
           {v.mode === "demo"
             ? "演示模式不调用模型接口，不消耗额度。"
-            : "每次继续最多推进一轮；价格未核实时不估算费用。"}
+            : "点一次继续会连续演出，直到终局、手动暂停或请求失败。超出调用预算仍会继续。"}
         </span>
       </footer>
       <Snackbar
@@ -1398,13 +1467,13 @@ function App() {
         onClose={() => setModal(null)}
         fullWidth
         maxWidth={false}
-        aria-label={modal === "rules" ? "完整游戏规则" : "剧场详情"}
+        aria-label={modal === "rules" ? "完整游戏规则" : modal === "analysis" ? "上帝赛后复盘" : "剧场详情"}
         slotProps={{
           paper: {
             className: "theatre-dialog" + (night ? " is-night" : ""),
             sx: {
               width:
-                modal === "rules" || modal === "identities" ? 820 : 620,
+                modal === "analysis" ? 980 : modal === "rules" || modal === "identities" ? 820 : 620,
               maxWidth: "calc(100% - 32px)",
             },
           },
@@ -1434,6 +1503,11 @@ function App() {
                 {stylePicker}
                 <RoleGallery variant={artStyle} />
               </>
+            )}
+            {modal === "analysis" && (
+              analysis
+                ? <PostgameAnalysisReport report={analysis} voices={analysis.voices} />
+                : <div className="analysis-loading"><span className="ritual-breath" /><p>正在读取完整存档并整理赛程…</p></div>
             )}
             {modal === "rules" && (
               <>
@@ -1619,7 +1693,7 @@ function App() {
                   />
                 </Box>
                 <p className="help">
-                  请求预算包含非法输出的重试。每次继续最多推进一轮；上限只会中止对局，不强行判胜。
+                  请求预算包含非法输出的重试，只作为用量参考。超出预算仍会继续演出。轮数上限才会结束本局，并且不会因此改判胜负。
                 </p>
                 <Button
                   variant="contained"
@@ -1667,7 +1741,7 @@ function App() {
                 <p className="help">
                   SiliconFlow
                   候选模型已分别通过真实接口连通性测试。每局按所选人数随机抽不同模型，各玩家独立请求。单次超时
-                  45 秒，正文上限 500 Token；实际用量以接口返回为准。
+                  45 秒，正文上限 2400 Token；实际用量以接口返回为准。
                 </p>
                 {!!config?.agents?.length && (
                   <div className="model-pool-list">

@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
     "verify:models": "tsx scripts/verify-models.ts",
+    "archive:backfill": "tsx scripts/backfill-oss.ts",
     "build": "npm run check && vite build",
     "probe:quality": "tsx scripts/probe-quality.ts",
     "compress:audio": "tsx scripts/compress-audio.ts"
