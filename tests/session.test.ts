@@ -15,7 +15,7 @@ function legal(p: Packet): Action {
   return {
     type,
     strategySummary: "独立测试玩家",
-    ...(type === "speak" || type === "wolfDiscuss"
+    ...(type === "speak" || type === "wolfDiscuss" || type === "lastWords"
       ? { text: "我的选择只基于合法可见信息。" }
       : type === "potion"
         ? { potion: "none" as const, targetId: null }
@@ -69,6 +69,155 @@ test("one invalid response can be repaired without consuming the action twice", 
     s.game.s.events.filter((e) => e.type === "wolfDiscuss").length,
     1,
   );
+});
+test("top-level intent is folded into assessment instead of retrying the player", async () => {
+  let calls = 0;
+  const p: Provider = async (packet) => {
+    calls++;
+    return { action: { ...legal(packet), intent: "先压后置" }, elapsedMs: 1 };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  const audit = s.game.s.audits.at(-1)!;
+  assert.deepEqual((audit.response as Action).assessment, {
+    suspects: [],
+    trusted: [],
+    intent: "先压后置",
+  });
+  s.close();
+});
+test("junk context fields echoed onto the action are dropped instead of pausing", async () => {
+  let calls = 0;
+  const p: Provider = async (packet) => {
+    calls++;
+    return {
+      action: {
+        ...legal(packet),
+        wolfDiscuss: "上一环节的回答",
+        audience: "public",
+        playerId: packet.player.id,
+      },
+      elapsedMs: 1,
+    };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  const kind = s.game.task()!.kind;
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  const response = s.game.s.audits.at(-1)!.response as Record<string, unknown>;
+  assert.equal("wolfDiscuss" in response, false);
+  assert.equal("audience" in response, false);
+  assert.equal("playerId" in response, false);
+  assert.equal(response.type, kind);
+  s.close();
+});
+test("overlong speech is clipped at a sentence boundary instead of retrying", async () => {
+  let calls = 0;
+  const p: Provider = async (packet) => {
+    calls++;
+    return {
+      action: { ...legal(packet), text: "我先观察局势。".repeat(30) },
+      elapsedMs: 1,
+    };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  const text = (s.game.s.audits.at(-1)!.response as Action).text!;
+  assert.ok([...text].length <= 180);
+  assert.ok(text.endsWith("。"));
+  s.close();
+});
+test("overlong speech without sentence marks is hard-clipped to the limit", async () => {
+  let calls = 0;
+  const p: Provider = async (packet) => {
+    calls++;
+    return { action: { ...legal(packet), text: "啊".repeat(200) }, elapsedMs: 1 };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  assert.equal([...(s.game.s.audits.at(-1)!.response as Action).text!].length, 180);
+  s.close();
+});
+test("overlong strategy summary is truncated instead of retrying", async () => {
+  let calls = 0;
+  const p: Provider = async (packet) => {
+    calls++;
+    return {
+      action: { ...legal(packet), strategySummary: "长".repeat(120) },
+      elapsedMs: 1,
+    };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  assert.equal(
+    [...(s.game.s.audits.at(-1)!.response as Action).strategySummary].length,
+    80,
+  );
+  s.close();
+});
+test("echoed wrong type is repaired when the decision field is present", async () => {
+  let calls = 0;
+  const p: Provider = async () => {
+    calls++;
+    return {
+      action: { type: "speak", text: "我认为3号可疑。", strategySummary: "测试" },
+      elapsedMs: 1,
+    };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  const kind = s.game.task()!.kind;
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  assert.equal((s.game.s.audits.at(-1)!.response as Action).type, kind);
+  s.close();
+});
+test("wrong type without a decision field is still rejected, never fabricated", async () => {
+  let calls = 0;
+  const p: Provider = async () => {
+    calls++;
+    return { action: { type: "vote", targetId: "p2" }, elapsedMs: 1 };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(calls, 3);
+  assert.ok(s.error?.includes("3 次"));
+  s.close();
+});
+test("speech carrying an echoed vote target keeps the speech and drops the target", async () => {
+  let calls = 0;
+  const p: Provider = async (packet) => {
+    calls++;
+    return {
+      action: { ...legal(packet), targetId: packet.task.legalTargets[0] },
+      elapsedMs: 1,
+    };
+  };
+  const s = new Session("model", { rounds: 8, calls: 120 }, p);
+  await s.step();
+  await s.step();
+  assert.equal(s.error, null);
+  assert.equal(calls, 1);
+  const response = s.game.s.audits.at(-1)!.response as Record<string, unknown>;
+  assert.equal("targetId" in response, false);
+  assert.ok(typeof response.text === "string");
+  s.close();
 });
 test("provider failure pauses; explicit retry recovers the same action", async () => {
   let fail = true;
@@ -179,7 +328,11 @@ test("complete independent-player match can be replayed with no future secrets",
           (Array.isArray(e.audience) && e.audience.includes(id)),
       ),
     );
-    assert.ok(packet.roster.find((r) => r.id === id)?.alive);
+    const alive = packet.roster.find((r) => r.id === id)?.alive;
+    assert.ok(
+      alive || packet.task.type === "lastWords",
+      `${id} 收到 ${packet.task.type} 包但既不在场也不是遗言`,
+    );
   }
 });
 test("memory treats malicious speech as data; actual system message never includes it", () => {

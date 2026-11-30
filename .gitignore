@@ -6,3 +6,12 @@ dist/
 data/
 *.log
 .DS_Store
+
+# 本地代理记忆
+.workbuddy/
+
+# 界面对比截图和一次性任务书
+docs/
+
+# 配乐原始 WAV，由脚本再生成；页面只使用 client/public/audio 里的 FLAC
+assets/

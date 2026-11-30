@@ -5,10 +5,12 @@ import { fileURLToPath } from "node:url";
 import { loadEnvFile } from "node:process";
 import { createServer as createViteServer } from "vite";
 import { createApi } from "../server/http";
+import { createArchiveStore } from "../server/archive-store";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 if (existsSync(resolve(root, ".env"))) loadEnvFile(resolve(root, ".env"));
 const production = process.argv.includes("--production");
-const api = createApi(resolve(root, "data"));
+const archiveStore = createArchiveStore(resolve(root, "data"));
+const api = createApi(resolve(root, "data"), archiveStore);
 const server = createServer(async (req, res) => {
   try {
     if (await api(req, res)) return;
@@ -39,6 +41,9 @@ const server = createServer(async (req, res) => {
           ".css": "text/css",
           ".svg": "image/svg+xml",
           ".png": "image/png",
+          ".wav": "audio/wav",
+          ".flac": "audio/flac",
+          ".m4a": "audio/mp4",
         } as Record<string, string>
       )[extname(file)] ?? "application/octet-stream",
     );
@@ -84,3 +89,12 @@ async function listen() {
   throw new Error("没有可用的本地端口");
 }
 await listen();
+// 退出前把仍在节流队列里的存档传完，最多等 15 秒，避免网络阻塞关停。
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void Promise.race([
+      archiveStore.flush().catch(() => {}),
+      new Promise<void>((done) => setTimeout(done, 15000)),
+    ]).finally(() => process.exit(0));
+  });
+}

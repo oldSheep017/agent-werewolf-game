@@ -12,7 +12,7 @@ import {
   IDENTITY_CARDS,
 } from "../client/src/IdentityCards";
 
-test("all eight generated identity images are real portrait PNGs, with both variants available", () => {
+test("all generated identity images are real portrait PNGs, with both variants available", () => {
   for (const role of IDENTITY_ORDER)
     for (const variant of ["flat", "anime"] as const) {
       const data = readFileSync("client/public" + cardImage(role, variant));

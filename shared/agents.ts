@@ -14,6 +14,7 @@ export const BRANDS = {
   kimi: { name: "Kimi", icon: "kimi-color", background: "#f4f4f0" },
   stepfun: { name: "阶跃星辰", icon: "stepfun-color", background: "#e9f4ff" },
   hunyuan: { name: "腾讯混元", icon: "hunyuan-color", background: "#eef3ff" },
+  xingchen: { name: "星辰 · 中国电信", icon: "xingchen-color", background: "#eaf3ff" },
   ling: { name: "Ling · 蚂蚁百灵", icon: "ling-color", background: "#fff0f1" },
 } as const;
 export type BrandId = keyof typeof BRANDS;
@@ -36,11 +37,24 @@ export const LEGACY_BRANDS: BrandId[] = [
   "doubao",
 ];
 export const DEMO_AGENTS: AgentSpec[] = (
-  ["deepseek", "qwen", "glm", "kimi", "longcat", "hunyuan", "ling"] as BrandId[]
-).map((brand) => ({
-  id: `demo-${brand}`,
+  [
+    "deepseek",
+    "qwen",
+    "glm",
+    "kimi",
+    "longcat",
+    "hunyuan",
+    "ling",
+    "deepseek",
+    "qwen",
+    "glm",
+    "kimi",
+    "longcat",
+  ] as BrandId[]
+).map((brand, i) => ({
+  id: `demo-${brand}-${i + 1}`,
   brand,
-  label: BRANDS[brand].name,
+  label: `${BRANDS[brand].name} ${i + 1}号`,
   modelId: null,
   jsonMode: false,
   provider: "demo",

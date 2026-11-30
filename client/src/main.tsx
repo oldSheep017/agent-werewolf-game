@@ -1,8 +1,34 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/noto-sans-sc";
 import type { view, Role, Event, Audit } from "../../server/engine";
+import { naturalSeats, publicViewpoint } from "./viewpoint";
+import { ThemeProvider } from "@mui/material/styles";
+import Alert from "@mui/material/Alert";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Chip from "@mui/material/Chip";
+import Dialog from "@mui/material/Dialog";
+import DialogContent from "@mui/material/DialogContent";
+import IconButton from "@mui/material/IconButton";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import Slider from "@mui/material/Slider";
+import Snackbar from "@mui/material/Snackbar";
+import Tab from "@mui/material/Tab";
+import Tabs from "@mui/material/Tabs";
+import TextField from "@mui/material/TextField";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import Tooltip from "@mui/material/Tooltip";
 import "./style.css";
+import { TheatreMusic } from "./TheatreMusic";
+import { AssessmentTimeline } from "./Assessments";
 import "./theatre-theme.css";
+import { theatreTheme } from "./mui-theme";
+import "./material.css";
 import {
   RoleCard,
   RoleBadge,
@@ -43,6 +69,10 @@ const roles: Record<Role, string> = {
   seer: "预言家",
   witch: "女巫",
   villager: "村民",
+  guard: "守卫",
+  hunter: "猎人",
+  fool: "白痴",
+  wolfKing: "白狼王",
 };
 const phases: Record<string, string> = {
   ready: "静候开幕",
@@ -56,14 +86,119 @@ const tasks: Record<string, string> = {
   wolfVote: "狼人选择目标",
   inspect: "预言家查验",
   potion: "女巫用药",
+  guard: "守卫守护",
+  hunterShoot: "猎人开枪",
   speak: "公开发言",
+  lastWords: "放逐遗言",
   vote: "封存选票",
+  sheriffSignup: "警长竞选·上警表态",
+  sheriffWithdraw: "警长竞选·退水表态",
+  sheriffVote: "警长竞选·警下投票",
+  sheriffDirection: "警长选择发言方向",
+};
+const sheriffStages: Record<string, string> = {
+  signup: "上警表态",
+  speak: "警上发言",
+  withdraw: "退水表态",
+  vote: "警下投票",
 };
 const results: Record<string, string> = {
   good: "好人阵营获胜",
   wolves: "狼人阵营获胜",
   draw: "本局平局",
   aborted: "对局中止",
+};
+const SEAT_POSITIONS: Record<number, [number, number][]> = {
+  6: [
+    [50, 14],
+    [82, 34],
+    [82, 66],
+    [50, 86],
+    [18, 66],
+    [18, 34],
+  ],
+  9: [
+    [36.5, 20],
+    [63.5, 20],
+    [82, 34],
+    [82, 56],
+    [76, 73],
+    [50, 80],
+    [24, 73],
+    [18, 56],
+    [18, 34],
+  ],
+  12: [
+    [40, 19],
+    [60, 19],
+    [75, 26],
+    [82, 40],
+    [82, 56],
+    [75, 70],
+    [63, 79],
+    [37, 79],
+    [25, 70],
+    [18, 56],
+    [18, 40],
+    [25, 26],
+  ],
+};
+// Seat labels sit on the outward side of the ring: above/below the top and
+// bottom rows, left/right of the side seats, never across the tabletop.
+function seatSide([x, y]: [number, number]): "n" | "s" | "e" | "w" {
+  if (y < 32) return "n";
+  if (y > 68) return "s";
+  return x >= 50 ? "e" : "w";
+}
+// The engine reveals the full ballot only when voting ends. During a runoff
+// the top-tallied players are exactly the ones being voted again, so they get
+// the red "being voted" ring without exposing any private ballot early.
+function runoffVoteIds(events: { type: string; data?: unknown }[], stage: string) {
+  if (stage !== "tie") return new Set<string>();
+  const latest = [...events].reverse().find((e) => e.type === "votes");
+  const tally = (latest?.data as { tally?: Record<string, number> } | undefined)?.tally;
+  if (!tally) return new Set<string>();
+  const max = Math.max(0, ...Object.values(tally));
+  return new Set(
+    Object.entries(tally)
+      .filter(([, count]) => count === max && count > 0)
+      .map(([id]) => id),
+  );
+}
+// Conservative labels from public speech only; ambiguous statements remain unclassified.
+// 提取逻辑与回归语料测试见 ./viewpoint.ts。
+const ROLE_KEY: Record<string, Role> = {
+  狼人: "wolf",
+  预言家: "seer",
+  女巫: "witch",
+  守卫: "guard",
+  猎人: "hunter",
+  白痴: "fool",
+  白狼王: "wolfKing",
+  村民: "villager",
+};
+const ROLE_ROSTER: Record<number, { name: string; count: number }[]> = {
+  6: [
+    { name: "狼人", count: 2 },
+    { name: "预言家", count: 1 },
+    { name: "女巫", count: 1 },
+    { name: "村民", count: 2 },
+  ],
+  9: [
+    { name: "狼人", count: 3 },
+    { name: "预言家", count: 1 },
+    { name: "女巫", count: 1 },
+    { name: "守卫", count: 1 },
+    { name: "村民", count: 3 },
+  ],
+  12: [
+    { name: "狼人", count: 4 },
+    { name: "预言家", count: 1 },
+    { name: "女巫", count: 1 },
+    { name: "猎人", count: 1 },
+    { name: "白痴", count: 1 },
+    { name: "村民", count: 4 },
+  ],
 };
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const r = await fetch(
@@ -92,7 +227,8 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
     play: <path d="m9 5 11 7-11 7Z" />,
     pause: (
       <>
-        <path d="M8 5v14M16 5v14" />
+        <rect x="7" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none" />
+        <rect x="13.6" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none" />
       </>
     ),
     step: (
@@ -226,7 +362,43 @@ function Avatar({
     </div>
   );
 }
+// 以 requestAnimationFrame 平滑推进逐字显示：把「网络到达多少字」和「画面显示到第几字」
+// 解耦，按约 60fps 匀速追向最新文本，避免模型分片忽快忽慢造成的卡顿感。
+function RevealedSpeech({ text, live }: { text: string; live: boolean }) {
+  const chars = useMemo(() => [...text], [text]);
+  const [count, setCount] = useState(live ? 0 : chars.length);
+  const pos = useRef(live ? 0 : chars.length);
+  useEffect(() => {
+    if (!live) {
+      pos.current = chars.length;
+      setCount(chars.length);
+      return;
+    }
+    pos.current = Math.min(pos.current, chars.length);
+    setCount(Math.floor(pos.current));
+    let raf = 0;
+    const step = () => {
+      const gap = chars.length - pos.current;
+      if (gap <= 0) return;
+      pos.current = Math.min(chars.length, pos.current + Math.min(3, Math.max(0.5, gap * 0.18)));
+      setCount(Math.floor(pos.current));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [chars, live]);
+  return (
+    <>
+      {naturalSeats(live ? chars.slice(0, count).join("") : text)}
+      {live && <i className="stream-caret" aria-hidden="true" />}
+    </>
+  );
+}
+type DraftUpdate = {liveId: string; draft: {playerId: string; kind: string; text: string; attempt: number} | null};
 function App() {
+  const [liveDraft, setLiveDraft] = useState<DraftUpdate | null>(null);
+  const [heldSpeech, setHeldSpeech] = useState<{gameId: string; playerId: string; text: string} | null>(null);
+  const lastSpeechSeen = useRef("");
   const [artStyle, setArtStyle] = useState<CardVariant>(() =>
     localStorage.getItem("theater-card-style") === "anime" ? "anime" : "flat",
   );
@@ -244,6 +416,7 @@ function App() {
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [mode, setMode] = useState("demo"),
+    [size, setSize] = useState(6),
     [maxRounds, setMaxRounds] = useState(8),
     [budget, setBudget] = useState(120),
     [playing, setPlaying] = useState(false);
@@ -251,6 +424,7 @@ function App() {
     requestSerial = useRef(0),
     context = useRef("");
   context.current = `${god}:${cursor}:${recordId}`;
+  const muiTheme = useMemo(() => theatreTheme(v?.stage === "night"), [v?.stage]);
   async function refresh() {
     const serial = ++requestSerial.current,
       key = context.current;
@@ -270,6 +444,22 @@ function App() {
       .then(setConfig)
       .catch((e) => setNotice(e.message));
   }, []);
+  useEffect(() => {
+    setLiveDraft(null);
+    if (cursor !== null || recordId || !v || v.id !== v.liveId) return;
+    const key = context.current, gameId = v.id;
+    const source = new EventSource("/api/speech-stream?god=" + god);
+    source.onmessage = event => {
+      if (context.current !== key) return;
+      try {
+        const update = JSON.parse(event.data) as DraftUpdate;
+        if (update.liveId !== gameId) { setLiveDraft(null); return; }
+        setLiveDraft(update);
+        if (!update.draft) void refresh();
+      } catch { /* Ignore malformed transport events, never game actions. */ }
+    };
+    return () => source.close();
+  }, [god, cursor, recordId, v?.id]);
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => void refresh(), 650);
@@ -318,6 +508,7 @@ function App() {
               activeId: prev.stage === "night" ? null : prev.activeId,
               taskKind: prev.stage === "night" ? null : prev.taskKind,
               privateState: null,
+              assessments: prev.stage === "finished" ? prev.assessments : [],
               usage:
                 prev.stage === "finished"
                   ? prev.usage
@@ -357,7 +548,7 @@ function App() {
   async function newGame() {
     setBusy(true);
     try {
-      await api("new", { mode, rounds: maxRounds, calls: budget });
+      await api("new", { mode, rounds: maxRounds, calls: budget, size });
       requestSerial.current++;
       setRecordId(null);
       setCursor(null);
@@ -393,6 +584,21 @@ function App() {
       setNotice((e as Error).message);
     }
   }
+  useEffect(() => {
+    if (!god && v?.stage !== "finished" && tab === "assessments") setTab("record");
+  }, [god, v?.stage, tab]);
+  useEffect(() => {
+    setHeldSpeech(null);
+    const speech = v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1);
+    const marker = v ? v.id + ":" + (speech?.id ?? "none") : "";
+    const previous = lastSpeechSeen.current;
+    lastSpeechSeen.current = marker;
+    if (!v || !speech?.playerId || cursor !== null || recordId ||
+        !previous.startsWith(v.id + ":") || previous === marker) return;
+    setHeldSpeech({gameId: v.id, playerId: speech.playerId, text: speech.text});
+    const timer = setTimeout(() => setHeldSpeech(null), 2400);
+    return () => clearTimeout(timer);
+  }, [v?.id, v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1)?.id, cursor, recordId]);
   if (!v)
     return (
       <div className="loading">
@@ -413,8 +619,16 @@ function App() {
           ? e.audience !== "public"
           : e.audience === "public",
     );
-  const lastSpeech = v.events.filter((e) => e.type === "speech").at(-1);
+  const draft = !replay && !seeking && liveDraft?.liveId === v.id &&
+    (god || ["speak", "lastWords"].includes(liveDraft.draft?.kind ?? "")) ? liveDraft.draft : null;
+  const lastSpeech = v.events.filter((e) => (e.type === "speech" || e.type === "lastWords")).at(-1);
+  const replaySpeech = replay && ["speech", "lastWords"].includes(v.events.at(-1)?.type ?? "") ? v.events.at(-1) : null;
+  const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.text, live: true} :
+    replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false} :
+    !replay && (v.stage === "day" || v.stage === "tie") && heldSpeech?.gameId === v.id ? {...heldSpeech, live: false} : null;
+  const focusPlayer = !seeking && focusSpeech ? v.players.find(p => p.id === focusSpeech.playerId) : null;
   const selectedPlayer = v.players.find((p) => p.id === selected);
+  const runoffIds = runoffVoteIds(v.events, v.stage);
   const status = replay
     ? "回放中"
     : v.inFlight
@@ -436,22 +650,24 @@ function App() {
     setPlaying(false);
   };
   const stylePicker = (
-    <div className="card-style-switch" role="group" aria-label="身份卡画风">
-      {(["flat", "anime"] as CardVariant[]).map((variant) => (
-        <button
-          key={variant}
-          className={artStyle === variant ? "selected" : ""}
-          onClick={() => {
-            setArtStyle(variant);
-            localStorage.setItem("theater-card-style", variant);
-          }}
-        >
-          {variant === "flat" ? "扁平插画" : "动画插画"}
-        </button>
-      ))}
-    </div>
+    <ToggleButtonGroup
+      exclusive
+      size="small"
+      value={artStyle}
+      onChange={(_, next: CardVariant | null) => {
+        if (!next) return;
+        setArtStyle(next);
+        localStorage.setItem("theater-card-style", next);
+      }}
+      aria-label="身份卡画风"
+      sx={{ mb: 2 }}
+    >
+      <ToggleButton value="flat">扁平插画</ToggleButton>
+      <ToggleButton value="anime">动画插画</ToggleButton>
+    </ToggleButtonGroup>
   );
   return (
+    <ThemeProvider theme={muiTheme}>
     <div className={"app " + (night ? "is-night" : "is-day")}>
       <header className="masthead">
         <div className="brand">
@@ -466,23 +682,35 @@ function App() {
           </div>
         </div>
         <nav>
-          <button onClick={() => setModal("identities")}>
-            <Icon name="cards" />
-            身份图鉴
-          </button>
-          <button onClick={() => setModal("rules")}>
-            <Icon name="book" />
-            游戏规则
-          </button>
-          <button onClick={openArchive}>
-            <Icon name="archive" />
-            本机档案
-          </button>
-          <button onClick={() => setModal("config")}>
-            <Icon name="gear" />
-            模型接入
+          <Button
+            startIcon={<Icon name="cards" />}
+            aria-label="身份图鉴"
+            onClick={() => setModal("identities")}
+          >
+            <span className="nav-label">身份图鉴</span>
+          </Button>
+          <Button
+            startIcon={<Icon name="book" />}
+            aria-label="游戏规则"
+            onClick={() => setModal("rules")}
+          >
+            <span className="nav-label">游戏规则</span>
+          </Button>
+          <Button
+            startIcon={<Icon name="archive" />}
+            aria-label="本机档案"
+            onClick={openArchive}
+          >
+            <span className="nav-label">本机档案</span>
+          </Button>
+          <Button
+            startIcon={<Icon name="gear" />}
+            aria-label="模型接入"
+            onClick={() => setModal("config")}
+          >
+            <span className="nav-label">模型接入</span>
             <span className={"config-dot " + (config?.ready ? "ready" : "")} />
-          </button>
+          </Button>
         </nav>
       </header>
       <div className="subhead">
@@ -490,51 +718,191 @@ function App() {
           <span className="live-dot" />
           <span>{v.mode === "demo" ? "演示剧场" : "真实模型剧场"}</span>
           <span className="slash">/</span>
-          <span className="muted">六人简化局</span>
+          <span className="muted">{v.players.length} 人局</span>
           <span className="mode-tag">
             {v.mode === "demo"
               ? "规则机器人 · 非真实 AI"
               : config?.model || "独立模型请求"}
           </span>
         </div>
-        <div className="view-switch" role="group" aria-label="观战视角">
-          <button
-            className={!god ? "selected" : ""}
-            onClick={() => changeView(false)}
-          >
+        <ToggleButtonGroup
+          className="view-toggle"
+          exclusive
+          size="small"
+          value={god ? "god" : "audience"}
+          onChange={(_, next: "god" | "audience" | null) => {
+            if (next) changeView(next === "god");
+          }}
+          aria-label="观战视角"
+          sx={{
+            background: "#8f8c7620",
+            border: "1px solid var(--edge)",
+            borderRadius: "30px",
+            padding: "3px",
+            gap: "2px",
+            "& .MuiToggleButton-root": {
+              border: 0,
+              borderRadius: "24px",
+              px: "14px",
+              py: "7px",
+              gap: "6px",
+              fontSize: 11,
+              color: "var(--soft-ink)",
+            },
+            "& .MuiToggleButton-root.Mui-selected": {
+              background: "var(--paper)",
+              color: "var(--ink)",
+              boxShadow: "0 2px 8px #30362c12",
+            },
+            "& .MuiToggleButton-root.Mui-selected[value='god']": {
+              background: "#8d6140",
+              color: "#fff6e2",
+            },
+          }}
+        >
+          <ToggleButton value="audience">
             <Icon name="eye" size={15} />
             普通观战
-          </button>
-          <button
-            className={god ? "selected god" : ""}
-            onClick={() => changeView(true)}
-          >
+          </ToggleButton>
+          <ToggleButton value="god">
             <Icon name="lock" size={14} />
             上帝视角
-          </button>
-        </div>
+          </ToggleButton>
+        </ToggleButtonGroup>
       </div>
-      <p className="seat-brand-note">
-        {v.mode === "demo"
-          ? "演示机器人 · Logo 仅作席位标识，不调用真实模型。"
-          : "SiliconFlow 多模型实战 · 六个不同 Agent · 图标跟随真实模型 · 每局独立随机座位与身份"}
-      </p>
+      <div className="theatre-tools">
+        <p className="seat-brand-note">
+          {v.mode === "demo" ? "演示机器人 · 不调用真实模型" : "模型与座位随机分配"}
+        </p>
+        <TheatreMusic night={night} active={replay ? playing : v.running} />
+      </div>
+      <section className="control-bar" aria-label="对局控制">
+        <div className="playback-controls">
+          <Button
+            variant="contained"
+            startIcon={
+              <Icon name={replay && playing ? "pause" : "play"} size={17} />
+            }
+            disabled={busy || (!replay && (ended || v.running))}
+            onClick={() => {
+              if (replay) {
+                setPlaying(!playing);
+              } else void control("run");
+            }}
+          >
+            {replay
+              ? playing
+                ? "暂停回放"
+                : "播放回放"
+              : v.stage === "ready"
+                ? "开始演出"
+                : v.error
+                  ? "重试并继续"
+                  : "继续演出"}
+          </Button>
+          {!replay && (
+            <>
+              <Tooltip title="暂停后不再发起新请求">
+                <span>
+                  <IconButton
+                    aria-label="暂停"
+                    onClick={() => control("pause")}
+                    disabled={busy || (!v.running && !v.inFlight)}
+                    sx={{
+                      border: "1px solid var(--edge)",
+                      background: "var(--room)",
+                      color: "var(--ink)",
+                    }}
+                  >
+                    <Icon name="pause" />
+                  </IconButton>
+                </span>
+              </Tooltip>
+              <Button
+                variant="outlined"
+                color="inherit"
+                startIcon={<Icon name="step" />}
+                onClick={() => control("step")}
+                disabled={busy || v.running || v.inFlight || ended}
+                sx={{
+                  borderColor: "var(--edge)",
+                  background: "var(--room)",
+                  color: "var(--ink)",
+                }}
+              >
+                单步
+              </Button>
+            </>
+          )}
+          <span className="control-separator" />
+          <Button
+            variant="text"
+            color="inherit"
+            startIcon={<Icon name="reset" />}
+            onClick={() => {
+              setMode(v.mode);
+              setSize(v.players.length);
+              setMaxRounds(v.limits.rounds);
+              setBudget(v.limits.calls);
+              setModal("new");
+            }}
+            sx={{ color: "var(--soft-ink)" }}
+          >
+            重新开局
+          </Button>
+        </div>
+        <Box
+          className="usage-chips"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+            gap: 1,
+          }}
+        >
+          <Chip
+            size="small"
+            variant="outlined"
+            label={`${v.mode === "demo" ? "机器人决策" : "模型请求"} ${v.usage.calls} / ${v.limits.calls}`}
+          />
+          <Chip
+            size="small"
+            variant="outlined"
+            label={`耗时 ${(v.usage.elapsedMs / 1000).toFixed(1)} s`}
+          />
+          <Chip
+            size="small"
+            variant="outlined"
+            label={
+              v.mode === "demo"
+                ? "Token —"
+                : `Token ${(v.usage.inputTokens + v.usage.outputTokens).toLocaleString()}${v.usage.unknownUsage ? " + 未知" : ""}`
+            }
+          />
+          {v.usage.costAvailable && (
+            <Chip
+              size="small"
+              variant="outlined"
+              label={`${v.usage.unknownUsage ? "已知用量估算" : "估算费用"} ¥ ${v.usage.estimatedCost.toFixed(4)}`}
+            />
+          )}
+        </Box>
+      </section>
       <main className={"theatre-layout" + (seeking ? " is-seeking" : "")}>
-        <section className="stage-panel" aria-label="六人圆桌剧场">
+        <section
+          className="stage-panel"
+          aria-label={`${v.players.length} 人圆桌剧场`}
+        >
           <div className="stage-top">
             <div>
-              <span className="eyebrow">
-                {night
-                  ? "ACT I · UNDER THE MOON"
-                  : "THE TABLE · EVERY WORD COUNTS"}
-              </span>
               <h2>
                 {ended ? results[v.result!] : phases[v.stage]}
                 <span>{v.round ? `第 ${v.round} 轮` : "序章"}</span>
               </h2>
             </div>
             <div className="alive-count">
-              <span>{v.players.filter((p) => p.alive).length}</span> / 6{" "}
+              <span>{v.players.filter((p) => p.alive).length}</span> / {v.players.length}{" "}
               <small>在场玩家</small>
             </div>
           </div>
@@ -547,10 +915,14 @@ function App() {
               </button>
             </div>
           )}
-          <div className="arena">
+          <div className={"arena" + (focusPlayer ? " has-speaker" : "")} data-seats={v.players.length}>
             <div className="orbit orbit-outer" />
             <div className="orbit orbit-inner" />
             <div className="table">
+              <div className="table-art" aria-hidden="true">
+                <img className="table-art-day" src="/tables/table-day-v1.png" alt="" draggable={false} />
+                <img className="table-art-night" src="/tables/table-night-v1.png" alt="" draggable={false} />
+              </div>
               <div className="table-border" />
               <div className="table-center">
                 <div className="celestial">
@@ -584,11 +956,13 @@ function App() {
                       ? "请求未完成，等待重试"
                       : v.activeId
                         ? `${active?.name} · ${tasks[v.taskKind ?? ""] ?? "等待行动"}`
-                        : night
+                        : v.sheriffStage
+                          ? `警长竞选：${sheriffStages[v.sheriffStage] ?? "进行中"}`
+                          : night
                           ? "夜间行动进行中"
                           : ended
                             ? "身份已公开，可回看全局"
-                            : "六个身份，一场未知的博弈"}
+                            : `${v.players.length} 个身份，一场未知的博弈`}
                 </p>
               </div>
               <span className="table-label">
@@ -596,15 +970,17 @@ function App() {
               </span>
             </div>
             {v.players.map((p, i) => {
-              const positions = [
-                [27, 18],
-                [73, 18],
-                [90, 45],
-                [73, 79],
-                [27, 79],
-                [10, 45],
-              ];
+              const positions =
+                SEAT_POSITIONS[v.players.length] ?? SEAT_POSITIONS[6];
               const isActive = p.alive && v.activeId === p.id;
+              const seat = p.seat ?? i + 1;
+              const position = positions[seat - 1];
+              const side = seatSide(position);
+              const speeches = v.events.filter(e => (e.type === "speech" || e.type === "lastWords") && e.playerId === p.id && e.audience === "public");
+              const byRound = [...new Set(speeches.map(e => e.round))].sort((a, b) => b - a);
+              const currentSpeech = speeches.filter(e => e.round === v.round).at(-1);
+              const voteEnded = v.events.some(e => e.round === v.round && e.type === "exile");
+              const showPoint = (v.stage === "day" || v.stage === "tie") && !voteEnded && currentSpeech;
               return (
                 <button
                   key={p.id}
@@ -614,21 +990,27 @@ function App() {
                   }}
                   style={
                     {
-                      left: positions[i][0] + "%",
-                      top: positions[i][1] + "%",
+                      left: position[0] + "%",
+                      top: position[1] + "%",
                       "--person": p.color,
                     } as React.CSSProperties
                   }
                   className={
                     "player player-" +
                     i +
+                    " label-" +
+                    side +
                     (p.role
                       ? ` identity-known role-${p.role}`
                       : " identity-hidden") +
                     (isActive ? " active" : "") +
+                    (focusPlayer?.id === p.id ? " is-speaking" : "") +
+                    (runoffIds.has(p.id) ? " is-voted" : "") +
                     (!p.alive ? " eliminated" : "")
                   }
                   data-role={p.role ?? "hidden"}
+                  data-side={side}
+                  data-half={position[1] < 50 ? "top" : "bottom"}
                   aria-label={`${p.name}，${p.role ? roles[p.role] : "身份未公开"}，${p.alive ? "存活" : "已淘汰"}，查看身份卡与记录`}
                 >
                   <div className="player-portrait">
@@ -643,32 +1025,48 @@ function App() {
                         <img src={cardImage(p.role, artStyle)} alt="" />
                       </span>
                     )}
-                    <span className="seat-number">0{i + 1}</span>
-                    {isActive && (
-                      <span className="speaking-indicator">
-                        <i />
-                        <i />
-                        <i />
+                    <span className="seat-number">
+                      {String(seat).padStart(2, "0")}
+                    </span>
+                    {v.sheriff === p.id && (
+                      <span className="sheriff-badge" title="警长 · 选票计 1.5 票">
+                        警
                       </span>
                     )}
-                    {!p.alive && (
-                      <span className="eliminated-label">已离席</span>
-                    )}
                   </div>
-                  <div className="player-name">
-                    <span title={p.name}>{p.name}</span>
-                    <span className={"life-dot " + (p.alive ? "alive" : "")} />
+                  <div className="player-label">
+                    <div className="player-name">
+                      <span title={p.name}>{p.name}</span>
+                    </div>
+                    {showPoint && <span className="public-viewpoint" title="根据公开发言提取，可能无法识别复杂表达">{publicViewpoint(currentSpeech.text)}</span>}
                   </div>
-                  <RoleBadge role={p.role} />
-                  <span
-                    className="player-style"
-                    title={`${p.agent?.modelId ?? "演示机器人"} · ${p.tag}`}
-                  >
-                    {p.name === agentLabel(p, i) ? p.tag : agentLabel(p, i)}
+                  <span className="viewpoint-history" role="tooltip">
+                    <strong>公开观点时间轴</strong>
+                    {byRound.length ? byRound.map(round => {
+                      const item = speeches.filter(e => e.round === round).at(-1)!;
+                      return <span className="viewpoint-history-item" key={round}><b>第 {round} 天</b><span>{publicViewpoint(item.text)}</span></span>;
+                    }) : <span>暂无公开发言</span>}
+                    <small>根据公开发言提取，不代表真实想法</small>
                   </span>
                 </button>
               );
             })}
+            {focusPlayer && focusSpeech && <>
+              <div className="speaker-scrim" aria-hidden="true" />
+              <div className="speaker-spotlight" key={focusPlayer.id}>
+                <span className="spotlight-status">{focusSpeech.live ? "正在发言" : replay ? "回放台词" : "发言完毕"}
+                  {draft?.kind === "wolfDiscuss" ? " · 狼人私聊" : ""}</span>
+                <div className="spotlight-avatar"><Avatar agent={focusPlayer.agent} index={v.players.findIndex(p => p.id === focusPlayer.id)} color={focusPlayer.color} /></div>
+                <button className="spotlight-nameplate" onClick={() => {setSelected(focusPlayer.id); setModal("player");}}>
+                  <span>{String(focusPlayer.seat ?? v.players.findIndex(p => p.id === focusPlayer.id) + 1).padStart(2, "0")} 号位</span>
+                  <strong>{focusPlayer.name}</strong>
+                </button>
+                <div className="spotlight-dialogue" role="status" aria-live="polite" aria-label={focusPlayer.name + "的台词"}>
+                  <p><RevealedSpeech key={`${focusSpeech.playerId}:${focusSpeech.live ? "live" : "done"}`} text={focusSpeech.text} live={focusSpeech.live} /></p>
+                  <small>{focusSpeech.live ? (v.mode === "demo" ? "演示逐字展示 · 未校验" : "实时生成 · 未校验") : "已记录的公开发言"}</small>
+                </div>
+              </div>
+            </>}
           </div>
           <div className="stage-caption">
             {lastSpeech ? (
@@ -680,10 +1078,26 @@ function App() {
                 </div>
                 <div>
                   <span>
+                    {(() => {
+                      const speaker = v.players.find(
+                        (p) => p.id === lastSpeech.playerId,
+                      );
+                      const seat =
+                        speaker?.seat ??
+                        v.players.findIndex(
+                          (p) => p.id === lastSpeech.playerId,
+                        ) +
+                          1;
+                      return (
+                        <span className="seat-chip" aria-label={`${seat} 号位`}>
+                          {String(seat).padStart(2, "0")}
+                        </span>
+                      );
+                    })()}
                     {v.players.find((p) => p.id === lastSpeech.playerId)?.name}{" "}
                     <small>· 最近公开发言</small>
                   </span>
-                  <p>“{lastSpeech.text}”</p>
+                  <p>“{naturalSeats(lastSpeech.text)}”</p>
                 </div>
               </>
             ) : (
@@ -715,35 +1129,30 @@ function App() {
         <aside className="chronicle">
           <div className="chronicle-heading">
             <div>
-              <span className="eyebrow">THE CHRONICLE</span>
               <h2>剧场纪事</h2>
             </div>
-            <span className="event-count">{eventList.length} 条</span>
+            <span className="event-count">{tab === "assessments" ? `${(v.assessments ?? []).length} 份` : `${eventList.length} 条`}</span>
           </div>
-          <div className="log-tabs">
-            <button
-              className={tab === "record" ? "selected" : ""}
-              onClick={() => setTab("record")}
-            >
-              公开记录
-            </button>
-            <button
-              className={tab === "votes" ? "selected" : ""}
-              onClick={() => setTab("votes")}
-            >
-              投票结果
-            </button>
-            {god && (
-              <button
-                className={tab === "private" ? "selected" : ""}
-                onClick={() => setTab("private")}
-              >
-                私密情报
-              </button>
-            )}
-          </div>
+          <Tabs
+            className="chronicle-tabs"
+            value={tab}
+            onChange={(_, next: string) => setTab(next)}
+            variant="scrollable"
+            scrollButtons={false}
+            aria-label="剧场纪事分类"
+            sx={{
+              px: 2.5,
+              "& .MuiTab-root + .MuiTab-root": { ml: 2.5 },
+            }}
+          >
+            <Tab value="record" label="公开记录" />
+            <Tab value="votes" label="投票结果" />
+            {(god || ended) && <Tab value="assessments" label="判断复盘" />}
+            {god && <Tab value="private" label="私密情报" />}
+          </Tabs>
           <div className="log-scroll" ref={logRef} aria-live="polite">
-            {!eventList.length && (
+            {tab === "assessments" && (god || ended) && <AssessmentTimeline snapshots={seeking ? [] : v.assessments ?? []} players={v.players} round={v.round} />}
+            {tab !== "assessments" && !eventList.length && (
               <div className="empty-log">
                 <Icon name={tab === "private" ? "lock" : "book"} size={30} />
                 <p>
@@ -756,7 +1165,7 @@ function App() {
                 <small>事件发生后会记录在这里</small>
               </div>
             )}
-            {eventList.map((e) => (
+            {tab !== "assessments" && eventList.map((e) => (
               <EventCard key={e.id} event={e} players={v.players} />
             ))}
           </div>
@@ -777,182 +1186,125 @@ function App() {
                       : `第 ${v.round} / ${v.limits.rounds} 轮 · 所有行动经校验后结算`)}
             </p>
             {v.error && !replay && (
-              <button
-                className="retry-button"
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
                 onClick={() => control("step")}
                 disabled={busy || v.inFlight}
+                sx={{
+                  mt: 1,
+                  borderColor: "var(--edge)",
+                  color: "var(--accent)",
+                }}
               >
                 重试当前行动
-              </button>
+              </Button>
             )}
           </div>
         </aside>
       </main>
-      <section className="control-bar" aria-label="对局控制">
-        <div className="playback-controls">
-          <button
-            className="primary"
-            disabled={busy || (!replay && (ended || v.running))}
-            onClick={() => {
-              if (replay) {
-                setPlaying(!playing);
-              } else void control("run");
-            }}
-          >
-            <Icon name={replay && playing ? "pause" : "play"} size={18} />
-            {replay
-              ? playing
-                ? "暂停回放"
-                : "播放回放"
-              : v.stage === "ready"
-                ? "开始演出"
-                : v.error
-                  ? "重试并继续"
-                  : "继续演出"}
-          </button>
-          {!replay && (
-            <>
-              <button
-                className="icon-button"
-                aria-label="暂停"
-                title="暂停后不再发起新请求"
-                onClick={() => control("pause")}
-                disabled={busy || (!v.running && !v.inFlight)}
-              >
-                <Icon name="pause" />
-              </button>
-              <button
-                className="secondary"
-                onClick={() => control("step")}
-                disabled={busy || v.running || v.inFlight || ended}
-              >
-                <Icon name="step" />
-                单步
-              </button>
-            </>
-          )}
-          <span className="control-separator" />
-          <button
-            className="text-button"
-            onClick={() => {
-              setMode(v.mode);
-              setModal("new");
-            }}
-          >
-            <Icon name="reset" />
-            重新开局
-          </button>
-        </div>
-        <div className="usage">
-          <div>
-            <span>{v.mode === "demo" ? "机器人决策" : "模型请求"}</span>
-            <strong>
-              {v.usage.calls}
-              <small> / {v.limits.calls}</small>
-            </strong>
-          </div>
-          <div>
-            <span>累计请求耗时</span>
-            <strong>
-              {(v.usage.elapsedMs / 1000).toFixed(1)}
-              <small> s</small>
-            </strong>
-          </div>
-          <div>
-            <span>Token 用量</span>
-            <strong>
-              {v.mode === "demo"
-                ? "—"
-                : (v.usage.inputTokens + v.usage.outputTokens).toLocaleString()}
-              <small>{v.usage.unknownUsage ? " + 未知" : ""}</small>
-            </strong>
-          </div>
-          {v.usage.costAvailable && (
-            <div>
-              <span>{v.usage.unknownUsage ? "已知用量估算" : "估算费用"}</span>
-              <strong>¥ {v.usage.estimatedCost.toFixed(4)}</strong>
-            </div>
-          )}
-        </div>
-      </section>
       <section className="timeline">
-        <button
+        <Button
+          variant="text"
+          color="inherit"
+          size="small"
+          startIcon={<Icon name="archive" size={15} />}
           onClick={async () => {
             if (!replay && v.running) await control("pause");
             setCursor(replay ? Math.max(0, (cursor ?? v.cursor) - 1) : 0);
             setPlaying(false);
           }}
         >
-          <Icon name="archive" size={15} />
           {replay ? "回放进度" : "事件回放"}
-        </button>
-        <input
+        </Button>
+        <Slider
           aria-label="回放事件位置"
-          type="range"
-          min="0"
+          min={0}
           max={Math.max(0, v.frameCount - 1)}
           value={cursor ?? v.cursor}
-          onChange={(e) => {
+          valueLabelDisplay="auto"
+          onChange={(_, value) => {
             if (v.running) void control("pause");
             setModal(null);
             setPlaying(false);
-            setCursor(Number(e.target.value));
+            setCursor(Number(value));
           }}
+          sx={{ flex: 1, minWidth: 60, color: "var(--accent)" }}
         />
         <span>
           {(cursor ?? v.cursor) + 1} / {v.frameCount}
         </span>
-        <button onClick={exportGame}>
-          <Icon name="download" size={14} />
+        <Button
+          variant="text"
+          color="inherit"
+          size="small"
+          startIcon={<Icon name="download" size={14} />}
+          onClick={exportGame}
+        >
           导出{god ? "上帝视角" : "公开记录"}
-        </button>
+        </Button>
       </section>
       <footer className="page-footer">
-        <span>六个独立视角 · 同一个未知结局</span>
+        <span>{v.players.length} 个独立视角 · 同一个未知结局</span>
         <span>
           {v.mode === "demo"
             ? "演示模式不调用模型接口，不消耗额度。"
             : "每次继续最多推进一轮；价格未核实时不估算费用。"}
         </span>
       </footer>
-      {notice && (
-        <div className="toast" role="status">
-          {notice}
-        </div>
-      )}
-      {!!modal && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setModal(null);
-          }}
+      <Snackbar
+        open={!!notice}
+        autoHideDuration={6000}
+        onClose={() => setNotice("")}
+        anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+      >
+        <Alert
+          severity="info"
+          variant="filled"
+          onClose={() => setNotice("")}
+          sx={{ fontSize: 12 }}
         >
-          <section
-            className={
-              "modal " +
-              (modal === "rules"
-                ? "rules-modal"
-                : modal === "identities"
-                  ? "identity-modal"
-                  : "")
-            }
-            role="dialog"
-            aria-modal="true"
-            aria-label={modal === "rules" ? "完整游戏规则" : "剧场详情"}
-          >
-            <button
-              className="modal-close"
-              aria-label="关闭"
-              onClick={() => setModal(null)}
-            >
-              <Icon name="close" />
-            </button>
+          {notice}
+        </Alert>
+      </Snackbar>
+      <Dialog
+        open={!!modal}
+        onClose={() => setModal(null)}
+        fullWidth
+        maxWidth={false}
+        aria-label={modal === "rules" ? "完整游戏规则" : "剧场详情"}
+        slotProps={{
+          paper: {
+            className: "theatre-dialog" + (night ? " is-night" : ""),
+            sx: {
+              width:
+                modal === "rules" || modal === "identities" ? 820 : 620,
+              maxWidth: "calc(100% - 32px)",
+            },
+          },
+          backdrop: {
+            sx: {
+              backgroundColor: "#29372c66",
+              backdropFilter: "blur(10px)",
+            },
+          },
+        }}
+      >
+        <IconButton
+          className="dialog-close"
+          aria-label="关闭"
+          onClick={() => setModal(null)}
+        >
+          <Icon name="close" />
+        </IconButton>
+        <DialogContent className="dialog-body">
             {modal === "identities" && (
               <>
                 <span className="eyebrow">IDENTITY CARD COLLECTION</span>
-                <h2>四种身份，四种立场。</h2>
+                <h2>八种身份，八种立场。</h2>
                 <p className="modal-intro">
-                  狼人、女巫、预言家、村民。卡底标注身份名称，实际玩家身份按观战视角展示。
+                  狼人、女巫、预言家、村民、守卫、猎人、白痴、白狼王。卡底标注身份名称，实际玩家身份按观战视角展示。
                 </p>
                 {stylePicker}
                 <RoleGallery variant={artStyle} />
@@ -961,26 +1313,28 @@ function App() {
             {modal === "rules" && (
               <>
                 <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
-                <h2>一张圆桌，六个秘密。</h2>
+                <h2>一张圆桌，{v.players.length} 个秘密。</h2>
                 <p className="modal-intro">
-                  本剧场使用自定义六人简化规则，由程序裁判执行。
+                  本剧场使用自定义 {v.players.length} 人规则，由程序裁判执行。
                 </p>
                 <div className="role-roster">
-                  <span>
-                    狼人 <b>× 2</b>
-                  </span>
-                  <span>
-                    预言家 <b>× 1</b>
-                  </span>
-                  <span>
-                    女巫 <b>× 1</b>
-                  </span>
-                  <span>
-                    村民 <b>× 2</b>
-                  </span>
+                  {(ROLE_ROSTER[v.players.length] ?? ROLE_ROSTER[6]).map(
+                    (r) => (
+                      <span key={r.name}>
+                        {r.name} <b>× {r.count}</b>
+                      </span>
+                    ),
+                  )}
                 </div>
                 {stylePicker}
-                <RoleGallery variant={artStyle} />
+                <RoleGallery
+                  variant={artStyle}
+                  counts={Object.fromEntries(
+                    (ROLE_ROSTER[v.players.length] ?? ROLE_ROSTER[6]).map(
+                      (r) => [ROLE_KEY[r.name], r.count],
+                    ),
+                  )}
+                />
                 <div className="rules-list">
                   {config?.rules.map(([title, text], i) => (
                     <article key={title}>
@@ -992,15 +1346,18 @@ function App() {
                     </article>
                   ))}
                 </div>
-                <button
-                  className="primary wide"
+                <Button
+                  variant="contained"
+                  fullWidth
+                  endIcon={<Icon name="arrow" size={16} />}
                   onClick={() => {
                     localStorage.setItem("theater-rules-v1", "yes");
                     setModal(null);
                   }}
+                  sx={{ mt: 3 }}
                 >
-                  已了解，进入剧场 <Icon name="arrow" size={16} />
-                </button>
+                  已了解，进入剧场
+                </Button>
               </>
             )}
             {modal === "new" && (
@@ -1008,62 +1365,147 @@ function App() {
                 <span className="eyebrow">A NEW STORY</span>
                 <h2>重新拉开帷幕</h2>
                 <p className="modal-intro">
-                  本局已自动存入本机档案。新局会独立随机抽取六个不同
+                  本局已自动存入本机档案。新局会独立随机抽取 {size} 个不同
                   Agent、分配座位人物和身份。
                 </p>
-                <div className="mode-options">
-                  <button
-                    onClick={() => setMode("demo")}
-                    className={mode === "demo" ? "selected" : ""}
-                  >
+                <ToggleButtonGroup
+                  exclusive
+                  value={mode}
+                  onChange={(_, next: "demo" | "model" | null) => {
+                    if (next) setMode(next);
+                  }}
+                  aria-label="对局模式"
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: 1.5,
+                    my: 3,
+                    "& .MuiToggleButton-root": {
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      justifyContent: "center",
+                      textAlign: "left",
+                      gap: "3px",
+                      p: "16px 14px",
+                      border: "1px solid var(--edge)",
+                      borderRadius: "14px",
+                      background: "var(--room)",
+                      color: "var(--ink)",
+                      "& b": { fontSize: 13, fontWeight: 600 },
+                      "& span": {
+                        fontSize: 10,
+                        fontWeight: 400,
+                        lineHeight: 1.5,
+                        color: "var(--soft-ink)",
+                      },
+                    },
+                    "& .MuiToggleButton-root.Mui-selected": {
+                      borderColor: "var(--accent)",
+                      background: "#80a38720",
+                      color: "var(--ink)",
+                    },
+                  }}
+                >
+                  <ToggleButton value="demo">
                     <b>演示模式</b>
                     <span>规则机器人，不消耗接口额度</span>
-                  </button>
-                  <button
-                    disabled={!config?.ready}
-                    onClick={() => setMode("model")}
-                    className={mode === "model" ? "selected" : ""}
-                  >
+                  </ToggleButton>
+                  <ToggleButton value="model" disabled={!config?.ready}>
                     <b>真实模型</b>
                     <span>
                       {config?.ready
-                        ? `从 ${config.agents?.length ?? 6} 个模型随机选六`
+                        ? `从 ${config.agents?.length ?? 6} 个模型随机选 ${size}`
                         : "尚未配置 · 查看模型接入"}
                     </span>
-                  </button>
-                </div>
-                <div className="form-row">
-                  <label>
-                    最长轮数
-                    <input
-                      type="number"
-                      min="1"
-                      max="12"
-                      value={maxRounds}
-                      onChange={(e) => setMaxRounds(Number(e.target.value))}
-                    />
-                  </label>
-                  <label>
-                    本局请求预算
-                    <input
-                      type="number"
-                      min="1"
-                      max="200"
-                      value={budget}
-                      onChange={(e) => setBudget(Number(e.target.value))}
-                    />
-                  </label>
-                </div>
+                  </ToggleButton>
+                </ToggleButtonGroup>
+                <ToggleButtonGroup
+                  exclusive
+                  value={size}
+                  onChange={(_, next: number | null) => {
+                    if (next) setSize(next);
+                  }}
+                  aria-label="局内人数"
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, 1fr)",
+                    gap: 1.5,
+                    mb: 3,
+                    "& .MuiToggleButton-root": {
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      justifyContent: "center",
+                      textAlign: "left",
+                      gap: "3px",
+                      p: "14px 12px",
+                      border: "1px solid var(--edge)",
+                      borderRadius: "14px",
+                      background: "var(--room)",
+                      color: "var(--ink)",
+                      "& b": { fontSize: 13, fontWeight: 600 },
+                      "& span": {
+                        fontSize: 10,
+                        fontWeight: 400,
+                        lineHeight: 1.5,
+                        color: "var(--soft-ink)",
+                      },
+                    },
+                    "& .MuiToggleButton-root.Mui-selected": {
+                      borderColor: "var(--accent)",
+                      background: "#80a38720",
+                      color: "var(--ink)",
+                    },
+                  }}
+                >
+                  {[6, 9, 12].map((n) => (
+                    <ToggleButton key={n} value={n}>
+                      <b>{n} 人场</b>
+                      <span>
+                        {ROLE_ROSTER[n]
+                          .map((r) => `${r.name === "村民" ? "民" : r.name[0]}${r.count}`)
+                          .join(" ")}
+                      </span>
+                    </ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr 1fr",
+                    gap: 2,
+                    mt: 1,
+                  }}
+                >
+                  <TextField
+                    label="最长轮数"
+                    type="number"
+                    size="small"
+                    value={maxRounds}
+                    onChange={(e) => setMaxRounds(Number(e.target.value))}
+                    slotProps={{ htmlInput: { min: 1, max: 12 } }}
+                  />
+                  <TextField
+                    label="本局请求预算"
+                    type="number"
+                    size="small"
+                    value={budget}
+                    onChange={(e) => setBudget(Number(e.target.value))}
+                    slotProps={{ htmlInput: { min: 1, max: 200 } }}
+                  />
+                </Box>
                 <p className="help">
                   请求预算包含非法输出的重试。每次继续最多推进一轮；上限只会中止对局，不强行判胜。
                 </p>
-                <button
-                  className="primary wide"
+                <Button
+                  variant="contained"
+                  fullWidth
+                  endIcon={<Icon name="arrow" size={16} />}
                   disabled={busy}
                   onClick={newGame}
+                  sx={{ mt: 2.5 }}
                 >
-                  让六位玩家入席 <Icon name="arrow" size={16} />
-                </button>
+                  让 {size} 位玩家入席
+                </Button>
               </>
             )}
             {modal === "config" && (
@@ -1099,7 +1541,7 @@ function App() {
                 </ol>
                 <p className="help">
                   SiliconFlow
-                  候选模型已分别通过真实接口连通性测试。每局随机抽六个不同模型，各玩家独立请求。单次超时
+                  候选模型已分别通过真实接口连通性测试。每局按所选人数随机抽不同模型，各玩家独立请求。单次超时
                   45 秒，正文上限 500 Token；实际用量以接口返回为准。
                 </p>
                 {!!config?.agents?.length && (
@@ -1133,9 +1575,44 @@ function App() {
                 <p className="modal-intro">
                   每次推进自动保存。历史档案仅供回放，不会恢复模型调用。
                 </p>
-                <div className="archive-list">
+                <List
+                  disablePadding
+                  sx={{
+                    mt: 2.5,
+                    maxHeight: 450,
+                    overflow: "auto",
+                    "& .MuiListItemButton-root": {
+                      px: 1,
+                      py: 1.8,
+                      gap: 1.5,
+                      justifyContent: "space-between",
+                      borderBottom: "1px solid var(--edge)",
+                      borderRadius: 0,
+                    },
+                    "& b": {
+                      display: "block",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: "var(--ink)",
+                    },
+                    "& .archive-meta": {
+                      display: "block",
+                      mt: 0.8,
+                      fontSize: 10,
+                      color: "var(--soft-ink)",
+                    },
+                    "& .archive-frames": {
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 1,
+                      fontSize: 10,
+                      color: "var(--soft-ink)",
+                      whiteSpace: "nowrap",
+                    },
+                  }}
+                >
                   {records.map((r) => (
-                    <button
+                    <ListItemButton
                       key={r.id}
                       onClick={async () => {
                         if (v.running) await control("pause");
@@ -1151,18 +1628,18 @@ function App() {
                             hour12: false,
                           })}
                         </b>
-                        <span>
+                        <span className="archive-meta">
                           {r.mode === "demo" ? "演示机器人" : "真实模型"} · 第{" "}
                           {r.round} 轮 ·{" "}
                           {r.result ? results[r.result] : "未完结"}
                         </span>
                       </div>
-                      <span>
+                      <span className="archive-frames">
                         {r.frameCount} 帧 <Icon name="arrow" size={14} />
                       </span>
-                    </button>
+                    </ListItemButton>
                   ))}
-                </div>
+                </List>
               </>
             )}
             {modal === "player" && selectedPlayer && (
@@ -1233,17 +1710,21 @@ function App() {
                     Token（接口已返回的用量）
                   </div>
                 )}
+                {(god || ended) && <>
+                  <h3 className="detail-label">每轮局势判断</h3>
+                  <AssessmentTimeline snapshots={seeking ? [] : (v.assessments ?? []).filter(s => s.playerId === selected)} players={v.players} round={v.round} />
+                </>}
                 <h3 className="detail-label">公开发言历史</h3>
                 <div className="history-list">
                   {v.events
                     .filter(
-                      (e) => e.type === "speech" && e.playerId === selected,
+                      (e) => (e.type === "speech" || e.type === "lastWords") && e.playerId === selected,
                     )
                     .map((e) => (
                       <EventCard key={e.id} event={e} players={v.players} />
                     ))}
                   {!v.events.some(
-                    (e) => e.type === "speech" && e.playerId === selected,
+                    (e) => (e.type === "speech" || e.type === "lastWords") && e.playerId === selected,
                   ) && (
                     <p className="help">
                       截至回放当前位置，该玩家尚未公开发言。
@@ -1286,10 +1767,10 @@ function App() {
                 )}
               </>
             )}
-          </section>
-        </div>
-      )}
+          </DialogContent>
+      </Dialog>
     </div>
+    </ThemeProvider>
   );
 }
 function EventCard({
@@ -1297,9 +1778,20 @@ function EventCard({
   players,
 }: {
   event: Omit<Event, "audience"> & { audience: string };
-  players: { id: string; name: string; color: string }[];
+  players: { id: string; name: string; color: string; seat?: number }[];
 }) {
   const p = players.find((p) => p.id === e.playerId);
+  const byId = (id: string | null) => players.find((p) => p.id === id);
+  const seatChip = (id: string | null) => {
+    const who = byId(id);
+    if (!who) return null;
+    const seat = who.seat ?? players.indexOf(who) + 1;
+    return (
+      <span className="seat-chip" aria-label={`${seat} 号位`}>
+        {String(seat).padStart(2, "0")}
+      </span>
+    );
+  };
   const system = [
     "welcome",
     "night",
@@ -1334,6 +1826,7 @@ function EventCard({
           {p ? (
             <>
               <i style={{ background: p.color }} />
+              {seatChip(p.id)}
               {p.name}
             </>
           ) : e.type === "votes" ? (
@@ -1346,7 +1839,7 @@ function EventCard({
           {e.round
             ? `第 ${e.round} ${e.stage === "night" ? "夜" : "日"}`
             : "序章"}
-          {e.type === "strategy" ? " · 策略自述" : ""}
+          {e.type === "strategy" ? " · 策略自述" : e.type === "lastWords" ? " · 遗言" : ""}
         </time>
       </div>
       {votes ? (
@@ -1356,14 +1849,20 @@ function EventCard({
           </span>
           {Object.entries(votes.votes).map(([id, target]) => (
             <div key={id}>
-              <span>{players.find((p) => p.id === id)?.name}</span>
+              <span className="vote-who">
+                {seatChip(id)}
+                {byId(id)?.name}
+              </span>
               <span className="vote-arrow">→</span>
-              <b>{players.find((p) => p.id === target)?.name ?? "弃票"}</b>
+              <b className="vote-target">
+                {seatChip(target)}
+                {byId(target)?.name ?? "弃票"}
+              </b>
             </div>
           ))}
         </div>
       ) : (
-        <p>{e.text}</p>
+        <p>{naturalSeats(e.text)}</p>
       )}
     </article>
   );

@@ -8,19 +8,30 @@
     "start": "tsx scripts/dev.ts --production",
     "check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts tests/*.test.tsx",
-    "build": "npm run check && vite build"
+    "verify:models": "tsx scripts/verify-models.ts",
+    "build": "npm run check && vite build",
+    "probe:quality": "tsx scripts/probe-quality.ts",
+    "compress:audio": "tsx scripts/compress-audio.ts"
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource-variable/noto-sans-sc": "^5.3.1",
+    "@mui/material": "^9.6.0",
+    "ali-oss": "^6.23.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@types/ali-oss": "^6.23.5",
     "@types/node": "^22.19.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
-    "vite": "^7.2.0",
+    "tsx": "^4.20.0",
     "typescript": "^5.9.0",
-    "tsx": "^4.20.0"
+    "vite": "^7.2.0"
   }
 }

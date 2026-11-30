@@ -1,69 +1,128 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { DEMO_AGENTS, BRANDS, type AgentSpec } from "../shared/agents";
 
-export type Role = "wolf" | "seer" | "witch" | "villager";
+export type Role = "wolf" | "seer" | "witch" | "villager" | "guard" | "hunter" | "fool" | "wolfKing";
 export type Mode = "demo" | "model";
 export type Kind =
-  "wolfDiscuss" | "wolfVote" | "inspect" | "potion" | "speak" | "vote";
+  | "wolfDiscuss"
+  | "wolfVote"
+  | "inspect"
+  | "potion"
+  | "speak"
+  | "lastWords"
+  | "vote"
+  | "guard"
+  | "hunterShoot"
+  | "sheriffSignup"
+  | "sheriffWithdraw"
+  | "sheriffVote"
+  | "sheriffDirection";
 export type Stage = "ready" | "night" | "day" | "tie" | "finished";
 export const ROLE_NAMES: Record<Role, string> = {
   wolf: "狼人",
   seer: "预言家",
   witch: "女巫",
   villager: "村民",
+  guard: "守卫",
+  hunter: "猎人",
+  fool: "白痴",
+  wolfKing: "白狼王",
 };
+const isWolf = (role: Role) => role === "wolf" || role === "wolfKing";
 export const CAST = [
   {
     id: "p1",
-    name: "沈砚",
+    name: "肖恩",
     style: "谨慎，区分证据与猜测，表达简练",
     tag: "审慎的观察者",
     color: "#8caaa1",
   },
   {
     id: "p2",
-    name: "林霁",
+    name: "琳赛",
     style: "直接，愿意表态，也接受新证据",
     tag: "直觉与锋芒",
     color: "#b18a79",
   },
   {
     id: "p3",
-    name: "许知微",
+    name: "休伊",
     style: "爱追问，寻找说法之间的矛盾",
     tag: "细节的追问者",
     color: "#929bb8",
   },
   {
     id: "p4",
-    name: "陆远",
+    name: "卢克",
     style: "善于归纳，重视时间顺序",
     tag: "冷静的归纳者",
     color: "#b09c6b",
   },
   {
     id: "p5",
-    name: "温澜",
+    name: "温蒂",
     style: "温和但有立场，重视他人的回应",
     tag: "温和的说服者",
     color: "#a18dab",
   },
   {
     id: "p6",
-    name: "周野",
+    name: "乔伊",
     style: "简洁，提出可验证的假设",
     tag: "行动的倡议者",
     color: "#7c9db5",
+  },
+  {
+    id: "p7",
+    name: "杰西",
+    style: "沉稳，先收集信息再下结论",
+    tag: "沉稳的协调者",
+    color: "#7aa58e",
+  },
+  {
+    id: "p8",
+    name: "苏珊",
+    style: "敏锐，抓住关键细节不放",
+    tag: "敏锐的质疑者",
+    color: "#b5829c",
+  },
+  {
+    id: "p9",
+    name: "盖文",
+    style: "系统，喜欢列时间线还原过程",
+    tag: "逻辑的梳理者",
+    color: "#8b93a8",
+  },
+  {
+    id: "p10",
+    name: "崔西",
+    style: "积极，敢于提出新方向",
+    tag: "积极的破局者",
+    color: "#c09a6a",
+  },
+  {
+    id: "p11",
+    name: "艾伦",
+    style: "克制，偏好概率与排除法",
+    tag: "冷静的排除者",
+    color: "#6f9ab3",
+  },
+  {
+    id: "p12",
+    name: "贝拉",
+    style: "耐心，善于倾听并综合意见",
+    tag: "耐心的倾听者",
+    color: "#a6887a",
   },
 ];
 export const RULES = [
   [
     "身份与目标",
-    "六人局：2 狼人、1 预言家、1 女巫、2 村民。身份由程序随机分配。无狼人存活时好人胜；狼人数量达到或超过其他存活人数时狼人胜；双方同时全灭为平局。",
+    "六人局：2 狼人、1 预言家、1 女巫、2 村民；九人局：3 狼人、1 预言家、1 女巫、1 守卫、3 村民；十二人局：4 狼人、1 预言家、1 女巫、1 猎人、1 白痴、4 村民。身份由程序随机分配。无狼人存活时好人胜；狼人数量达到或超过其他存活人数时狼人胜；双方同时全灭为平局。",
   ],
   [
     "夜间行动",
-    "每名存活狼人简短私密讨论一次，再分别选择一名存活非狼人。意见不一致时程序在所选目标中等概率抽取，并记录规则裁决；一名狼人存活时直接采用其选择。预言家查验一名其他存活玩家，只得知狼人 / 好人，允许重复查验。",
+    "每名存活狼人简短私密讨论一次，再分别选择一名存活玩家作为袭击目标（默认可选非狼人；也可选择同伴甚至自己，用于自刀战术，但不强制）。意见不一致时程序在所选目标中等概率抽取，并记录规则裁决；一名狼人存活时直接采用其选择。预言家查验一名其他存活玩家，只得知狼人 / 好人，允许重复查验。守卫每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人；被守护者当夜可免于狼人袭击。",
   ],
   [
     "女巫用药",
@@ -71,11 +130,15 @@ export const RULES = [
   ],
   [
     "统一结算",
-    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。没有警长、遗言、猎人、自爆、情侣等扩展机制。",
+    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。守卫守护的袭击目标不会死亡。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天被投票放逐者先检查胜负：已分胜负则直接结束；未分胜负时，猎人被放逐即开枪、白狼王被放逐即发动技能带走一名存活玩家（均先发动技能，技能结算后再次检查胜负，若已分胜负则直接结束、不再有遗言），仍未分胜负才发表一次公开遗言。猎人被狼人夜杀时同样立即开枪，被女巫毒杀时不触发；白狼王被女巫毒杀时不触发。白痴被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。夜间死亡没有遗言。没有自爆、情侣等扩展机制。",
+  ],
+  [
+    "警长竞选",
+    "十二人局首日白天开始前进行警长竞选：每位存活玩家表态是否上警，上警者依次发表警上发言，随后表态是否退水；至少一人坚持竞选时，警下玩家投票选出警长，平票或全员退水则本局无警长。警长选票计 1.5 票，并决定之后每轮发言从警左或警右开始；警长死亡或被放逐后不再产生新警长。",
   ],
   [
     "发言与投票",
-    "每天从随机起点按座位顺序发言，次日起点顺移一位。每次发言最多 180 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。",
+    "每天从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。每次发言最多 180 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。",
   ],
   [
     "平票处理",
@@ -83,7 +146,7 @@ export const RULES = [
   ],
   [
     "控制与预算",
-    "默认最多 8 轮、120 次请求（含重试），每次最多输出 500 Token；45 秒超时，非法输出最多重试 2 次。接口异常或连续非法输出暂停，不代替玩家选择。达到轮数或请求上限标记对局中止，已产生的胜负优先。每次继续最多自动推进一轮，之后暂停。",
+    "默认最多 8 轮、120 次请求（含重试），每次最多输出 1200 Token；45 秒超时，非法输出最多重试 2 次。接口异常或连续非法输出暂停，不代替玩家选择。达到轮数或请求上限标记对局中止，已产生的胜负优先。每次继续最多自动推进一轮，之后暂停。",
   ],
   [
     "视角与记录",
@@ -96,13 +159,29 @@ export type Player = (typeof CAST)[number] & {
   seat?: number;
   agent?: AgentSpec;
 };
-export type Task = { kind: Kind; playerId: string; runoff?: boolean };
+export type Task = { kind: Kind; playerId: string; runoff?: boolean; sheriff?: boolean };
+export type Assessment = {
+  suspects: { playerId: string; reason: string }[];
+  trusted: { playerId: string; reason: string }[];
+  intent: string;
+};
+export type AssessmentSnapshot = {
+  eventId: number;
+  round: number;
+  stage: Stage;
+  playerId: string;
+  kind: Kind;
+  assessment: Assessment;
+};
 export type Action = {
   type: Kind;
   targetId?: string | null;
   text?: string;
   potion?: "none" | "antidote" | "poison";
+  agree?: boolean;
+  direction?: "left" | "right";
   strategySummary: string;
+  assessment?: Assessment;
 };
 export type Event = {
   id: number;
@@ -160,12 +239,23 @@ export type State = {
     wolfVotes: Record<string, string>;
     potion: "none" | "antidote" | "poison";
     poison: string | null;
+    guard: string | null;
   };
   potions: { antidote: boolean; poison: boolean };
   votes: Record<string, string | null>;
   candidates: string[];
   runoff: boolean;
   firstSeat: number;
+  lastGuard: string | null;
+  hunter: { id: string; after: "night" | "day"; lastWords?: boolean } | null;
+  fool: string | null;
+  sheriff: string | null;
+  sheriffStage: "signup" | "speak" | "withdraw" | "vote" | null;
+  sheriffSignups: string[];
+  sheriffWithdrawn: string[];
+  sheriffVotes: Record<string, string | null>;
+  sheriffCandidates: string[];
+  sheriffDirection: "left" | "right" | null;
   result: null | "good" | "wolves" | "draw" | "aborted";
   limits: { rounds: number; calls: number };
   usage: Usage;
@@ -181,6 +271,9 @@ export type Packet = {
     modelId?: string;
   };
   teammates?: { id: string; name: string }[];
+  size: number;
+  composition: string;
+  absent: string;
   round: number;
   stage: Stage;
   roster: { id: string; name: string; alive: boolean }[];
@@ -212,20 +305,53 @@ function shuffle<T>(items: readonly T[]): T[] {
   }
   return list;
 }
+export const SIZES = [6, 9, 12] as const;
+export type GameSize = (typeof SIZES)[number];
+export function rolesFor(size: GameSize): Role[] {
+  if (size === 9)
+    return [
+      "wolf",
+      "wolf",
+      "wolf",
+      "seer",
+      "witch",
+      "guard",
+      "villager",
+      "villager",
+      "villager",
+    ];
+  if (size === 12)
+    return [
+      "wolf",
+      "wolf",
+      "wolf",
+      "wolf",
+      "seer",
+      "witch",
+      "hunter",
+      "fool",
+      "villager",
+      "villager",
+      "villager",
+      "villager",
+    ];
+  return ["wolf", "wolf", "seer", "witch", "villager", "villager"];
+}
 export class Game {
   s: State;
   constructor(
     mode: Mode = "demo",
     limits = { rounds: 8, calls: 120 },
     pool: readonly AgentSpec[] = DEMO_AGENTS,
+    size: GameSize = 6,
   ) {
+    if (!SIZES.includes(size)) throw new Error("仅支持六人、九人、十二人局");
     if (
-      pool.length < 6 ||
+      pool.length < size ||
       new Set(pool.map((a) => a.id)).size !== pool.length ||
-      new Set(pool.map((a) => a.brand)).size !== pool.length ||
       pool.some((a) => !(a.brand in BRANDS))
     )
-      throw new Error("Agent 池不足六个或有重复 / 无对应头像");
+      throw new Error(`Agent 池不足 ${size} 个或有重复 / 无对应头像`);
     if (
       mode === "model" &&
       pool !== DEMO_AGENTS &&
@@ -233,20 +359,9 @@ export class Game {
         new Set(pool.map((a) => a.modelId)).size !== pool.length)
     )
       throw new Error("真实模型池必须具有不同模型 ID");
-    const picked = shuffle(pool).slice(0, 6);
-    const personas = shuffle(CAST);
-    const roles: Role[] = [
-      "wolf",
-      "wolf",
-      "seer",
-      "witch",
-      "villager",
-      "villager",
-    ];
-    for (let i = roles.length - 1; i > 0; i--) {
-      const j = randomInt(i + 1);
-      [roles[i], roles[j]] = [roles[j], roles[i]];
-    }
+    const picked = shuffle(pool).slice(0, size);
+    const personas = shuffle(CAST).slice(0, size);
+    const roles = shuffle(rolesFor(size));
     this.s = {
       id: randomUUID(),
       createdAt: new Date().toISOString(),
@@ -264,12 +379,28 @@ export class Game {
       })),
       events: [],
       tasks: [],
-      night: { victim: null, wolfVotes: {}, potion: "none", poison: null },
+      night: {
+        victim: null,
+        wolfVotes: {},
+        potion: "none",
+        poison: null,
+        guard: null,
+      },
       potions: { antidote: true, poison: true },
       votes: {},
       candidates: [],
       runoff: false,
-      firstSeat: randomInt(6),
+      firstSeat: randomInt(size),
+      lastGuard: null,
+      hunter: null,
+      fool: null,
+      sheriff: null,
+      sheriffStage: null,
+      sheriffSignups: [],
+      sheriffWithdrawn: [],
+      sheriffVotes: {},
+      sheriffCandidates: [],
+      sheriffDirection: null,
       result: null,
       limits,
       usage: {
@@ -285,7 +416,7 @@ export class Game {
       },
       audits: [],
     };
-    this.add("welcome", "六位玩家已入席。阅读规则后，揭开这一夜的序幕。");
+    this.add("welcome", `${size} 位玩家已入席。阅读规则后，揭开这一夜的序幕。`);
   }
   name(id: string | null) {
     return this.s.players.find((p) => p.id === id)?.name ?? "无人";
@@ -318,9 +449,15 @@ export class Game {
     s.votes = {};
     s.candidates = [];
     s.runoff = false;
-    s.night = { victim: null, wolfVotes: {}, potion: "none", poison: null };
+    s.night = {
+      victim: null,
+      wolfVotes: {},
+      potion: "none",
+      poison: null,
+      guard: null,
+    };
     this.add("night", `第 ${s.round} 夜，天黑请闭眼。`);
-    const wolves = alive(s).filter((p) => p.role === "wolf");
+    const wolves = alive(s).filter((p) => isWolf(p.role));
     s.tasks = [
       ...wolves.map((p) => ({ kind: "wolfDiscuss" as Kind, playerId: p.id })),
       ...wolves.map((p) => ({ kind: "wolfVote" as Kind, playerId: p.id })),
@@ -330,11 +467,14 @@ export class Game {
       ...alive(s)
         .filter((p) => p.role === "witch")
         .map((p) => ({ kind: "potion" as Kind, playerId: p.id })),
+      ...alive(s)
+        .filter((p) => p.role === "guard")
+        .map((p) => ({ kind: "guard" as Kind, playerId: p.id })),
     ];
   }
   checkWin() {
     const s = this.s,
-      w = alive(s).filter((p) => p.role === "wolf").length,
+      w = alive(s).filter((p) => isWolf(p.role)).length,
       g = alive(s).length - w;
     if (!w && !g) this.finish("draw");
     else if (!w) this.finish("good");
@@ -368,18 +508,45 @@ export class Game {
     if (!task) throw new Error("当前没有玩家行动");
     const s = this.s,
       p = s.players.find((p) => p.id === task.playerId)!;
-    if (!p?.alive) throw new Error("死亡玩家不能获得新请求");
+    if (!p?.alive && task.kind !== "hunterShoot" && task.kind !== "lastWords")
+      throw new Error("死亡玩家不能获得新请求");
     let targets = alive(s)
       .filter((x) => x.id !== p.id)
       .map((x) => x.id);
-    if (task.kind === "wolfVote")
+    // 允许狼人自刀：可袭击任意存活玩家，包括同伴甚至自己（用于自刀战术）。
+    if (task.kind === "wolfVote") targets = alive(s).map((x) => x.id);
+    if (task.kind === "potion" || task.kind === "hunterShoot")
+      targets = alive(s).map((x) => x.id);
+    if (task.kind === "guard") {
       targets = alive(s)
-        .filter((x) => x.role !== "wolf")
-        .map((x) => x.id);
-    if (task.kind === "potion") targets = alive(s).map((x) => x.id);
+        .map((x) => x.id)
+        .filter((id) => id !== s.lastGuard);
+      if (!targets.length) targets = alive(s).map((x) => x.id);
+    }
     if (task.kind === "vote" && task.runoff)
       targets = s.candidates.filter((id) => id !== p.id);
-    if (task.kind === "speak" || task.kind === "wolfDiscuss") targets = [];
+    if (task.kind === "sheriffVote")
+      targets = s.sheriffCandidates.filter((id) => id !== p.id);
+    if (
+      task.kind === "speak" ||
+      task.kind === "lastWords" ||
+      task.kind === "wolfDiscuss" ||
+      task.kind === "sheriffSignup" ||
+      task.kind === "sheriffWithdraw" ||
+      task.kind === "sheriffDirection"
+    )
+      targets = [];
+    const counts = new Map<Role, number>();
+    for (const x of s.players)
+      counts.set(x.role, (counts.get(x.role) ?? 0) + 1);
+    const composition = (Object.keys(ROLE_NAMES) as Role[])
+      .filter((r) => counts.has(r))
+      .map((r) => `${ROLE_NAMES[r]}×${counts.get(r)}`)
+      .join("、");
+    const absent = (Object.keys(ROLE_NAMES) as Role[])
+      .filter((r) => !counts.has(r))
+      .map((r) => ROLE_NAMES[r])
+      .join("、");
     const packet: Packet = {
       player: {
         id: p.id,
@@ -389,6 +556,9 @@ export class Game {
         agentId: p.agent?.id,
         modelId: p.agent?.modelId ?? undefined,
       },
+      size: s.players.length,
+      composition,
+      absent,
       round: s.round,
       stage: s.stage,
       roster: s.players.map(({ id, name, alive }) => ({ id, name, alive })),
@@ -398,12 +568,12 @@ export class Game {
       task: {
         type: task.kind,
         legalTargets: targets,
-        allowAbstain: task.kind === "vote",
+        allowAbstain: task.kind === "vote" || task.kind === "sheriffVote",
       },
     };
-    if (p.role === "wolf")
+    if (isWolf(p.role))
       packet.teammates = s.players
-        .filter((x) => x.role === "wolf" && x.id !== p.id)
+        .filter((x) => isWolf(x.role) && x.id !== p.id)
         .map(({ id, name }) => ({ id, name }));
     if (task.kind === "potion")
       packet.task.potions = {
@@ -421,22 +591,26 @@ export class Game {
       throw new Error("行动必须是 JSON 对象");
     const a = action as Action,
       p = this.packet(task);
-    const allowed = ["type", "targetId", "text", "potion", "strategySummary"];
+    const allowed = ["type", "targetId", "text", "potion", "agree", "direction", "strategySummary", "assessment"];
     const extra = Object.keys(a).filter((k) => !allowed.includes(k));
     if (extra.length) {
       const fields =
-        task.kind === "speak" || task.kind === "wolfDiscuss"
+        task.kind === "speak" || task.kind === "lastWords" || task.kind === "wolfDiscuss"
           ? "type、text、strategySummary"
           : task.kind === "potion"
             ? "type、potion、targetId、strategySummary"
-            : "type、targetId、strategySummary";
+            : task.kind === "sheriffSignup" || task.kind === "sheriffWithdraw"
+              ? "type、agree、strategySummary"
+              : task.kind === "sheriffDirection"
+                ? "type、direction、strategySummary"
+                : "type、targetId、strategySummary";
       throw new Error(
-        `未允许字段：${extra
+        `${extra.includes("intent") ? "intent 属于 assessment 内部字段，不能放在顶层；" : ""}未允许字段：${extra
           .slice(0, 5)
           .map((k) => k.slice(0, 24))
           .join(
             "、",
-          )}。本次只允许 ${fields}，返回行动值，不要返回 schema 或包装对象`,
+          )}。本次只允许 ${fields}、assessment（可省略），返回行动值，不要返回 schema 或包装对象`,
       );
     }
     if (a.type !== task.kind) throw new Error("行动类型不属于当前阶段");
@@ -445,7 +619,31 @@ export class Game {
       [...a.strategySummary].length > 80
     )
       throw new Error("策略摘要必须为 0—80 字");
-    if (task.kind === "speak" || task.kind === "wolfDiscuss") {
+    if (a.assessment !== undefined) {
+      const x = a.assessment;
+      if (!x || typeof x !== "object" || Array.isArray(x) ||
+          Object.keys(x).some(k => !["suspects", "trusted", "intent"].includes(k)))
+        throw new Error("assessment 必须是 suspects、trusted、intent 组成的对象");
+      if (typeof x.intent !== "string" || !x.intent.trim() || [...x.intent].length > 60)
+        throw new Error("assessment.intent 必须为 1—60 字的简短意图");
+      for (const field of ["suspects", "trusted"] as const) {
+        if (!Array.isArray(x[field]) || x[field].length > 2)
+          throw new Error("assessment 的怀疑与信任列表各最多两人，暂无判断时填空数组");
+        const ids = new Set<string>();
+        for (const item of x[field]) {
+          if (!item || typeof item !== "object" || Array.isArray(item) ||
+              Object.keys(item).some(k => !["playerId", "reason"].includes(k)) ||
+              typeof item.playerId !== "string" || item.playerId === p.player.id ||
+              !p.roster.some(r => r.id === item.playerId) || ids.has(item.playerId) ||
+              typeof item.reason !== "string" || !item.reason.trim() || [...item.reason].length > 60)
+            throw new Error("assessment 的对象必须为其他席位的唯一 playerId 及 1—60 字 reason；可评价已死亡玩家");
+          ids.add(item.playerId);
+        }
+      }
+      if (x.suspects.some(i => x.trusted.some(t => t.playerId === i.playerId)))
+        throw new Error("同一快照不能同时怀疑并信任同一玩家；未定可不列出");
+    }
+    if (task.kind === "speak" || task.kind === "lastWords" || task.kind === "wolfDiscuss") {
       if (
         typeof a.text !== "string" ||
         !a.text.trim() ||
@@ -454,6 +652,29 @@ export class Game {
         throw new Error("发言必须为 1—180 字");
       if (a.targetId !== undefined || a.potion !== undefined)
         throw new Error("发言不能携带技能或投票");
+    } else if (
+      task.kind === "sheriffSignup" ||
+      task.kind === "sheriffWithdraw"
+    ) {
+      if (typeof a.agree !== "boolean")
+        throw new Error("上警或退水表态必须给出 agree：true 或 false");
+      if (
+        a.targetId !== undefined ||
+        a.potion !== undefined ||
+        a.text !== undefined
+      )
+        throw new Error("上警或退水表态不能携带目标、技能或发言");
+    } else if (task.kind === "sheriffDirection") {
+      if (a.direction !== "left" && a.direction !== "right")
+        throw new Error(
+          "警长必须选择发言方向：direction 为 left（警左）或 right（警右）",
+        );
+      if (
+        a.targetId !== undefined ||
+        a.potion !== undefined ||
+        a.text !== undefined
+      )
+        throw new Error("发言方向选择不能携带目标、技能或发言");
     } else {
       if (a.text !== undefined) throw new Error("技能或投票不能携带公开发言");
       if (task.kind === "potion") {
@@ -492,13 +713,15 @@ export class Game {
     this.validate(a, t);
     const p = s.players.find((x) => x.id === t.playerId)!;
     this.add("strategy", a.strategySummary, [p.id], p.id, { kind: t.kind });
+    if (a.assessment) this.add("assessment", "局势判断快照（模型自述）", [p.id], p.id,
+      { kind: t.kind, assessment: structuredClone(a.assessment) });
     switch (t.kind) {
       case "wolfDiscuss":
         this.add(
           "wolfDiscuss",
           a.text!,
           s.players
-            .filter((x) => x.alive && x.role === "wolf")
+            .filter((x) => x.alive && isWolf(x.role))
             .map((x) => x.id),
           p.id,
         );
@@ -517,12 +740,12 @@ export class Game {
         const role = s.players.find((x) => x.id === a.targetId)!.role;
         this.add(
           "inspect",
-          `${this.name(a.targetId!)} 的查验结果：${role === "wolf" ? "狼人" : "好人"}`,
+          `${this.name(a.targetId!)} 的查验结果：${isWolf(role) ? "狼人" : "好人"}`,
           [p.id],
           p.id,
           {
             targetId: a.targetId,
-            alignment: role === "wolf" ? "wolf" : "good",
+            alignment: isWolf(role) ? "wolf" : "good",
           },
         );
         break;
@@ -547,6 +770,9 @@ export class Game {
       case "speak":
         this.add("speech", a.text!, "public", p.id);
         break;
+      case "lastWords":
+        this.add("lastWords", a.text!, "public", p.id);
+        break;
       case "vote":
         s.votes[p.id] = a.targetId ?? null;
         this.add(
@@ -557,8 +783,77 @@ export class Game {
           { targetId: a.targetId },
         );
         break;
+      case "guard":
+        s.night.guard = a.targetId!;
+        this.add(
+          "guard",
+          `守护 ${this.name(a.targetId!)}`,
+          [p.id],
+          p.id,
+          { targetId: a.targetId },
+        );
+        break;
+      case "hunterShoot": {
+        const victim = s.players.find((x) => x.id === a.targetId)!;
+        victim.alive = false;
+        this.add(
+          "hunterShoot",
+          `${this.name(p.id)} 开枪带走 ${this.name(a.targetId!)}`,
+          "public",
+          p.id,
+          { targetId: a.targetId },
+        );
+        break;
+      }
+      case "sheriffSignup":
+        if (a.agree) s.sheriffSignups.push(p.id);
+        this.add(
+          "sheriffSignup",
+          `${this.name(p.id)} ${a.agree ? "上警" : "不上警"}。`,
+          "public",
+          p.id,
+          { agree: a.agree },
+        );
+        break;
+      case "sheriffWithdraw":
+        if (a.agree) s.sheriffWithdrawn.push(p.id);
+        this.add(
+          "sheriffWithdraw",
+          `${this.name(p.id)} ${a.agree ? "退水，退出竞选" : "坚持竞选"}。`,
+          "public",
+          p.id,
+          { agree: a.agree },
+        );
+        break;
+      case "sheriffVote":
+        s.sheriffVotes[p.id] = a.targetId ?? null;
+        this.add(
+          "sheriffVote",
+          `警长票已封存：${a.targetId ? this.name(a.targetId) : "弃票"}`,
+          [p.id],
+          p.id,
+          { targetId: a.targetId },
+        );
+        break;
+      case "sheriffDirection":
+        s.sheriffDirection = a.direction!;
+        this.add(
+          "sheriffDirection",
+          `${this.name(p.id)} 决定从${a.direction === "left" ? "警左" : "警右"}开始发言。`,
+          "public",
+          p.id,
+          { direction: a.direction },
+        );
+        break;
     }
     s.tasks.shift();
+    if (t.kind === "lastWords") {
+      this.proceedAfterExile();
+      return;
+    }
+    if (t.kind === "sheriffDirection") {
+      s.tasks = this.order().map((id) => ({ kind: "speak", playerId: id }));
+    }
     if (t.kind === "wolfVote" && !s.tasks.some((x) => x.kind === "wolfVote")) {
       const options = Object.values(s.night.wolfVotes);
       s.night.victim = options.length
@@ -567,20 +862,160 @@ export class Game {
       this.add(
         "wolfChoice",
         `${new Set(options).size > 1 ? "狼人意见不一致，程序等概率抽取" : "狼人共同目标"}：${this.name(s.night.victim)}`,
-        s.players.filter((p) => p.alive && p.role === "wolf").map((p) => p.id),
+        s.players.filter((p) => p.alive && isWolf(p.role)).map((p) => p.id),
         undefined,
         { victim: s.night.victim, options },
       );
     }
+    if (t.kind === "hunterShoot" && s.hunter) {
+      const next = s.hunter;
+      s.hunter = null;
+      // 技能结算后先判胜负：分出胜负直接结束，被放逐者的遗言也不再进行。
+      if (this.checkWin()) return;
+      if (next.lastWords) {
+        s.tasks = [{ kind: "lastWords", playerId: next.id }];
+        return;
+      }
+      if (next.after === "night") {
+        if (s.round >= s.limits.rounds) this.finish("aborted");
+        else this.night();
+      } else if (this.shouldRunSheriff()) {
+        this.startSheriff();
+      } else {
+        s.tasks = this.order().map((id) => ({ kind: "speak", playerId: id }));
+      }
+    }
+  }
+  shouldRunSheriff() {
+    const s = this.s;
+    return (
+      s.players.length === 12 && s.round === 1 && !s.sheriff && !s.sheriffStage
+    );
+  }
+  startSheriff() {
+    const s = this.s;
+    s.sheriffStage = "signup";
+    s.sheriffSignups = [];
+    s.sheriffWithdrawn = [];
+    s.sheriffVotes = {};
+    s.sheriffCandidates = [];
+    s.sheriffDirection = null;
+    s.tasks = alive(s).map((p) => ({ kind: "sheriffSignup", playerId: p.id }));
+    this.add(
+      "sheriff",
+      "第一夜结束，开始警长竞选：每位存活玩家表态是否上警。",
+      "public",
+    );
+  }
+  settleSheriff() {
+    const s = this.s;
+    if (s.sheriffStage === "signup") {
+      if (!s.sheriffSignups.length) {
+        this.add("sheriff", "无人上警，本局没有警长。", "public");
+        this.endSheriff();
+        return;
+      }
+      s.sheriffStage = "speak";
+      const order = this.order();
+      s.tasks = order
+        .filter((id) => s.sheriffSignups.includes(id))
+        .map((playerId) => ({ kind: "speak", playerId, sheriff: true }));
+      this.add(
+        "sheriff",
+        `${s.sheriffSignups.length} 名玩家上警，依次发表警上发言。`,
+        "public",
+      );
+      return;
+    }
+    if (s.sheriffStage === "speak") {
+      s.sheriffStage = "withdraw";
+      s.tasks = s.sheriffSignups.map((playerId) => ({
+        kind: "sheriffWithdraw",
+        playerId,
+      }));
+      this.add("sheriff", "警上发言结束，上警玩家表态是否退水。", "public");
+      return;
+    }
+    if (s.sheriffStage === "withdraw") {
+      const candidates = s.sheriffSignups.filter(
+        (id) => !s.sheriffWithdrawn.includes(id),
+      );
+      if (!candidates.length) {
+        this.add("sheriff", "所有上警玩家均退水，本局没有警长。", "public");
+        this.endSheriff();
+        return;
+      }
+      if (candidates.length === 1) {
+        this.electSheriff(candidates[0]);
+        return;
+      }
+      s.sheriffStage = "vote";
+      s.sheriffCandidates = candidates;
+      s.sheriffVotes = {};
+      s.tasks = alive(s)
+        .filter((p) => !candidates.includes(p.id))
+        .map((p) => ({ kind: "sheriffVote", playerId: p.id }));
+      this.add(
+        "sheriff",
+        `${candidates.length} 名玩家继续竞选，警下玩家投票选出警长。`,
+        "public",
+      );
+      return;
+    }
+    if (s.sheriffStage === "vote") {
+      const tally: Record<string, number> = {};
+      for (const target of Object.values(s.sheriffVotes))
+        if (target) tally[target] = (tally[target] ?? 0) + 1;
+      const max = Math.max(0, ...Object.values(tally));
+      const top = Object.keys(tally).filter((id) => tally[id] === max);
+      if (top.length === 1) this.electSheriff(top[0]);
+      else {
+        this.add("sheriff", "警长投票平票，本局没有警长。", "public");
+        this.endSheriff();
+      }
+      return;
+    }
+  }
+  electSheriff(id: string) {
+    const s = this.s;
+    s.sheriff = id;
+    s.sheriffStage = null;
+    s.sheriffDirection = null;
+    s.tasks = [{ kind: "sheriffDirection", playerId: id }];
+    this.add("sheriff", `${this.name(id)} 当选警长，选择发言方向。`, "public");
+  }
+  endSheriff() {
+    const s = this.s;
+    s.sheriffStage = null;
+    s.tasks = this.order().map((playerId) => ({ kind: "speak", playerId }));
   }
   settle() {
     const s = this.s;
     if (s.tasks.length || s.result || s.stage === "ready") return;
+    if (s.sheriffStage) {
+      this.settleSheriff();
+      return;
+    }
     if (s.stage === "night") {
       const dead = new Set<string>();
-      if (s.night.victim && s.night.potion !== "antidote")
-        dead.add(s.night.victim);
+      const guarded =
+        s.night.guard != null &&
+        s.night.victim != null &&
+        s.night.guard === s.night.victim &&
+        s.night.potion !== "antidote";
+      const wolfKilled =
+        s.night.victim && s.night.potion !== "antidote" && !guarded
+          ? s.night.victim
+          : null;
+      if (wolfKilled) dead.add(wolfKilled);
       if (s.night.poison) dead.add(s.night.poison);
+      if (guarded)
+        this.add(
+          "guardSaved",
+          `守卫守护了 ${this.name(s.night.guard!)}，挡下了狼人的袭击。`,
+          "god",
+        );
+      s.lastGuard = s.night.guard;
       for (const p of s.players) if (dead.has(p.id)) p.alive = false;
       s.stage = "day";
       this.add(
@@ -593,20 +1028,42 @@ export class Game {
         { dead: [...dead] },
       );
       if (this.checkWin()) return;
+      const hunter =
+        wolfKilled &&
+        s.players.find((p) => p.id === wolfKilled)?.role === "hunter"
+          ? wolfKilled
+          : null;
+      if (hunter) {
+        s.hunter = { id: hunter, after: "day" };
+        s.tasks = [{ kind: "hunterShoot", playerId: hunter }];
+        this.add(
+          "hunterTrigger",
+          `${this.name(hunter)} 昨夜被狼人袭击，作为猎人开枪带走一名存活玩家。`,
+          "public",
+        );
+        return;
+      }
+      if (this.shouldRunSheriff()) {
+        this.startSheriff();
+        return;
+      }
       s.tasks = this.order().map((playerId) => ({ kind: "speak", playerId }));
     } else if (!s.runoff && s.stage === "day" && !Object.keys(s.votes).length) {
-      s.tasks = alive(s).map((p) => ({ kind: "vote", playerId: p.id }));
+      s.tasks = alive(s)
+        .filter((p) => p.id !== s.fool)
+        .map((p) => ({ kind: "vote", playerId: p.id }));
       this.add("voting", "发言结束，所有存活玩家同时投票。");
     } else if (s.stage === "tie" && !Object.keys(s.votes).length) {
       s.tasks = alive(s)
-        .filter((p) => !s.candidates.includes(p.id))
+        .filter((p) => !s.candidates.includes(p.id) && p.id !== s.fool)
         .map((p) => ({ kind: "vote", playerId: p.id, runoff: true }));
       this.add("voting", "补充发言结束，其余玩家进行第二轮投票。");
       if (!s.tasks.length) this.endDay(null, "无人有资格投票，今日不放逐。");
     } else {
       const tally: Record<string, number> = {};
-      for (const target of Object.values(s.votes))
-        if (target) tally[target] = (tally[target] ?? 0) + 1;
+      const weight = (voter: string) => (s.sheriff === voter ? 1.5 : 1);
+      for (const [voter, target] of Object.entries(s.votes))
+        if (target) tally[target] = (tally[target] ?? 0) + weight(voter);
       this.add(
         "votes",
         Object.entries(s.votes)
@@ -643,16 +1100,43 @@ export class Game {
   }
   order() {
     const s = this.s;
-    return Array.from(
-      { length: 6 },
-      (_, i) => s.players[(s.firstSeat + s.round - 1 + i) % 6],
-    )
-      .filter((p) => p.alive)
-      .map((p) => p.id);
+    const n = s.players.length;
+    const seq = Array.from(
+      { length: n },
+      (_, i) => s.players[(s.firstSeat + s.round - 1 + i) % n],
+    );
+    const sheriff =
+      s.sheriff &&
+      s.players.find((p) => p.id === s.sheriff)?.alive &&
+      s.sheriffDirection;
+    if (sheriff) {
+      if (s.sheriffDirection === "left") seq.reverse();
+      const idx = seq.findIndex((p) => p.id === s.sheriff);
+      if (idx > 0) seq.push(...seq.splice(0, idx));
+    }
+    return seq.filter((p) => p.alive).map((p) => p.id);
   }
   endDay(id: string | null, text?: string) {
     const s = this.s;
-    if (id) s.players.find((p) => p.id === id)!.alive = false;
+    const exiled = id ? s.players.find((p) => p.id === id)! : null;
+    if (exiled?.role === "fool" && !s.fool) {
+      s.fool = exiled.id;
+      this.add(
+        "exile",
+        `${this.name(id)} 被放逐，翻牌为白痴，免于放逐但失去投票权。`,
+        "public",
+        undefined,
+        { exiled: id, foolReveal: true },
+      );
+      if (this.checkWin()) return;
+      if (s.round >= s.limits.rounds) {
+        this.finish("aborted");
+        return;
+      }
+      this.night();
+      return;
+    }
+    if (exiled) exiled.alive = false;
     this.add(
       "exile",
       text ?? `${this.name(id)} 被放逐，身份暂不公开。`,
@@ -660,6 +1144,28 @@ export class Game {
       undefined,
       { exiled: id },
     );
+    // 放逐后先检查胜负：若已分出胜负则直接结束，不再处理技能或遗言。
+    if (this.checkWin()) return;
+    if (exiled && (exiled.role === "hunter" || exiled.role === "wolfKing")) {
+      // 技能先行：猎人先开枪、白狼王先发动技能，遗言推迟到技能结算之后。
+      s.hunter = { id: exiled.id, after: "night", lastWords: true };
+      s.tasks = [{ kind: "hunterShoot", playerId: exiled.id }];
+      this.add(
+        "hunterTrigger",
+        `${this.name(exiled.id)} 被放逐，${exiled.role === "wolfKing" ? "作为白狼王发动技能带走" : "作为猎人开枪带走"}一名存活玩家。`,
+        "public",
+      );
+      return;
+    }
+    if (exiled) {
+      s.tasks = [{ kind: "lastWords", playerId: exiled.id }];
+      return;
+    }
+    this.proceedAfterExile();
+  }
+  // 遗言或技能结算完毕后统一推进：再次检查胜负，未分胜负则进入下一夜。
+  proceedAfterExile() {
+    const s = this.s;
     if (this.checkWin()) return;
     if (s.round >= s.limits.rounds) {
       this.finish("aborted");
@@ -692,14 +1198,30 @@ export function view(s: State, god = false) {
       ...(god || reveal ? { role } : {}),
     })),
     events,
+    assessments: (god || reveal ? s.events.filter(e => e.type === "assessment") : []).map(e => {
+      const data = e.data as {kind: Kind; assessment: Assessment};
+      return {eventId: e.id, round: e.round, stage: e.stage, playerId: e.playerId!,
+        kind: data.kind, assessment: data.assessment} satisfies AssessmentSnapshot;
+    }),
     activeId:
       god || s.stage === "day" || s.stage === "tie"
         ? (t?.playerId ?? null)
         : null,
     taskKind:
       god || s.stage === "day" || s.stage === "tie" ? (t?.kind ?? null) : null,
+    sheriff: s.sheriff,
+    sheriffStage: s.sheriffStage,
+    sheriffCandidates: s.sheriffCandidates,
+    sheriffDirection: s.sheriffDirection,
     privateState: god
-      ? { night: s.night, potions: s.potions, audits: s.audits }
+      ? {
+          night: s.night,
+          potions: s.potions,
+          lastGuard: s.lastGuard,
+          hunter: s.hunter,
+          fool: s.fool,
+          audits: s.audits,
+        }
       : null,
   };
 }

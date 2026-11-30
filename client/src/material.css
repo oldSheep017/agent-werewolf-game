@@ -1,0 +1,172 @@
+/* Material UI integration: keep the theatre art, let MUI drive the controls. */
+
+/* Dialog renders in a portal outside .app, so it carries its own tokens. */
+.theatre-dialog {
+  --paper: #fffcf5;
+  --room: #eee5d2;
+  --ink: #35483e;
+  --soft-ink: #707b6d;
+  --edge: #9e845a33;
+  --accent: #326b53;
+  --gold: #95622e;
+  color: var(--ink);
+  background: var(--paper) !important;
+}
+.theatre-dialog.is-night {
+  --paper: #303d60;
+  --room: #394b70;
+  --ink: #e3e7f4;
+  --soft-ink: #b2bdd6;
+  --edge: #c4cbea28;
+  --accent: #d7c49b;
+  --gold: #e2c995;
+}
+
+.theatre-dialog .MuiDialogContent-root {
+  padding: 32px 36px 30px;
+}
+.theatre-dialog h2 {
+  margin-top: 10px;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: var(--ink);
+}
+.theatre-dialog .modal-intro {
+  margin-top: 12px;
+}
+.theatre-dialog .dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  color: var(--soft-ink);
+}
+.theatre-dialog .dialog-close:hover {
+  color: var(--accent);
+  background: var(--edge);
+}
+
+/* The legacy stylesheet paints every <button>; restore MUI's own colours. */
+button.MuiButton-root:hover:not(:disabled) {
+  color: inherit;
+}
+button.MuiIconButton-root:hover:not(:disabled),
+button.MuiTab-root:hover:not(:disabled) {
+  color: var(--accent);
+}
+button.MuiToggleButton-root:hover:not(:disabled),
+button.MuiListItemButton-root:hover:not(:disabled) {
+  color: inherit;
+}
+button.MuiButton-containedPrimary:hover:not(:disabled) {
+  color: #fff8e8;
+}
+.is-night button.MuiButton-containedPrimary:hover:not(:disabled) {
+  color: #30384f;
+}
+button.MuiToggleButton-root.Mui-selected:hover:not(:disabled) {
+  color: #35483e;
+}
+.is-night button.MuiToggleButton-root.Mui-selected:hover:not(:disabled) {
+  color: #30384f;
+}
+button.MuiButtonBase-root:focus-visible {
+  outline: none;
+}
+
+/* MUI form controls must not inherit the old native-input skins. */
+.form-row .MuiInputBase-input {
+  border: 0;
+  background: transparent;
+  margin: 0;
+  padding: 9px 12px;
+  color: inherit;
+}
+.timeline .MuiSlider-input,
+.music-controls .MuiSlider-input {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  accent-color: auto;
+}
+
+/* Masthead actions sit on the theatre chrome, not on MUI's default button. */
+.masthead nav .MuiButton-root {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--soft-ink);
+}
+.masthead nav .MuiButton-root:hover {
+  background: var(--edge);
+  color: var(--accent);
+}
+
+.chronicle-tabs {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--edge) !important;
+}
+.chronicle-tabs .MuiTab-root {
+  color: var(--soft-ink);
+}
+.chronicle-tabs .Mui-selected {
+  color: var(--accent);
+}
+.chronicle-tabs .MuiTabs-indicator {
+  background: var(--accent);
+}
+
+.theatre-tools .music-controls {
+  margin: 0;
+  gap: 8px;
+}
+.theatre-tools .music-controls .MuiSlider-root {
+  width: 72px;
+}
+.theatre-tools .music-toggle {
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 11px;
+  color: var(--ink);
+  background: var(--paper);
+}
+.theatre-tools .music-toggle.is-on {
+  color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .theatre-dialog .MuiDialogContent-root {
+    padding: 26px 20px 22px;
+  }
+  .theatre-dialog h2 {
+    font-size: 21px;
+  }
+  .masthead nav .MuiButton-root {
+    padding: 8px;
+    min-width: 36px;
+  }
+  .masthead nav .MuiButton-root .MuiButton-startIcon {
+    margin: 0;
+  }
+  .masthead nav .nav-label {
+    display: none;
+  }
+  .brand {
+    gap: 10px;
+  }
+  .brand-mark {
+    width: 42px;
+    height: 42px;
+  }
+  .brand h1 {
+    font-size: 19px;
+    letter-spacing: 1.5px;
+  }
+  .brand p {
+    display: none;
+  }
+}

@@ -1,39 +1,53 @@
-import {
-  readFileSync,
-  writeFileSync,
-  renameSync,
-  mkdirSync,
-  readdirSync,
-  existsSync,
-} from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Session } from "./session";
-import { RULES, view, type State } from "./engine";
+import { RULES, view, type GameSize, type State } from "./engine";
 import { config } from "./provider";
 import { modelPool } from "./catalog";
-const validId = (id: string) => /^[a-f0-9-]{36}$/.test(id);
-export function createApi(dataDir: string) {
-  mkdirSync(dataDir, { recursive: true });
+import { createArchiveStore, validId, type ArchiveStore } from "./archive-store";
+export function createApi(
+  dataDir: string,
+  store: ArchiveStore = createArchiveStore(dataDir),
+) {
   function persist(s: Session) {
     if (s.closed) return;
-    const file = join(dataDir, `${s.game.s.id}.json`);
-    writeFileSync(
-      file + ".tmp",
+    const last = s.frames.at(-1)!;
+    store.save(
+      s.game.s.id,
       JSON.stringify({ schemaVersion: 1, frames: s.frames }),
-      { mode: 0o600 },
+      {
+        createdAt: last.createdAt,
+        mode: last.mode,
+        round: last.round,
+        result: last.result,
+        frameCount: s.frames.length,
+      },
     );
-    renameSync(file + ".tmp", file);
   }
   const defaultMode =
     config().ready && modelPool().length >= 6 ? "model" : "demo";
+  const restoreId = process.env.WEREWOLF_RESTORE_ID;
+  let restoredFrames: State[] | undefined;
+  if (restoreId) {
+    if (!validId(restoreId)) throw new Error("恢复存档编号不合法");
+    const saved = JSON.parse(readFileSync(join(dataDir, restoreId + ".json"), "utf8"));
+    if (saved.schemaVersion !== 1 || !Array.isArray(saved.frames) || !saved.frames.length || saved.frames.at(-1)?.id !== restoreId)
+      throw new Error("恢复存档无效");
+    restoredFrames = saved.frames;
+  }
   let session = new Session(
     defaultMode,
     { rounds: 8, calls: 120 },
     undefined,
     persist,
     defaultMode === "model" ? modelPool() : undefined,
+    undefined,
+    restoredFrames,
   );
+  const draftListeners = new Set<() => void>();
+  const broadcastDraft = () => { for (const notify of draftListeners) notify(); };
+  session.onDraftChange = broadcastDraft;
   const send = (res: ServerResponse, status: number, data: unknown) => {
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
@@ -42,14 +56,11 @@ export function createApi(dataDir: string) {
     });
     res.end(JSON.stringify(data));
   };
-  function record(id: string): State[] {
+  async function record(id: string): Promise<State[]> {
     if (!validId(id)) throw new Error("记录编号不合法");
-    const data = JSON.parse(readFileSync(join(dataDir, id + ".json"), "utf8"));
-    if (data.schemaVersion !== 1 || !Array.isArray(data.frames))
-      throw new Error("记录版本不支持");
-    return data.frames;
+    return store.read(id);
   }
-  function frames(id: string | null) {
+  async function frames(id: string | null): Promise<State[]> {
     return !id || id === session.game.s.id ? session.frames : record(id);
   }
   async function body(req: IncomingMessage) {
@@ -77,6 +88,19 @@ export function createApi(dataDir: string) {
       return true;
     }
     try {
+      if (req.method === "GET" && url.pathname === "/api/speech-stream") {
+        const god = url.searchParams.get("god") === "true";
+        res.writeHead(200, {"Content-Type": "text/event-stream", "Cache-Control": "no-store", "Connection": "keep-alive", "X-Accel-Buffering": "no"});
+        let lastPayload = "";
+        const notify = () => {
+          const payload = JSON.stringify({liveId: session.game.s.id, draft: session.speechDraft(god)});
+          if (!res.destroyed && payload !== lastPayload) { lastPayload = payload; res.write("data: " + payload + "\n\n"); }
+        };
+        draftListeners.add(notify); notify();
+        const heartbeat = setInterval(() => { if (!res.destroyed) res.write(": heartbeat\n\n"); }, 15000);
+        res.on("close", () => { clearInterval(heartbeat); draftListeners.delete(notify); });
+        return true;
+      }
       if (req.method === "GET" && url.pathname === "/api/config") {
         send(res, 200, { ...config(), rules: RULES });
         return true;
@@ -91,7 +115,7 @@ export function createApi(dataDir: string) {
         if (!id || id === session.game.s.id)
           send(res, 200, session.inspect(god, cursor));
         else {
-          const fs = record(id);
+          const fs = await record(id as string);
           const i = Math.min(
             Math.max(cursor ?? fs.length - 1, 0),
             fs.length - 1,
@@ -110,37 +134,20 @@ export function createApi(dataDir: string) {
         return true;
       }
       if (req.method === "GET" && url.pathname === "/api/records") {
-        const records = readdirSync(dataDir)
-          .filter((f) => f.endsWith(".json") && validId(f.slice(0, -5)))
-          .flatMap((file) => {
-            try {
-              const f = record(file.slice(0, -5)),
-                s = f.at(-1)!;
-              return [
-                {
-                  id: s.id,
-                  createdAt: s.createdAt,
-                  mode: s.mode,
-                  round: s.round,
-                  result: s.result,
-                  frameCount: f.length,
-                },
-              ];
-            } catch {
-              return [];
-            }
-          })
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        const records = (await store.list()).sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt),
+        );
         send(res, 200, records);
         return true;
       }
       if (req.method === "GET" && url.pathname === "/api/export") {
         const god = url.searchParams.get("god") === "true";
+        const archives = await frames(url.searchParams.get("id"));
         send(res, 200, {
           schemaVersion: 1,
           viewpoint: god ? "god" : "public",
           exportedAt: new Date().toISOString(),
-          frames: frames(url.searchParams.get("id")).map((s) => view(s, god)),
+          frames: archives.map((s) => view(s, god)),
         });
         return true;
       }
@@ -157,7 +164,8 @@ export function createApi(dataDir: string) {
         if (b.mode === "model" && !config().ready)
           throw new Error("真实模型未配置，请先填写本机 .env 并重启");
         const rounds = Number(b.rounds ?? 8),
-          calls = Number(b.calls ?? 120);
+          calls = Number(b.calls ?? 120),
+          size = Number(b.size ?? 6);
         if (
           !Number.isInteger(rounds) ||
           rounds < 1 ||
@@ -167,18 +175,26 @@ export function createApi(dataDir: string) {
           calls > 200
         )
           throw new Error("轮数范围 1—12，请求预算范围 1—200");
+        if (![6, 9, 12].includes(size))
+          throw new Error("仅支持六人、九人、十二人局");
         const pool = b.mode === "model" ? modelPool() : undefined;
-        if (b.mode === "model" && (!pool || pool.length < 6))
-          throw new Error("真实模式需要至少六个不同模型，请检查 models.json");
+        if (b.mode === "model" && (!pool || pool.length < size))
+          throw new Error(
+            `真实模式需要至少 ${size} 个不同模型，请检查 models.json`,
+          );
         const next = new Session(
           b.mode,
           { rounds, calls },
           undefined,
           persist,
           pool,
+          size as GameSize,
         );
         session.close();
+        void store.flush(session.game.s.id);
         session = next;
+        session.onDraftChange = broadcastDraft;
+        broadcastDraft();
         send(res, 200, { id: session.game.s.id });
         return true;
       }
@@ -186,6 +202,7 @@ export function createApi(dataDir: string) {
         throw new Error("这不是当前对局，请返回现场");
       if (url.pathname === "/api/pause") {
         session.pause();
+        void store.flush(session.game.s.id);
         send(res, 200, { ok: true });
         return true;
       }

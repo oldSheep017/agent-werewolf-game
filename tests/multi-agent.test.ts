@@ -13,6 +13,7 @@ function legal(p: Packet): Action {
   return {
     type: p.task.type,
     strategySummary: "依据当前可见信息",
+    assessment: {suspects: [], trusted: [], intent: "核对后续公开发言"},
     ...(p.task.type === "speak" || p.task.type === "wolfDiscuss"
       ? { text: "请说明你公开判断的依据。" }
       : p.task.type === "potion"
@@ -21,7 +22,7 @@ function legal(p: Packet): Action {
   };
 }
 
-test("every model game samples six distinct brands, exact models and personas, with independent random roles and seats", () => {
+test("every model game samples six distinct agents with unique version labels, exact models and personas, independent random roles and seats", () => {
   const rosters = new Set(),
     seatMaps = new Set(),
     names = new Set();
@@ -30,9 +31,11 @@ test("every model game samples six distinct brands, exact models and personas, w
     const g = new Game("model", { rounds: 8, calls: 120 }, agents),
       ps = g.s.players;
     assert.equal(new Set(ps.map((p) => p.agent!.id)).size, 6);
-    assert.equal(new Set(ps.map((p) => p.agent!.brand)).size, 6);
+    assert.equal(new Set(ps.map((p) => p.agent!.label)).size, 6);
     assert.equal(new Set(ps.map((p) => p.agent!.modelId)).size, 6);
     assert.equal(new Set(ps.map((p) => p.name)).size, 6);
+    // 同一品牌允许多版本入席（复用头像），此时 label/modelId 必须仍然唯一区分
+    assert.ok(new Set(ps.map((p) => p.agent!.brand)).size >= 1);
     assert.deepEqual(
       ps.map((p) => p.id),
       ["p1", "p2", "p3", "p4", "p5", "p6"],
@@ -64,8 +67,8 @@ test("every model game samples six distinct brands, exact models and personas, w
   assert.ok(names.size > 1);
   assert.ok([...roles.values()].every((set) => set.size > 1));
 });
-test("real pool rejects missing model, duplicate brand, duplicate model and too few agents", () => {
-  assert.equal(validatePool(agents).length, 7);
+test("real pool rejects missing model, duplicate model and too few agents, but allows duplicate brands", () => {
+  assert.equal(validatePool(agents).length, 12);
   assert.throws(() => validatePool(agents.slice(0, 5)));
   assert.throws(() =>
     validatePool([
@@ -73,7 +76,8 @@ test("real pool rejects missing model, duplicate brand, duplicate model and too 
       { ...agents[6], modelId: agents[0].modelId },
     ]),
   );
-  assert.throws(() =>
+  // 同一品牌允许重复出现（复用头像，靠 label 版本号区分）
+  assert.doesNotThrow(() =>
     validatePool([
       ...agents.slice(0, 6),
       { ...agents[6], brand: agents[0].brand },
@@ -363,7 +367,7 @@ test("wolf requests distinguish public daylight speech from private night discus
   assert.ok(publicSystem.includes("当前频道：全场公开发言"));
   assert.ok(publicSystem.includes("现在已经天亮"));
   assert.ok(publicSystem.includes("原样广播"));
-  assert.ok(publicSystem.includes("而不是忘了当前听众"));
+  assert.ok(publicSystem.includes("严禁出现泄露你真实身份或目标的话"));
   assert.ok(!publicSystem.includes("当前频道：狼人同伴私聊"));
   assert.equal(messages(daytime)[1].content, JSON.stringify(daytime));
   g.s.stage = "night";

@@ -1,6 +1,6 @@
 :root {
   font-family:
-    Inter,
+    "Manrope Variable",
     -apple-system,
     BlinkMacSystemFont,
     "PingFang SC",
@@ -95,7 +95,7 @@ button svg {
 }
 .brand h1 {
   font-size: 24px;
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: 3px;
   color: #e9e4d9;
@@ -232,7 +232,7 @@ button svg {
 }
 .stage-top h2 {
   font-size: 21px;
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display);
   letter-spacing: 2px;
   color: #d8dace;
   margin-top: 9px;
@@ -259,7 +259,7 @@ button svg {
 .alive-count > span {
   font-size: 24px;
   color: #c5cfbf;
-  font-family: Georgia, serif;
+  font-family: var(--font-num);
 }
 .alive-count small {
   display: block;
@@ -346,7 +346,7 @@ button svg {
   color: #778a7f;
 }
 .table-center h3 {
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display);
   font-weight: 400;
   font-size: 16px;
   letter-spacing: 2px;
@@ -431,7 +431,7 @@ button svg {
   place-items: center;
   font-size: 10px;
   letter-spacing: 1px;
-  font-family: Georgia, serif;
+  font-family: var(--font-num);
   border-radius: 5px;
   color: #b2b9ad;
 }
@@ -608,7 +608,7 @@ button svg {
   font-size: 8px;
 }
 .chronicle-heading h2 {
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display);
   font-weight: 500;
   font-size: 18px;
   letter-spacing: 2px;
@@ -957,7 +957,7 @@ button svg {
 .modal h2 {
   font-size: 26px;
   letter-spacing: 2px;
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display);
   font-weight: 400;
   color: #d9d9c8;
   margin-top: 12px;
@@ -994,7 +994,7 @@ button svg {
 .rules-list article > span {
   font-size: 11px;
   color: #b49b67;
-  font-family: Georgia, serif;
+  font-family: var(--font-num);
   padding-top: 2px;
 }
 .rules-list h3 {
@@ -1227,7 +1227,7 @@ code {
 }
 .loading h1 {
   font-size: 25px;
-  font-family: "Songti SC", serif;
+  font-family: var(--font-display);
   font-weight: 400;
   letter-spacing: 6px;
 }
@@ -2020,8 +2020,7 @@ code {
 }
 .identity-card-back > span {
   font:
-    64px Georgia,
-    serif;
+    64px var(--font-display);
   color: #9bb0bf;
 }
 .identity-card-back b {

@@ -28,20 +28,57 @@ export const IDENTITY_CARDS: Record<
     summary: "根据公开发言与投票记录推理，投票寻找并放逐狼人。",
     count: 2,
   },
+  guard: {
+    name: "守卫",
+    camp: "好人阵营",
+    summary: "每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人，被守护者当夜免于狼人袭击。",
+    count: 1,
+  },
+  hunter: {
+    name: "猎人",
+    camp: "好人阵营",
+    summary: "无主动夜间行动；被放逐或被狼人夜杀时开枪带走一名存活玩家（被女巫毒杀不触发）。",
+    count: 1,
+  },
+  fool: {
+    name: "白痴",
+    camp: "好人阵营",
+    summary: "无主动夜间行动；被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。",
+    count: 1,
+  },
+  wolfKing: {
+    name: "白狼王",
+    camp: "狼人阵营",
+    summary: "与狼同伴协作，白天伪装好人；被放逐时发动技能带走一名存活玩家（被毒杀不触发）。",
+    count: 1,
+  },
 };
 export type CardVariant = "anime" | "flat";
 export function cardImage(role: Role, variant: CardVariant = "flat") {
-  return `/cards/${role}-${variant}-v1.png`;
+  const version = role === "wolf" || role === "witch" || role === "seer" || role === "villager" ? "v1" : "v2";
+  return `/cards/${role}-${variant}-${version}.png`;
 }
-export const IDENTITY_ORDER: Role[] = ["wolf", "witch", "seer", "villager"];
+export const IDENTITY_ORDER: Role[] = [
+  "wolf",
+  "witch",
+  "seer",
+  "villager",
+  "guard",
+  "hunter",
+  "fool",
+  "wolfKing",
+];
 export function RoleCard({
   role,
   detail = false,
   variant = "flat",
+  count,
 }: {
   role?: Role;
   detail?: boolean;
   variant?: CardVariant;
+  /** Seats this role occupies in the current line-up; 0 means not dealt. */
+  count?: number;
 }) {
   if (!role)
     return (
@@ -70,7 +107,13 @@ export function RoleCard({
       />
       <figcaption>
         <span className="identity-card-name">{card.name}</span>
-        <span>{detail ? card.summary : `${card.camp} · ${card.count} 席`}</span>
+        <span>
+          {detail
+            ? card.summary
+            : count === 0
+              ? `${card.camp} · 本局未启用`
+              : `${card.camp} · ${count ?? card.count} 席`}
+        </span>
       </figcaption>
     </figure>
   );
@@ -83,11 +126,22 @@ export function RoleBadge({ role }: { role?: Role }) {
     </span>
   );
 }
-export function RoleGallery({ variant = "flat" }: { variant?: CardVariant }) {
+export function RoleGallery({
+  variant = "flat",
+  counts,
+}: {
+  variant?: CardVariant;
+  counts?: Partial<Record<Role, number>>;
+}) {
   return (
     <div className="identity-gallery">
       {IDENTITY_ORDER.map((role) => (
-        <RoleCard key={role} role={role} variant={variant} />
+        <RoleCard
+          key={role}
+          role={role}
+          variant={variant}
+          count={counts ? (counts[role] ?? 0) : undefined}
+        />
       ))}
     </div>
   );

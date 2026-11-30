@@ -1,5 +1,9 @@
 /* Warm tabletop club by day, moonlit animated theatre by night. */
 :root {
+  --font-ui: "Manrope Variable", "Noto Sans SC Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-display: "Fraunces Variable", "Noto Sans SC Variable", "PingFang SC", Georgia, serif;
+  --font-num: "Manrope Variable", "Noto Sans SC Variable", sans-serif;
+  font-family: var(--font-ui);
   color: #35483e;
   background: #f2ecdf;
   --gold: #95622e;
@@ -819,4 +823,1200 @@ button:hover:not(:disabled) {
 .audit pre {
   color: var(--ink);
  
+}
+
+/* Additional identity art: teal shield and amber hunter. */
+.role-guard {
+  --role-color: #88e5dc;
+  --role-bg: #245c60;
+  --role-soft: #64cfc422;
+}
+.role-hunter {
+  --role-color: #ffd58a;
+  --role-bg: #74512a;
+  --role-soft: #e8ae5122;
+}
+
+/* ============================================================
+   Seat ring: 6 / 9 / 12 players
+   The ring is driven by data-seats on .arena. Larger tables need
+   denser seats so names never fall on the green tabletop.
+   ============================================================ */
+/* The "身份未公开" pill repeats on every hidden seat; drop it in the
+   ring and keep the revealed role label for god view / final reveal. */
+.player .role-label.role-hidden {
+  display: none;
+}
+.player-name {
+  min-height: 16px;
+}
+/* Names may take two lines so model names keep their version label. */
+.player-name > span:first-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+/* Compact tabletop copy so the footnote never collides with the rim. */
+.arena[data-seats="9"] .celestial,
+.arena[data-seats="12"] .celestial {
+  margin-bottom: 3px;
+}
+.arena[data-seats="9"] .table-center h3,
+.arena[data-seats="12"] .table-center h3 {
+  margin-top: 3px;
+}
+.arena[data-seats="9"] .table-divider,
+.arena[data-seats="12"] .table-divider {
+  margin: 4px 0;
+}
+/* The footnote stays on the rim but drops below the rules line on the
+   tighter nine/twelve-player tabletops. */
+.arena[data-seats="9"] .table-label,
+.arena[data-seats="12"] .table-label {
+  bottom: 14px;
+  font-size: 7.5px;
+}
+
+/* Nine and twelve players: a roomier ellipse, a smaller tabletop
+   and compact seats (avatar + name, tag moves to the sheet). */
+.arena[data-seats="9"] {
+  height: 620px;
+}
+.arena[data-seats="12"] {
+  height: 640px;
+}
+.arena[data-seats="9"] .table,
+.arena[data-seats="12"] .table {
+  top: 48%;
+}
+.arena[data-seats="9"] .table {
+  width: 48%;
+  height: 232px;
+}
+.arena[data-seats="12"] .table {
+  width: 44%;
+  height: 218px;
+}
+.arena[data-seats="9"] .table-center h3,
+.arena[data-seats="12"] .table-center h3 {
+  font-size: 18px;
+}
+.arena[data-seats="9"] .orbit,
+.arena[data-seats="12"] .orbit {
+  top: 48%;
+}
+.arena[data-seats="9"] .orbit-outer {
+  width: 82%;
+  height: 430px;
+}
+.arena[data-seats="12"] .orbit-outer {
+  width: 84%;
+  height: 445px;
+}
+.arena[data-seats="9"] .player {
+  width: 108px;
+  padding: 6px 0;
+}
+.arena[data-seats="9"] .player-portrait {
+  width: 60px;
+  height: 60px;
+}
+.arena[data-seats="9"] .player .agent-avatar {
+  padding: 12px;
+}
+.arena[data-seats="9"] .seat-number {
+  width: 21px;
+  height: 21px;
+  font-size: 8.5px;
+  left: -5px;
+  bottom: -2px;
+}
+.arena[data-seats="9"] .player-name {
+  font-size: 11px;
+  margin-top: 8px;
+  letter-spacing: 0;
+  gap: 3px;
+}
+.arena[data-seats="12"] .player {
+  width: 98px;
+  padding: 5px 0;
+}
+.arena[data-seats="12"] .player-portrait {
+  width: 54px;
+  height: 54px;
+}
+.arena[data-seats="12"] .player .agent-avatar {
+  padding: 10px;
+}
+.arena[data-seats="12"] .seat-number {
+  width: 20px;
+  height: 20px;
+  font-size: 8px;
+  left: -4px;
+  bottom: -2px;
+}
+.arena[data-seats="12"] .player-name {
+  font-size: 10.5px;
+  margin-top: 6px;
+  letter-spacing: 0;
+  gap: 2px;
+}
+.arena[data-seats="9"] .player-style,
+.arena[data-seats="12"] .player-style {
+  display: none;
+}
+.arena[data-seats="9"] .player-role-card {
+  width: 24px;
+  height: 36px;
+  top: -8px;
+  right: -12px;
+}
+.arena[data-seats="12"] .player-role-card {
+  width: 22px;
+  height: 33px;
+  top: -7px;
+  right: -11px;
+}
+.arena[data-seats="9"] .eliminated-label,
+.arena[data-seats="12"] .eliminated-label {
+  top: 22px;
+  font-size: 8px;
+}
+
+/* Narrow desktop: keep the ring readable at 1024–1280. */
+@media (max-width: 1100px) {
+  .arena[data-seats="9"] {
+    height: 560px;
+  }
+  .arena[data-seats="12"] {
+    height: 550px;
+  }
+  .arena[data-seats="9"] .table {
+    width: 50%;
+    height: 216px;
+  }
+  .arena[data-seats="12"] .table {
+    width: 46%;
+    height: 212px;
+  }
+  .arena[data-seats="9"] .player {
+    width: 92px;
+  }
+  .arena[data-seats="12"] .player {
+    width: 84px;
+  }
+  .arena[data-seats="9"] .player-portrait {
+    width: 50px;
+    height: 50px;
+  }
+  .arena[data-seats="12"] .player-portrait {
+    width: 48px;
+    height: 48px;
+  }
+  .arena[data-seats="9"] .player .agent-avatar {
+    padding: 10px;
+  }
+  .arena[data-seats="12"] .player .agent-avatar {
+    padding: 9px;
+  }
+  .arena[data-seats="9"] .player-name,
+  .arena[data-seats="12"] .player-name {
+    font-size: 10px;
+  }
+  /* Six players also gets denser here so names clear the tabletop. */
+  .arena[data-seats="6"] .player-portrait {
+    width: 66px;
+    height: 66px;
+  }
+  .arena[data-seats="6"] .player .agent-avatar {
+    padding: 14px;
+  }
+  .arena[data-seats="6"] .player-style {
+    display: none;
+  }
+  .arena[data-seats="6"] .player-name {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 980px) {
+  .arena[data-seats="9"] {
+    height: 580px;
+  }
+  .arena[data-seats="12"] {
+    height: 560px;
+  }
+}
+
+/* Phones: shrink the ring instead of letting seats collide. */
+@media (max-width: 600px) {
+  .arena[data-seats="9"] {
+    height: 460px;
+  }
+  .arena[data-seats="12"] {
+    height: 440px;
+  }
+  .arena[data-seats="9"] .table,
+  .arena[data-seats="12"] .table {
+    width: 58%;
+    height: 168px;
+  }
+  .arena[data-seats="9"] .player {
+    width: 68px;
+  }
+  .arena[data-seats="12"] .player {
+    width: 62px;
+  }
+  .arena[data-seats="9"] .player-portrait {
+    width: 42px;
+    height: 42px;
+  }
+  .arena[data-seats="12"] .player-portrait {
+    width: 38px;
+    height: 38px;
+  }
+  .arena[data-seats="9"] .player .agent-avatar {
+    padding: 8px;
+  }
+  .arena[data-seats="12"] .player .agent-avatar {
+    padding: 7px;
+  }
+  .arena[data-seats="9"] .player-name,
+  .arena[data-seats="12"] .player-name {
+    font-size: 9px;
+    margin-top: 4px;
+  }
+  .arena[data-seats="9"] .seat-number,
+  .arena[data-seats="12"] .seat-number {
+    width: 16px;
+    height: 16px;
+    font-size: 7px;
+    left: -3px;
+  }
+}
+
+/* Size picker: keep the six-role summary on one line. */
+.size-options button {
+  min-width: 0;
+}
+.size-options button span {
+  font-size: 9px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* Phones: the six-seat ring needs its own compact scale so names stay
+   inside the table rather than running across it. */
+@media (max-width: 600px) {
+  .arena[data-seats="6"] {
+    height: 440px;
+  }
+  .arena[data-seats="6"] .table {
+    top: 49%;
+    width: 52%;
+    height: 168px;
+  }
+  .arena[data-seats="6"] .player {
+    width: 76px;
+  }
+  .arena[data-seats="6"] .player-portrait {
+    width: 54px;
+    height: 54px;
+  }
+  .arena[data-seats="6"] .player .agent-avatar {
+    padding: 9px;
+  }
+  .arena[data-seats="6"] .player-name {
+    font-size: 8.5px;
+    margin-top: 4px;
+  }
+  .arena[data-seats="6"] .player-style {
+    display: none;
+  }
+  .arena[data-seats="6"] .seat-number {
+    width: 16px;
+    height: 16px;
+    font-size: 7px;
+    left: -3px;
+  }
+  .arena[data-seats="6"] .celestial {
+    margin-bottom: 4px;
+  }
+  .arena[data-seats="6"] .table-center h3 {
+    margin-top: 4px;
+    font-size: 16px;
+  }
+  .arena[data-seats="6"] .table-divider {
+    margin: 4px 0;
+  }
+  .arena[data-seats="6"] .table-center p {
+    font-size: 9px;
+  }
+  .arena[data-seats="6"] .table-label {
+    bottom: 8px;
+    font-size: 7px;
+  }
+}
+
+/* Chronicle seat chips: every log line names its player number. */
+.seat-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  padding: 1px 4px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--soft-ink);
+  background: #ffffff66;
+  font-size: 9px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4px;
+  line-height: 1.3;
+}
+.is-night .seat-chip {
+  background: #ffffff12;
+}
+.vote-who,
+.vote-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Generated day/night table art. Both layers load once for a stable crossfade. */
+.app .arena .table {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  isolation: isolate;
+}
+.app .arena .table::before,
+.app .arena .table-border {
+  display: none;
+}
+.table-art {
+  position: absolute;
+  inset: -22% -5% -22%;
+  pointer-events: none;
+  z-index: -1;
+}
+.table-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  user-select: none;
+  transition: opacity .8s ease;
+}
+.table-art-day { opacity: 1; }
+.table-art-night { opacity: 0; }
+.is-night .table-art-day { opacity: 0; }
+.is-night .table-art-night { opacity: 1; }
+.table-center {
+  text-shadow: 0 1px 4px #102b2ad9;
+}
+.table-label {
+  text-shadow: 0 1px 3px #102b2ad9;
+}
+/* Keep the live caption on the felt, above the illustrated front rim. */
+.app .table-center {
+  inset: 0 12px 24px;
+}
+
+/* Private, timestamped decision summaries for spectator review. */
+.assessment-timeline { padding: 6px 0 14px; }
+.assessment-note { color: var(--soft-ink); font-size: 11px; line-height: 1.8; margin: 10px 0 16px; }
+.assessment-round { border-top: 1px solid var(--edge); padding: 12px 0; }
+.assessment-round > summary { cursor: pointer; color: var(--ink); font-size: 13px; font-weight: 600; }
+.assessment-round > summary > span { color: var(--soft-ink); font-size: 10px; font-weight: 400; margin-left: 10px; }
+.assessment-entry { margin-top: 12px; padding: 13px; border-radius: 12px; background: var(--room); border: 1px solid var(--edge); }
+.assessment-entry > summary { cursor: pointer; color: var(--ink); font-size: 11px; line-height: 1.8; overflow-wrap: anywhere; }
+.assessment-entry > summary > span { display: block; color: var(--soft-ink); font-size: 10px; margin-top: 3px; }
+.assessment-entry h4 { font-size: 10px; margin: 0 0 7px; font-weight: 600; }
+.assessment-entry p { font-size: 11px; line-height: 1.8; color: var(--ink); margin: 4px 0 8px; overflow-wrap: anywhere; }
+.assessment-entry strong { font-size: 11px; color: var(--ink); font-weight: 600; }
+.assessment-list { border-left: 3px solid; padding-left: 11px; margin: 15px 0; }
+.assessment-list.suspect { border-color: #c67c68; }
+.assessment-list.suspect h4 { color: #a75e49; }
+.assessment-list.trust { border-color: #56997c; }
+.assessment-list.trust h4 { color: #3c7c60; }
+.is-night .assessment-list.suspect h4 { color: #f3b2a0; }
+.is-night .assessment-list.trust h4 { color: #9bdfbd; }
+.assessment-intent { border-top: 1px dashed var(--edge); padding-top: 12px; }
+.assessment-entry small { font-size: 9px; color: var(--soft-ink); }
+.log-tabs button { white-space: nowrap; }
+
+.music-controls { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:-4px 0 18px; color:var(--soft-ink); font-size:10px; }
+.music-controls button { border:1px solid var(--edge); background:var(--paper); color:var(--ink); border-radius:20px; padding:7px 12px; font-size:11px; }
+.music-controls button.music-enabled { color:var(--accent); }
+.music-controls label { display:flex; align-items:center; gap:8px; }
+.music-controls input { width:72px; height:3px; accent-color:var(--accent); cursor:pointer; }
+.music-controls small { color:var(--gold); }
+.stage-caption:has(.streaming-caption) { border-color:var(--accent); }
+.stage-caption .streaming-caption p { display:block; max-height:8em; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
+.streaming-caption small { display:inline-block; }
+.stream-caret { display:inline-block; width:2px; height:1em; background:var(--accent); margin-left:3px; vertical-align:text-bottom; animation:pulse .9s infinite; }
+
+/* The speaking player steps into the centre of the theatre. */
+.app,
+.app :is(h1,h2,h3,h4,.table-center,.player-name,.seat-number,.spotlight-dialogue) {
+  font-family: var(--font-ui);
+}
+.arena.has-speaker > .player { filter: blur(2px); opacity: .32; transition: opacity .25s, filter .25s; }
+.arena.has-speaker > .player.is-speaking { visibility: hidden; }
+.arena.has-speaker > .table,
+.arena.has-speaker > .orbit { filter: blur(3px); opacity: .5; }
+.speaker-scrim { position:absolute; inset:0; border-radius:22px; background:#f2ecdf30; backdrop-filter:blur(3px); z-index:8; pointer-events:none; }
+.is-night .speaker-scrim { background:#1f2b514d; }
+.speaker-spotlight { position:absolute; top:48%; left:50%; transform:translate(-50%,-50%); width:min(460px,calc(100% - 42px)); display:flex; align-items:center; flex-direction:column; gap:13px; z-index:9; animation:none; }
+.spotlight-status { color:var(--accent); font-size:11px; letter-spacing:2px; font-weight:650; }
+.spotlight-avatar { width:92px; height:92px; border-radius:50%; border:4px solid #fff7df; outline:2px solid #c39d55; outline-offset:5px; box-shadow:0 0 0 18px #e9cf8b24,0 12px 35px #26392d25; }
+.spotlight-avatar .portrait { border-radius:50%; }
+.spotlight-avatar .agent-avatar { padding:21px; }
+.spotlight-nameplate { display:flex; flex-direction:column; gap:5px; margin-top:6px; padding:10px 26px; border:1px solid #e4d7b5; border-radius:13px; background:#32614d; color:#fff7e6; box-shadow:0 5px 0 #244735,0 10px 25px #283e3024; max-width:100%; }
+.spotlight-nameplate:hover:not(:disabled) { color:#fff7e6; background:#3c745b; }
+.spotlight-nameplate > span { font-size:10px; letter-spacing:2px; opacity:.75; }
+.spotlight-nameplate strong { font-size:20px; font-weight:750; line-height:1.35; overflow-wrap:anywhere; }
+.is-night .spotlight-nameplate { background:#e7cd91; border-color:#f9e6bd; color:#303b52; box-shadow:0 5px 0 #9b8254,0 10px 28px #17233d50; }
+.is-night .spotlight-nameplate:hover:not(:disabled) { color:#303b52; background:#f1ddb0; }
+.spotlight-dialogue { position:relative; width:100%; padding:22px 25px 15px; border:1px solid var(--edge); border-radius:22px; background:var(--paper); color:var(--ink); box-shadow:0 14px 40px #21382c1a; text-align:left; }
+.spotlight-dialogue::before { content:""; position:absolute; top:-7px; left:calc(50% - 7px); width:12px; height:12px; background:var(--paper); border-left:1px solid var(--edge); border-top:1px solid var(--edge); transform:rotate(45deg); }
+.spotlight-dialogue p { font-size:19px; font-weight:500; line-height:1.8; letter-spacing:.3px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:210px; overflow-y:auto; scrollbar-width:thin; }
+.spotlight-dialogue small { display:block; margin-top:12px; color:var(--soft-ink); font-size:10px; letter-spacing:.4px; }
+@media(max-width:600px) {
+  .speaker-spotlight { gap:10px; width:calc(100% - 32px); }
+  .spotlight-avatar { width:68px; height:68px; }
+  .spotlight-avatar .agent-avatar { padding:15px; }
+  .spotlight-nameplate { padding:8px 18px; }
+  .spotlight-nameplate strong { font-size:16px; }
+  .spotlight-dialogue { padding:17px 19px 13px; }
+  .spotlight-dialogue p { font-size:16px; max-height:180px; }
+}
+
+/* New identity art palettes: warm gold fool and ivory/plum white wolf king. */
+.role-fool {
+  --role-color: #fff0a6;
+  --role-bg: #5d642a;
+  --role-soft: #e1ce6522;
+}
+.role-wolfKing {
+  --role-color: #e8f2ff;
+  --role-bg: #4f3650;
+  --role-soft: #d9e5ff22;
+}
+
+/* Sheriff badge on seats */
+.player .sheriff-badge {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #f6c343, #d99a1b);
+  color: #5b3a05;
+  font-weight: 700;
+  font-size: 12px;
+  line-height: 1;
+  border: 1px solid #fff3cd;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  z-index: 3;
+}
+.is-night .player .sheriff-badge {
+  background: linear-gradient(135deg, #8a5b12, #5f3c08);
+  color: #ffe9b8;
+  border-color: #6b4a12;
+}
+
+/* Public viewpoints are excerpts of visible speech, never private assessments. */
+.public-viewpoint {
+  display: block; width: 145px; max-height: 48px; overflow: hidden;
+  margin-top: 4px; padding: 5px 7px; border: 1px solid #c7ad76;
+  border-radius: 8px; background: #fff9e9ed; color: #414d43;
+  font-size: 10px; line-height: 1.35; text-align: left; box-shadow: 0 3px 10px #3a30251c;
+}
+.public-viewpoint b { display: block; color: #9a6a38; font-size: 9px; }
+.viewpoint-history {
+  display: none; position: absolute; z-index: 30; left: 50%; top: 100%;
+  transform: translateX(-50%); width: 230px; max-height: 220px; overflow: auto;
+  padding: 12px; border: 1px solid #cdbd98; border-radius: 12px;
+  background: #fffaf0; color: #384c43; text-align: left;
+  box-shadow: 0 10px 30px #24362b42; font-size: 12px; line-height: 1.5;
+}
+.player:hover, .player:focus-visible { z-index: 20; }
+.player:hover .viewpoint-history, .player:focus-visible .viewpoint-history { display: block; }
+.viewpoint-history > strong, .viewpoint-history > small { display: block; }
+.viewpoint-history > small { margin-top: 8px; color: #7f8b7d; }
+.viewpoint-history-item { display: block; padding: 6px 0 6px 10px; border-left: 2px solid #d4b97f; }
+.viewpoint-history-item b, .viewpoint-history-item span { display: block; }
+.viewpoint-history-item b { color: #9a6a38; }
+
+/* Compact single-line public stance chip. */
+.public-viewpoint {
+  display: inline-block; width: auto; max-width: 132px; max-height: none;
+  margin-top: 4px; padding: 4px 10px; border-radius: 999px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-align: center; font-size: 11px; font-weight: 700; line-height: 1.2;
+}
+
+/* Keep seat numbers legible and model names on one line at every table size. */
+.seat-chip {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-width: 25px;
+  min-height: 22px;
+  padding: 3px 6px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.player .seat-number {
+  box-sizing: border-box;
+  z-index: 2;
+  min-width: 25px;
+  min-height: 25px;
+  padding: 3px;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+.player .player-name {
+  width: 100%;
+  min-width: 0;
+  min-height: 16px;
+  gap: 4px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.player .player-name > span:first-child {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  word-break: normal;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+}
+.player .player-name .life-dot { flex: 0 0 auto; margin-right: 0; }
+
+/* Reserve vertical space for each avatar, name and stance chip. */
+.arena[data-seats="6"] { height: 620px; }
+.arena[data-seats="9"] { height: 800px; }
+.arena[data-seats="12"] { height: 980px; }
+.arena[data-seats="9"] .orbit-outer { height: 560px; }
+.arena[data-seats="12"] .orbit-outer { height: 680px; }
+.arena .public-viewpoint { flex: 0 0 auto; max-width: min(132px, 100%); }
+@media (max-width: 600px) {
+  .arena[data-seats="6"] { height: 520px; }
+  .arena[data-seats="9"] { height: 680px; }
+  .arena[data-seats="12"] { height: 820px; }
+  .arena[data-seats="9"] .orbit-outer { height: 470px; }
+  .arena[data-seats="12"] .orbit-outer { height: 570px; }
+}
+
+/* Give a full-length player speech room to remain readable. */
+.speaker-spotlight {
+  width: min(590px, calc(100% - 40px));
+  gap: 10px;
+}
+.spotlight-dialogue {
+  padding: 20px 24px 15px;
+}
+.spotlight-dialogue p {
+  max-height: none;
+  overflow: visible;
+  font-size: clamp(15px, 1.35vw, 17px);
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+@media (max-width: 600px) {
+  .speaker-spotlight { width: calc(100% - 32px); gap: 8px; }
+  .spotlight-dialogue { padding: 15px 17px 12px; }
+  .spotlight-dialogue p { max-height: none; font-size: 14px; line-height: 1.55; }
+}
+
+/* Spectator layout: controls stay close to the table and the log has its own scroll. */
+.masthead { height: 76px; }
+.subhead { min-height: 54px; height: auto; padding: 10px 0; }
+.theatre-tools { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 12px; }
+.theatre-tools .seat-brand-note { margin:0; font-size:12px; }
+.theatre-tools .music-controls { margin:0; font-size:11px; }
+.app > .control-bar { margin:0 0 14px; padding:10px 16px; border-radius:16px; box-shadow:none; gap:12px; }
+.app > .control-bar .primary { padding:10px 17px; }
+.app > .control-bar .secondary, .app > .control-bar .icon-button { padding:9px 11px; }
+.app > .control-bar .usage { gap:20px; }
+.theatre-layout { align-items:start; }
+.stage-panel, .is-night .stage-panel, .chronicle { box-shadow:none; }
+.stage-top { padding:22px 26px 0; }
+.stage-top h2 { margin:0; }
+.chronicle { position:sticky; top:14px; height: min(720px, calc(100vh - 28px)); min-height:420px; contain: none; }
+.chronicle-heading { padding:22px 22px 15px; }
+.chronicle-heading h2 { margin:0; font-size:20px; }
+.log-tabs { padding:0 22px; gap:18px; overflow-x:auto; }
+.log-tabs button { white-space:nowrap; }
+.log-scroll { padding-left:22px; padding-right:18px; }
+.event p { line-height:1.65; }
+@media (max-width: 1100px) {
+  .app > .control-bar { flex-wrap:wrap; }
+  .app > .control-bar .usage { flex-wrap:wrap; }
+}
+@media (max-width: 980px) {
+  .chronicle { position:static; height:480px; min-height:0; }
+}
+@media (max-width: 600px) {
+  .masthead { height:auto; }
+  .subhead { gap:10px; }
+  .theatre-tools { align-items:flex-start; flex-direction:column; gap:8px; }
+  .app > .control-bar { padding:12px; gap:12px; }
+  .app > .control-bar .playback-controls { flex-wrap:wrap; gap:8px; }
+  .app > .control-bar .usage { gap:14px; }
+  .chronicle { height:420px; }
+}
+
+/* ============================================================
+   Typography system
+   Manrope = Latin UI + numerals, Noto Sans SC = Chinese UI,
+   Fraunces = Latin display / theatrical accents.
+   ============================================================ */
+.app .brand h1 {
+  font-family: "Noto Sans SC Variable", var(--font-ui);
+  font-weight: 750;
+  letter-spacing: .16em;
+}
+.app .brand p,
+.app .table-kicker,
+.app .eyebrow,
+.chronicle-heading .eyebrow,
+.theatre-dialog .dialog-kicker {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 560;
+}
+.app .stage-top h2 {
+  font-family: var(--font-display);
+  font-weight: 620;
+  letter-spacing: .04em;
+}
+.app .table-center h3 {
+  font-family: var(--font-display);
+  font-weight: 580;
+  letter-spacing: .05em;
+}
+.app .chronicle-heading h2,
+.theatre-dialog h2,
+.app .modal h2,
+.app .loading h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+.app .seat-number,
+.player .seat-number,
+.app .usage-chips,
+.app .usage-chips .MuiChip-label,
+.app .alive-count,
+.app .table-label,
+.app .stage-top h2 span {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* ============================================================
+   Seat composition v2
+   One 56px circular avatar, an 18px number corner and a two-line
+   name outside the ring. Seats sit on the table's outer ellipse.
+   ============================================================ */
+.arena .player {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.arena .player:hover { background: transparent; }
+.arena .player:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 8px;
+  border-radius: 50%;
+}
+.arena .player-portrait {
+  width: 56px;
+  height: 56px;
+  border: 2.5px solid var(--paper);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 3px 0 #9d88622a, 0 8px 18px #554d3217;
+  transition: border-color .25s, box-shadow .25s, filter .35s, opacity .35s;
+}
+.arena .player:hover .player-portrait { border-color: var(--gold); }
+.arena .player .agent-avatar {
+  padding: 15px;
+  border-radius: 50%;
+}
+.arena .player .seat-number {
+  top: -5px;
+  left: -5px;
+  right: auto;
+  bottom: auto;
+  width: auto;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--paper);
+  border-radius: 6px;
+  background: #24332b;
+  color: #fffaf0;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: 0 2px 4px #1d2a2026;
+  z-index: 4;
+}
+.is-night .arena .player .seat-number {
+  background: #1d2744;
+  color: #fff6e2;
+  border-color: var(--paper);
+}
+.arena .player .player-role-card {
+  top: -6px;
+  right: -10px;
+  left: auto;
+  bottom: auto;
+  width: 22px;
+  height: 33px;
+  border-radius: 4px;
+  z-index: 3;
+}
+.arena .player .sheriff-badge {
+  top: auto;
+  right: -4px;
+  bottom: -4px;
+  left: auto;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+  z-index: 5;
+}
+/* Outward label group: name nearest the avatar, viewpoint pill farther out. */
+.arena .player-label {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 116px;
+  pointer-events: none;
+}
+.arena .player.label-n .player-label {
+  left: 50%;
+  bottom: calc(50% + 34px);
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+  flex-direction: column-reverse;
+}
+.arena .player.label-s .player-label {
+  left: 50%;
+  top: calc(50% + 34px);
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+}
+.arena .player.label-e .player-label {
+  left: calc(50% + 34px);
+  top: 50%;
+  transform: translateY(-50%);
+  align-items: flex-start;
+  text-align: left;
+  width: 112px;
+}
+.arena .player.label-w .player-label {
+  right: calc(50% + 34px);
+  top: 50%;
+  transform: translateY(-50%);
+  align-items: flex-end;
+  text-align: right;
+  width: 112px;
+}
+.arena .player .player-name {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  display: block;
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: .01em;
+  white-space: normal;
+}
+.arena .player .player-name > span:first-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  text-overflow: ellipsis;
+}
+.arena .player .public-viewpoint {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--soft-ink);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 5px #3a302512;
+}
+.arena .player.label-n .public-viewpoint {
+  border-color: #c7ad76;
+  color: #8a5a2a;
+}
+.is-night .arena .player.label-n .public-viewpoint {
+  border-color: var(--edge);
+  color: var(--gold);
+}
+/* Speaking: the outer halo animates while the spotlight is open. */
+@keyframes seat-speak-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #d8b5664d, 0 0 16px 4px #d8b5662e, 0 6px 16px #554d3220;
+  }
+  50% {
+    box-shadow: 0 0 0 6px #d8b56624, 0 0 32px 12px #d8b56666, 0 6px 20px #554d3226;
+  }
+}
+.arena .player.is-speaking .player-portrait {
+  border-color: #f2d18a;
+  outline: 2px solid #e0b75b;
+  outline-offset: 5px;
+  animation: seat-speak-glow 1.8s ease-in-out infinite;
+}
+.arena.has-speaker > .player.is-speaking {
+  /* 聚焦时发言人席位仍可见，但压到遮罩（8）与聚光（9）之下，
+     不再与中央大头像同层，避免小头像抢镜。 */
+  visibility: visible;
+  z-index: 1;
+}
+.arena .player.active:not(.is-speaking) .player-portrait {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+}
+/* Being voted: reserved red ring. During a runoff this marks the
+   top-tallied candidates who face the second ballot. */
+.arena .player.is-voted .player-portrait {
+  outline: 3px solid #c34f3c;
+  outline-offset: 4px;
+}
+.is-night .arena .player.is-voted .player-portrait {
+  outline-color: #ff9a84;
+}
+/* Eliminated: grayscale avatar, dimmed label, no extra overlay. */
+.arena .player.eliminated .player-portrait,
+.arena .player.eliminated .portrait {
+  filter: grayscale(1);
+  opacity: .42;
+}
+.arena .player.eliminated .player-label { opacity: .55; }
+.arena .player.eliminated .player-name { color: var(--soft-ink); }
+.arena .player .eliminated-label { display: none; }
+
+/* Nine / twelve seats use the same 56px avatar; only the ring gets roomier. */
+.arena[data-seats="9"] .player,
+.arena[data-seats="12"] .player {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+}
+.arena[data-seats="9"] .player-portrait,
+.arena[data-seats="12"] .player-portrait {
+  width: 56px;
+  height: 56px;
+}
+.arena[data-seats="9"] .player .agent-avatar,
+.arena[data-seats="12"] .player .agent-avatar {
+  padding: 15px;
+}
+.arena[data-seats="9"] .player-name,
+.arena[data-seats="12"] .player-name {
+  font-size: 10.5px;
+  margin: 0;
+  letter-spacing: 0;
+}
+.arena[data-seats="9"] .public-viewpoint,
+.arena[data-seats="12"] .public-viewpoint {
+  font-size: 9.5px;
+}
+
+@media (max-width: 1100px) and (min-width: 601px) {
+  .arena .player.label-e .player-label,
+  .arena .player.label-w .player-label { width: 82px; }
+  .arena .player.label-e .player-label { left: calc(50% + 30px); }
+  .arena .player.label-w .player-label { right: calc(50% + 30px); }
+  .arena .player .player-name { font-size: 10.5px; }
+  .arena[data-seats="6"] .player.label-e .player-label,
+  .arena[data-seats="6"] .player.label-w .player-label { width: 74px; }
+}
+
+@media (max-width: 600px) {
+  .arena .player-portrait {
+    width: 44px;
+    height: 44px;
+    border-width: 2px;
+  }
+  .arena .player .agent-avatar { padding: 11px; }
+  .arena .player .seat-number {
+    top: -4px;
+    left: -4px;
+    min-width: 20px;
+    height: 17px;
+    font-size: 9px;
+    border-width: 1.5px;
+  }
+  .arena .player-label,
+  .arena .player.label-n .player-label,
+  .arena .player.label-s .player-label,
+  .arena .player.label-e .player-label,
+  .arena .player.label-w .player-label {
+    left: 50%;
+    right: auto;
+    top: calc(50% + 27px);
+    bottom: auto;
+    transform: translateX(-50%);
+    width: 74px;
+    align-items: center;
+    text-align: center;
+    flex-direction: column;
+  }
+  /* Top-half seats keep their labels outside the ring, away from the
+     tabletop; bottom-half seats stay below the avatar. */
+  .arena .player.label-n .player-label,
+  .arena .player.label-e[data-half="top"] .player-label,
+  .arena .player.label-w[data-half="top"] .player-label {
+    top: auto;
+    bottom: calc(50% + 27px);
+    flex-direction: column-reverse;
+  }
+  .arena .player.label-e[data-half="bottom"] .player-label,
+  .arena .player.label-w[data-half="bottom"] .player-label {
+    top: calc(50% + 34px);
+  }
+  .arena .player .player-name { font-size: 9.5px; }
+  .arena .player .public-viewpoint {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .arena .player .player-role-card {
+    width: 18px;
+    height: 27px;
+    top: -4px;
+    right: -8px;
+  }
+  .arena .player .sheriff-badge { width: 16px; height: 16px; font-size: 9px; }
+}
+
+/* Seat box normalisation: legacy per-size rules shrink or widen the
+   button; seat v2 always keeps a 56px circular footprint so the
+   outward label offsets stay true at every table size. */
+.arena[data-seats="6"] .player,
+.arena[data-seats="9"] .player,
+.arena[data-seats="12"] .player {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.arena[data-seats="6"] .player-portrait,
+.arena[data-seats="9"] .player-portrait,
+.arena[data-seats="12"] .player-portrait {
+  width: 56px;
+  height: 56px;
+  border-width: 2.5px;
+  border-radius: 50%;
+}
+.arena[data-seats="6"] .player .agent-avatar,
+.arena[data-seats="9"] .player .agent-avatar,
+.arena[data-seats="12"] .player .agent-avatar {
+  padding: 15px;
+  border-radius: 50%;
+}
+.arena[data-seats="9"] .player .seat-number,
+.arena[data-seats="12"] .player .seat-number,
+.arena[data-seats="6"] .player .seat-number {
+  top: -5px;
+  left: -5px;
+  width: auto;
+  min-width: 22px;
+  height: 18px;
+  min-height: 0;
+  padding: 0 4px;
+  font-size: 10px;
+  border-radius: 6px;
+}
+.arena[data-seats="9"] .player-name,
+.arena[data-seats="12"] .player-name,
+.arena[data-seats="6"] .player-name {
+  margin: 0;
+  max-width: none;
+  white-space: normal;
+}
+.arena[data-seats="9"] .player-name > span:first-child,
+.arena[data-seats="12"] .player-name > span:first-child,
+.arena[data-seats="6"] .player-name > span:first-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  .arena[data-seats="6"] .player,
+  .arena[data-seats="9"] .player,
+  .arena[data-seats="12"] .player {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  .arena[data-seats="6"] .player-portrait,
+  .arena[data-seats="9"] .player-portrait,
+  .arena[data-seats="12"] .player-portrait {
+    width: 44px;
+    height: 44px;
+    border-width: 2px;
+  }
+  .arena[data-seats="6"] .player .agent-avatar,
+  .arena[data-seats="9"] .player .agent-avatar,
+  .arena[data-seats="12"] .player .agent-avatar {
+    padding: 11px;
+  }
+  .arena[data-seats="6"] .player .seat-number,
+  .arena[data-seats="9"] .player .seat-number,
+  .arena[data-seats="12"] .player .seat-number {
+    top: -4px;
+    left: -4px;
+    min-width: 20px;
+    height: 17px;
+    min-height: 0;
+    padding: 0 3px;
+    font-size: 9px;
+    border-width: 1.5px;
+    border-radius: 6px;
+  }
+  .arena[data-seats="6"] .player-name,
+  .arena[data-seats="9"] .player-name,
+  .arena[data-seats="12"] .player-name {
+    font-size: 9.5px;
+    margin: 0;
+  }
+  .arena[data-seats="6"] .player .public-viewpoint,
+  .arena[data-seats="9"] .player .public-viewpoint,
+  .arena[data-seats="12"] .player .public-viewpoint {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+}
+
+/* Phones: keep the tabletop copy on one line inside the smaller oval. */
+@media (max-width: 600px) {
+  .arena[data-seats="6"] .table-center h3,
+  .arena[data-seats="9"] .table-center h3,
+  .arena[data-seats="12"] .table-center h3 {
+    font-size: 15px;
+    letter-spacing: .02em;
+    line-height: 1.4;
+    margin-top: 2px;
+  }
+  .arena[data-seats="6"] .celestial,
+  .arena[data-seats="9"] .celestial,
+  .arena[data-seats="12"] .celestial {
+    margin-bottom: 5px;
+    transform: scale(.85);
+  }
+  .arena[data-seats="6"] .table-divider,
+  .arena[data-seats="9"] .table-divider,
+  .arena[data-seats="12"] .table-divider {
+    margin: 5px 0;
+  }
+  .arena[data-seats="6"] .table-center p,
+  .arena[data-seats="9"] .table-center p,
+  .arena[data-seats="12"] .table-center p {
+    font-size: 9px;
+    max-width: 92%;
+  }
+}
+
+@media (max-width: 600px) {
+  .arena[data-seats="12"] .player .player-label {
+    width: 70px;
+  }
+}
+
+/* Side labels read outward from the avatar instead of centring the
+   inherited button text alignment. */
+.arena .player.label-e .player-name { text-align: left; }
+.arena .player.label-w .player-name { text-align: right; }
+
+/* One dim pass only: the portrait container carries grayscale and
+   opacity, so the inner brand mark keeps its contrast. */
+.arena .player.eliminated .portrait {
+  opacity: 1;
+}
+.arena .player.eliminated .player-portrait {
+  opacity: .55;
+}
+
+/* Small tablets just above the phone layout: keep outward labels
+   inside the arena without switching to the stacked phone pattern. */
+@media (max-width: 700px) and (min-width: 601px) {
+  .arena .player.label-e .player-label,
+  .arena .player.label-w .player-label {
+    width: 70px;
+  }
+  .arena .player.label-e .player-label { left: calc(50% + 26px); }
+  .arena .player.label-w .player-label { right: calc(50% + 26px); }
+  .arena .player .player-name { font-size: 10px; }
+}
+
+@media (max-width: 620px) and (min-width: 601px) {
+  .arena[data-seats="6"] .player.label-e .player-label,
+  .arena[data-seats="6"] .player.label-w .player-label {
+    width: 68px;
+  }
 }

@@ -12,6 +12,36 @@
       "verifiedAt": "2026-10-26T17:05:44.566Z"
     },
     {
+      "id": "deepseek-pro",
+      "brand": "deepseek",
+      "label": "DeepSeek V4 Pro",
+      "modelId": "deepseek-ai/DeepSeek-V4-Pro",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-27T14:14:24.000Z"
+    },
+    {
+      "id": "deepseek-v41",
+      "brand": "deepseek",
+      "label": "DeepSeek V4.1 Flash",
+      "modelId": "deepseek-ai/DeepSeek-V4.1-Flash",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-27T14:14:24.000Z"
+    },
+    {
+      "id": "deepseek-v32",
+      "brand": "deepseek",
+      "label": "DeepSeek V3.2",
+      "modelId": "deepseek-ai/DeepSeek-V3.2",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-11-30T11:20:35.000Z"
+    },
+    {
       "id": "qwen",
       "brand": "qwen",
       "label": "Qwen 3.6 · 35B",
@@ -22,6 +52,26 @@
       "verifiedAt": "2026-10-26T17:05:44.567Z"
     },
     {
+      "id": "qwen-38",
+      "brand": "qwen",
+      "label": "Qwen 3.8 · 27B",
+      "modelId": "Qwen/Qwen3.8-27B",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-27T14:14:24.000Z"
+    },
+    {
+      "id": "glm-52",
+      "brand": "glm",
+      "label": "GLM 5.2",
+      "modelId": "zai-org/GLM-5.2",
+      "jsonMode": false,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-11-30T18:10:00.000Z"
+    },
+    {
       "id": "glm",
       "brand": "glm",
       "label": "GLM 4.5 Air",
@@ -30,6 +80,16 @@
       "provider": "siliconflow",
       "enableThinking": false,
       "verifiedAt": "2026-10-26T17:05:44.567Z"
+    },
+    {
+      "id": "glm-53",
+      "brand": "glm",
+      "label": "GLM 5.3",
+      "modelId": "zai-org/GLM-5.3",
+      "jsonMode": false,
+      "provider": "siliconflow",
+      "enableThinking": false,
+      "verifiedAt": "2026-10-27T14:14:24.000Z"
     },
     {
       "id": "kimi",
@@ -54,22 +114,12 @@
     {
       "id": "hunyuan",
       "brand": "hunyuan",
-      "label": "混元 A13B",
-      "modelId": "tencent/Hunyuan-A13B-Instruct",
+      "label": "混元 Hy4",
+      "modelId": "tencent/Hy4-preview",
       "jsonMode": true,
       "provider": "siliconflow",
       "enableThinking": false,
-      "verifiedAt": "2026-10-26T17:05:44.567Z"
-    },
-    {
-      "id": "ling",
-      "brand": "ling",
-      "label": "Ling mini 2.0",
-      "modelId": "inclusionAI/Ling-mini-2.0",
-      "jsonMode": true,
-      "provider": "siliconflow",
-      "enableThinking": false,
-      "verifiedAt": "2026-10-26T17:05:44.567Z"
+      "verifiedAt": "2026-10-27T20:05:00.000Z"
     }
   ],
   "excluded": [
@@ -80,6 +130,26 @@
     {
       "modelId": "ByteDance-Seed/Seed-OSS-36B-Instruct",
       "reason": "本次配置未返回行动正文，不读取推理通道作为行动。"
+    },
+    {
+      "modelId": "inclusionAI/Ling-mini-2.0",
+      "reason": "对局中多次选择已出局目标并复述角色指令，按用户要求移出新局模型池。"
+    },
+    {
+      "modelId": "Qwen/Qwen3.6-27B",
+      "reason": "37 局审计失败率 43.9%（36/82）：摘要超长、assessment 格式错，且包揽多数 45 秒超时，平均延迟 10.8 秒，由 GLM 5.2 替换。"
+    },
+    {
+      "modelId": "XingChenAGI/Xing4.0-29B",
+      "reason": "审计失败率 53.3%（8/15），主要为未返回完整 JSON；曾由开启 jsonMode 的 Xing4.1-Preview 替换（探针 6/6 通过），但 Xing4.1 当晚复测亦不稳定，一并移出，见下条。"
+    },
+    {
+      "modelId": "XingChenAGI/Xing4.1-Preview",
+      "reason": "替换 Xing4.0-29B 当日探针 6/6 通过，但 2026-11-30 晚间复测连续 5 次失败（HTTP 503 与 45 秒超时交替），预览版 endpoint 稳定性不足。为满足失败率逼近 0 的要求暂移出池；endpoint 恢复并复测通过后可重新加入。"
+    },
+    {
+      "modelId": "deepseek-ai/DeepSeek-R1",
+      "reason": "推理模型：与 provider 固定发送的 enable_thinking:false 冲突（思考漏入正文导致 JSON 解析失败）；即使裸请求也需 34—71 秒，超出 45 秒行动超时，真实对局信息包下几乎必然频繁超时。接入需改服务端参数与超时策略，暂不入池。"
     }
   ]
 }

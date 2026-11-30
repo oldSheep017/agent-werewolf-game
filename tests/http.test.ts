@@ -87,6 +87,7 @@ test("real HTTP adapter sends exactly one legal player context and reads provide
   const previous = { ...process.env };
   let sent: Record<string, any> = {};
   let auth = "";
+  let omitAssessment = false;
   const mock = createServer(async (req, res) => {
     auth = req.headers.authorization ?? "";
     let text = "";
@@ -102,6 +103,7 @@ test("real HTTP adapter sends exactly one legal player context and reads provide
                 type: "wolfDiscuss",
                 text: "先讨论公开记录。",
                 strategySummary: "测试接口",
+                ...(omitAssessment ? {} : {assessment: {suspects: [], trusted: [], intent: "核对后续发言"}}),
               }),
             },
           },
@@ -120,7 +122,7 @@ test("real HTTP adapter sends exactly one legal player context and reads provide
     const packet = g.packet();
     const response = await modelProvider(packet, new AbortController().signal);
     assert.equal(auth, "Bearer test-only-not-real");
-    assert.equal(sent.max_tokens, 500);
+    assert.equal(sent.max_tokens, 1200);
     assert.equal(sent.messages.length, 2);
     assert.deepEqual(
       JSON.parse(sent.messages[1].content),
@@ -128,7 +130,11 @@ test("real HTTP adapter sends exactly one legal player context and reads provide
     );
     assert.equal(response.inputTokens, 123);
     assert.equal(response.outputTokens, 25);
+    assert.equal(response.outputError, undefined);
     g.validate(response.action);
+    omitAssessment = true;
+    const missing = await modelProvider(packet, new AbortController().signal);
+    assert.match(missing.outputError!, /缺少 assessment/);
   } finally {
     for (const k of ["MODEL_BASE_URL", "MODEL_ID", "MODEL_API_KEY"]) {
       if (previous[k] === undefined) delete process.env[k];
