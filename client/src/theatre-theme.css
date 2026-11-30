@@ -2020,3 +2020,174 @@ button:hover:not(:disabled) {
     width: 68px;
   }
 }
+
+/* ============================================================
+   Stage-first layout — reviewable override block.
+   Delete this whole block to restore the previous spectator view.
+   ============================================================ */
+.app { display: flex; flex-direction: column; }
+.app > .masthead { order: 1; height: 56px; }
+.app > .subhead { order: 2; height: 44px; min-height: 0; padding: 0; gap: 12px; }
+.app > .theatre-layout { order: 4; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; }
+.app > .control-bar { order: 5; position: sticky; bottom: 0; z-index: 30; margin: 10px 0 0; padding: 9px 16px; border-radius: 14px; gap: 12px; }
+.app > .timeline { order: 6; padding: 10px 8px 4px; }
+.app > .page-footer { order: 7; padding: 8px 0 14px; }
+.theatre-tools { display: none; }
+
+.app > .masthead .brand-mark { width: 38px; height: 38px; border-width: 2px; }
+.app > .masthead .brand-mark svg { width: 28px; height: 28px; }
+.app > .masthead .brand h1 { font-size: 18px; letter-spacing: 2px; }
+.app > .masthead .brand p { display: none; }
+.subhead .music-controls { margin: 0; gap: 8px; font-size: 10px; }
+.subhead .music-controls .MuiSlider-root { width: 64px; }
+.subhead .music-controls small { display: none; }
+.subhead .music-toggle { border: 1px solid var(--edge); border-radius: 999px; padding: 6px 10px; font-size: 10px; color: var(--ink); background: var(--paper); }
+.subhead .music-toggle.is-on { color: var(--accent); }
+.subhead .view-toggle .MuiToggleButton-root { padding: 5px 10px; }
+
+.stage-top { padding: 14px 26px 0; }
+.stage-top h2 { font-size: 20px; }
+.arena,
+.arena[data-seats="6"],
+.arena[data-seats="9"],
+.arena[data-seats="12"] { height: clamp(420px, calc(100vh - 300px), 660px); }
+.orbit-outer,
+.arena[data-seats="9"] .orbit-outer,
+.arena[data-seats="12"] .orbit-outer { height: 82%; }
+.table, .is-night .table { width: 64%; height: auto; aspect-ratio: 2.85 / 1; }
+.stage-caption { margin: 0 20px 6px; padding: 9px 16px; min-height: 62px; }
+.stage-footnote { padding: 8px 20px; }
+.theatre-layout .chronicle { height: min(640px, calc(100vh - 130px)); min-height: 0; }
+.chronicle-heading { padding: 14px 18px 10px; }
+.chronicle-heading h2 { font-size: 18px; }
+.log-tabs { padding: 0 18px; }
+.log-scroll { padding-left: 18px; padding-right: 14px; }
+.log-toggle { border: 1px solid var(--edge); border-radius: 999px; padding: 5px 10px; font-size: 10px; color: var(--soft-ink); background: var(--paper); }
+.log-toggle:hover { color: var(--accent); }
+.theatre-layout.log-collapsed { grid-template-columns: minmax(0, 1fr); }
+.theatre-layout.log-collapsed > .chronicle { display: none; }
+
+/* Keep the table readable while someone speaks: dim seats, not the tabletop. */
+.arena.has-speaker > .table { filter: none; opacity: 1; }
+.arena.has-speaker > .orbit { opacity: .35; }
+.arena.has-speaker > .player { filter: none; opacity: .42; }
+.speaker-scrim { background: #f2ecdf14; backdrop-filter: none; }
+.is-night .speaker-scrim { background: #1f2b5118; }
+.stage-panel.has-focus > .stage-caption { display: none; }
+
+/* Immersive spectator mode: hide chrome, keep the stage and the exit affordance. */
+.immersive-exit { position: fixed; top: 12px; right: 16px; z-index: 60; border: 1px solid var(--edge); border-radius: 999px; padding: 8px 14px; font-size: 11px; color: var(--ink); background: var(--paper); box-shadow: 0 4px 18px #0002; }
+.immersive-exit:hover { color: var(--accent); }
+.app.is-immersive { padding: 0 10px; }
+.app.is-immersive > .masthead,
+.app.is-immersive > .subhead,
+.app.is-immersive > .control-bar,
+.app.is-immersive > .timeline,
+.app.is-immersive > .page-footer,
+.app.is-immersive > .theatre-layout > .chronicle { display: none; }
+.app.is-immersive > .theatre-layout { display: block; }
+.app.is-immersive .stage-panel { border-radius: 18px; }
+.app.is-immersive .arena { height: calc(100vh - 150px); }
+
+@media (max-width: 980px) {
+  .app > .theatre-layout { grid-template-columns: minmax(0, 1fr); }
+  .app > .control-bar { position: static; }
+  .theatre-layout .chronicle { position: static; height: 380px; }
+}
+@media (max-width: 600px) {
+  .app > .masthead { height: auto; padding: 8px 0; }
+  .app > .subhead { height: auto; padding: 8px 0; flex-wrap: wrap; }
+  .arena { height: 420px; }
+  .table, .is-night .table { width: 74%; }
+  .stage-caption { margin: 0 12px 8px; }
+}
+
+/* 夜晚法官报幕仪式 */
+.arena.has-ritual .table-center { opacity: 0; }
+.night-ritual {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  z-index: 6; width: min(340px, 80%); max-height: 90%; overflow: auto;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 15px 15px 13px; border-radius: 18px;
+  background: linear-gradient(160deg, #3a4a73f5, #2b3a5ef5);
+  border: 1px solid var(--edge);
+  box-shadow: 0 18px 50px #0c143066, inset 0 1px 0 #ffffff14;
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+  animation: ritual-in .5s ease both;
+  scrollbar-width: thin; scrollbar-color: var(--gold) #ffffff10;
+}
+.night-ritual::-webkit-scrollbar { width: 6px; }
+.night-ritual::-webkit-scrollbar-track { background: #ffffff08; border-radius: 6px; }
+.night-ritual::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 6px; }
+@keyframes ritual-in {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+.ritual-head { display: flex; align-items: center; gap: 10px; }
+.ritual-moon {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  color: #fff0bf; background: #ffffff10; border: 1px solid var(--edge);
+  filter: drop-shadow(0 0 10px #fff4c040);
+}
+.ritual-title { display: flex; flex-direction: column; line-height: 1.2; }
+.ritual-title strong { font-size: 14px; font-weight: 650; letter-spacing: 1px; color: #fff7dc; }
+.ritual-title small { font-size: 10px; color: var(--soft-ink); letter-spacing: 1px; }
+.ritual-god {
+  margin-left: auto; font-size: 9px; letter-spacing: 1px; padding: 3px 7px;
+  border-radius: 999px; color: #1d2740; background: var(--gold); font-weight: 700;
+}
+.ritual-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ritual-step {
+  display: flex; align-items: center; gap: 10px; padding: 7px 9px; border-radius: 12px;
+  border: 1px solid transparent; transition: background .4s, border-color .4s, opacity .4s;
+}
+.ritual-icon {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; background: #ffffff10; border: 1px solid var(--edge); color: #dfe6f7;
+}
+.ritual-icon img { width: 100%; height: 100%; object-fit: cover; }
+.ritual-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.ritual-text b { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.ritual-text small { font-size: 10px; color: var(--soft-ink); }
+.ritual-mark { margin-left: auto; flex: 0 0 auto; width: 16px; text-align: center; color: var(--gold); font-size: 12px; }
+.ritual-step.todo { opacity: .4; }
+.ritual-step.done { opacity: .62; }
+.ritual-step.done .ritual-mark { color: #9fb0d0; }
+.ritual-step.current {
+  background: #ffffff12; border-color: var(--gold);
+  animation: ritual-breath 2.2s ease-in-out infinite;
+}
+.ritual-step.current .ritual-text b { color: #fff7dc; }
+.ritual-step.current .ritual-icon { border-color: var(--gold); color: #fff0bf; }
+@keyframes ritual-breath {
+  0%, 100% { box-shadow: 0 0 0 1px #e2c99530, 0 0 12px #e2c99518; }
+  50% { box-shadow: 0 0 0 1px #e2c99560, 0 0 22px #e2c99540; }
+}
+.ritual-pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: ritual-pulse 1.2s ease-in-out infinite; }
+@keyframes ritual-pulse {
+  0%, 100% { transform: scale(.7); opacity: .5; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+.ritual-foot { display: flex; flex-direction: column; gap: 5px; padding-top: 9px; border-top: 1px solid var(--edge); }
+.ritual-loading, .ritual-hold, .ritual-paused, .ritual-warn { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; letter-spacing: .5px; }
+.ritual-loading { color: #fff7dc; }
+.ritual-hold { color: var(--gold); font-weight: 600; }
+.ritual-paused { color: var(--soft-ink); }
+.ritual-warn { color: #f0b6a0; }
+.ritual-precise { font-size: 10px; color: var(--soft-ink); }
+.ritual-dots { display: inline-flex; gap: 3px; }
+.ritual-dots b { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: ritual-dot 1s ease-in-out infinite; }
+.ritual-dots b:nth-child(2) { animation-delay: .18s; }
+.ritual-dots b:nth-child(3) { animation-delay: .36s; }
+@keyframes ritual-dot {
+  0%, 100% { opacity: .25; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+.ritual-breath { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); animation: ritual-pulse 1.8s ease-in-out infinite; }
+@media (max-width: 600px) {
+  .night-ritual { width: min(300px, 88%); padding: 12px; gap: 8px; }
+  .ritual-step { padding: 5px 7px; gap: 8px; }
+  .ritual-icon { width: 26px; height: 26px; }
+  .ritual-text b { font-size: 12px; }
+}

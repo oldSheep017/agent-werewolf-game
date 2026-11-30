@@ -215,6 +215,85 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   if (!r.ok) throw new Error(d.error ?? "本地服务请求失败");
   return d;
 }
+type RitualStep = { key: string; title: string; prompt: string; role?: string; icon?: string };
+// 夜晚法官报幕：固定脚本，与真实任务解耦，绝不泄露座位/存活信息。
+// 公开视角按固定节奏自动走一遍脚本，随后进入「长夜将尽」呼吸态直到天亮；
+// 上帝视角额外用真实 taskKind 高亮当前环节并显示座位。
+function NightRitual({
+  round, size, god, taskKind, taskLabel, activeSeat, activeName,
+  inFlight, running, pending, error, artStyle,
+}: {
+  round: number; size: number; god: boolean; taskKind: string | null; taskLabel: string;
+  activeSeat: number | null; activeName: string; inFlight: boolean; running: boolean;
+  pending: boolean; error: string | null; artStyle: CardVariant;
+}) {
+  const steps = useMemo<RitualStep[]>(() => {
+    const list: RitualStep[] = [
+      { key: "closed", title: "天黑请闭眼", prompt: "所有人闭眼，夜晚开始", icon: "moon" },
+      { key: "wolf", title: "狼人请睁眼", prompt: "确认同伴，商定今晚的刀口", role: "wolf" },
+      { key: "witch", title: "女巫请睁眼", prompt: "有人倒牌了，你要救吗？要用毒吗？", role: "witch" },
+      { key: "seer", title: "预言家请睁眼", prompt: "选择一名玩家查验身份", role: "seer" },
+    ];
+    if (size === 9) list.push({ key: "guard", title: "守卫请睁眼", prompt: "选择一名玩家守护", role: "guard" });
+    list.push({ key: "dawn", title: "天亮了", prompt: "昨夜结算，公布死讯", icon: "sun" });
+    return list;
+  }, [size]);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    setTick(0);
+    if (god) return;
+    const t = setInterval(() => setTick((n) => (n >= steps.length ? n : n + 1)), 2400);
+    return () => clearInterval(t);
+  }, [round, size, god, steps.length]);
+  const godIndex =
+    taskKind === "wolfDiscuss" || taskKind === "wolfVote" ? 1
+    : taskKind === "potion" ? 2
+    : taskKind === "inspect" ? 3
+    : taskKind === "guard" ? steps.findIndex((s) => s.key === "guard")
+    : -1;
+  const holding = god ? godIndex < 0 : tick >= steps.length;
+  const current = god ? godIndex : Math.min(tick, steps.length - 1);
+  const paused = !running && !inFlight && !pending;
+  return (
+    <div className="night-ritual" role="status" aria-live="polite" aria-label="夜晚法官报幕">
+      <div className="ritual-head">
+        <span className="ritual-moon"><Icon name="moon" size={19} /></span>
+        <div className="ritual-title"><strong>法官报幕</strong><small>第 {round} 夜 · 自动推进</small></div>
+        {god && <span className="ritual-god">上帝视角</span>}
+      </div>
+      <ol className="ritual-steps">
+        {steps.map((s, i) => {
+          const state = holding ? "done" : i < current ? "done" : i === current ? "current" : "todo";
+          return (
+            <li key={s.key} className={"ritual-step " + state}>
+              <span className="ritual-icon">
+                {s.role ? <img src={cardImage(s.role as Parameters<typeof cardImage>[0], artStyle)} alt="" draggable={false} /> : <Icon name={s.icon!} size={17} />}
+              </span>
+              <span className="ritual-text"><b>{s.title}</b><small>{s.prompt}</small></span>
+              <span className="ritual-mark" aria-hidden="true">
+                {state === "done" ? "✓" : state === "current" ? <i className="ritual-pulse" /> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="ritual-foot">
+        {holding ? (
+          <span className="ritual-hold">长夜将尽 · 等待结算<i className="ritual-breath" /></span>
+        ) : error ? (
+          <span className="ritual-warn">请求异常 · 等待重试</span>
+        ) : paused ? (
+          <span className="ritual-paused">已暂停 · 点「继续演出」推进</span>
+        ) : (
+          <span className="ritual-loading">{inFlight ? "正在等待回应" : "法官正在主持"}<i className="ritual-dots"><b /><b /><b /></i></span>
+        )}
+        {god && !holding && current >= 0 && taskKind && (
+          <span className="ritual-precise">真实环节：{taskLabel}{activeSeat ? ` · ${activeSeat}号位 ${activeName}` : ""}</span>
+        )}
+      </div>
+    </div>
+  );
+}
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
     cards: (
@@ -419,7 +498,9 @@ function App() {
     [size, setSize] = useState(6),
     [maxRounds, setMaxRounds] = useState(8),
     [budget, setBudget] = useState(120),
-    [playing, setPlaying] = useState(false);
+    [playing, setPlaying] = useState(false),
+    [immersive, setImmersive] = useState(false),
+    [logOpen, setLogOpen] = useState(true);
   const logRef = useRef<HTMLDivElement>(null),
     requestSerial = useRef(0),
     context = useRef("");
@@ -491,6 +572,14 @@ function App() {
     const timer = setTimeout(() => setNotice(""), 6500);
     return () => clearTimeout(timer);
   }, [notice]);
+  useEffect(() => {
+    if (!immersive) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setImmersive(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [immersive]);
   const replay = cursor !== null || !!recordId;
   function changeView(next: boolean) {
     setGod(next);
@@ -668,7 +757,12 @@ function App() {
   );
   return (
     <ThemeProvider theme={muiTheme}>
-    <div className={"app " + (night ? "is-night" : "is-day")}>
+    <div className={"app " + (night ? "is-night" : "is-day") + (immersive ? " is-immersive" : "")}>
+      {immersive && (
+        <button className="immersive-exit" onClick={() => setImmersive(false)} aria-label="退出沉浸观战">
+          退出沉浸 <Icon name="close" size={14} />
+        </button>
+      )}
       <header className="masthead">
         <div className="brand">
           <div className="brand-mark">
@@ -710,6 +804,13 @@ function App() {
           >
             <span className="nav-label">模型接入</span>
             <span className={"config-dot " + (config?.ready ? "ready" : "")} />
+          </Button>
+          <Button
+            startIcon={<Icon name="eye" />}
+            aria-label="沉浸观战"
+            onClick={() => setImmersive(true)}
+          >
+            <span className="nav-label">沉浸观战</span>
           </Button>
         </nav>
       </header>
@@ -769,11 +870,11 @@ function App() {
             上帝视角
           </ToggleButton>
         </ToggleButtonGroup>
-      </div>
-      <div className="theatre-tools">
-        <p className="seat-brand-note">
-          {v.mode === "demo" ? "演示机器人 · 不调用真实模型" : "模型与座位随机分配"}
-        </p>
+        {!logOpen && (
+          <button className="log-toggle" onClick={() => setLogOpen(true)} aria-label="展开纪事栏">
+            展开纪事
+          </button>
+        )}
         <TheatreMusic night={night} active={replay ? playing : v.running} />
       </div>
       <section className="control-bar" aria-label="对局控制">
@@ -889,9 +990,9 @@ function App() {
           )}
         </Box>
       </section>
-      <main className={"theatre-layout" + (seeking ? " is-seeking" : "")}>
+      <main className={"theatre-layout" + (seeking ? " is-seeking" : "") + (logOpen ? "" : " log-collapsed")}>
         <section
-          className="stage-panel"
+          className={"stage-panel" + (focusPlayer ? " has-focus" : "")}
           aria-label={`${v.players.length} 人圆桌剧场`}
         >
           <div className="stage-top">
@@ -915,7 +1016,7 @@ function App() {
               </button>
             </div>
           )}
-          <div className={"arena" + (focusPlayer ? " has-speaker" : "")} data-seats={v.players.length}>
+          <div className={"arena" + (focusPlayer ? " has-speaker" : "") + (night && !focusPlayer ? " has-ritual" : "")} data-seats={v.players.length}>
             <div className="orbit orbit-outer" />
             <div className="orbit orbit-inner" />
             <div className="table">
@@ -1051,6 +1152,22 @@ function App() {
                 </button>
               );
             })}
+            {night && !focusPlayer && (
+              <NightRitual
+                round={v.round}
+                size={v.players.length}
+                god={god}
+                taskKind={v.taskKind ?? null}
+                taskLabel={tasks[v.taskKind ?? ""] ?? "等待行动"}
+                activeSeat={active?.seat ?? null}
+                activeName={active?.name ?? ""}
+                inFlight={v.inFlight}
+                running={v.running}
+                pending={!!v.pending}
+                error={v.error}
+                artStyle={artStyle}
+              />
+            )}
             {focusPlayer && focusSpeech && <>
               <div className="speaker-scrim" aria-hidden="true" />
               <div className="speaker-spotlight" key={focusPlayer.id}>
@@ -1132,6 +1249,14 @@ function App() {
               <h2>剧场纪事</h2>
             </div>
             <span className="event-count">{tab === "assessments" ? `${(v.assessments ?? []).length} 份` : `${eventList.length} 条`}</span>
+            <button
+              className="log-toggle"
+              onClick={() => setLogOpen((open) => !open)}
+              aria-label={logOpen ? "收起纪事栏" : "展开纪事栏"}
+              title={logOpen ? "收起纪事栏，舞台更宽" : "展开纪事栏"}
+            >
+              {logOpen ? "收起" : "展开"}
+            </button>
           </div>
           <Tabs
             className="chronicle-tabs"
