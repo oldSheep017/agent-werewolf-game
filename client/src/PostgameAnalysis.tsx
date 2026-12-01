@@ -1,32 +1,61 @@
 import { useState, type CSSProperties } from "react";
+import Dialog from "@mui/material/Dialog";
+import DialogContent from "@mui/material/DialogContent";
 import type { PostgameAnalysis, AnalysisPlayer, AnalysisDay } from "../../server/analysis";
+import type { Role } from "../../server/engine";
 import type { VoiceReview } from "../../server/review-voices";
 import { BRANDS, type BrandId } from "../../shared/agents";
 import { Emphasized } from "./speech-mark";
 
+// 深底配浅字；守卫用亮金配深字，白痴用青色，白狼王用比狼人更深的酒红，猎人用铜色。
+const ROLE_THEME: Record<Role, { bg: string; fg: string; soft: string; ink: string; mark: string }> = {
+  wolf: { bg: "#9c3030", fg: "#fff5f3", soft: "#f8e4e2", ink: "#6d2424", mark: "#9c3030" },
+  wolfKing: { bg: "#4c1d2a", fg: "#f8ecef", soft: "#f4e4e8", ink: "#4c1d2a", mark: "#4c1d2a" },
+  seer: { bg: "#24548f", fg: "#f3f7ff", soft: "#e3eefb", ink: "#1c4474", mark: "#24548f" },
+  witch: { bg: "#6b3a86", fg: "#faf4ff", soft: "#f3e7f8", ink: "#572f70", mark: "#6b3a86" },
+  villager: { bg: "#2d6b46", fg: "#f3faf4", soft: "#e4f3e9", ink: "#235638", mark: "#2d6b46" },
+  guard: { bg: "#e0b45a", fg: "#3a2a10", soft: "#f8efd4", ink: "#5c4314", mark: "#6a3a08" },
+  fool: { bg: "#1d6e78", fg: "#f2fbfb", soft: "#e2f4f5", ink: "#155860", mark: "#1d6e78" },
+  hunter: { bg: "#8a4b2a", fg: "#fff6f0", soft: "#f8ebe3", ink: "#6e3b20", mark: "#8a4b2a" },
+};
+
+function roleVars(role: Role): CSSProperties {
+  const theme = ROLE_THEME[role];
+  return {
+    "--role-bg": theme.bg,
+    "--role-fg": theme.fg,
+    "--role-soft": theme.soft,
+    "--role-ink": theme.ink,
+    "--role-mark": theme.mark,
+  } as CSSProperties;
+}
+
 function SpeechIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M5 6h14v9H9l-4 3Z" />
     </svg>
   );
 }
 function TombIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M8 21V12a4 4 0 0 1 8 0v9" />
       <path d="M6 21h12" />
       <path d="M12 14v3" />
     </svg>
   );
 }
-function LineKind({ label }: { label: string }) {
+function SpeechBlock({ label, text }: { label: string; text: string }) {
   const farewell = label === "遗言";
   return (
-    <span className="analysis-line-kind">
-      {farewell ? <TombIcon /> : <SpeechIcon />}
-      {label}
-    </span>
+    <div className={"speech-block" + (farewell ? " is-farewell" : " is-speech")}>
+      <span className={"speech-kind" + (farewell ? " is-farewell" : " is-speech")}>
+        {farewell ? <TombIcon /> : <SpeechIcon />}
+        {label}
+      </span>
+      <p><Emphasized text={text} /></p>
+    </div>
   );
 }
 function SeatFace({ player }: { player: AnalysisPlayer }) {
@@ -56,6 +85,10 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
               type="button"
               key={player.id}
               className={"analysis-speaker" + (openId === player.id ? " is-open" : "")}
+              style={{
+                ...roleVars(player.role),
+                boxShadow: openId === player.id ? "0 0 0 2px #fff, 0 0 0 4px var(--role-bg)" : undefined,
+              }}
               aria-expanded={openId === player.id}
               onClick={() => setOpenId(openId === player.id ? null : player.id)}
             >
@@ -68,13 +101,10 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
         })}
       </div>
       {open && (
-        <div className="analysis-speaker-lines">
+        <div className="analysis-speaker-lines" style={roleVars(open.player.role)}>
           <b>{open.player.name} · 第 {day.round} 日</b>
           {open.entries.map((entry, index) => (
-            <p key={index}>
-              <LineKind label={entry.label} />
-              <Emphasized text={entry.text} />
-            </p>
+            <SpeechBlock key={index} label={entry.label} text={entry.text} />
           ))}
         </div>
       )}
@@ -83,6 +113,8 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
 }
 
 export function PostgameAnalysisReport({ report, voices }: { report: PostgameAnalysis; voices: VoiceReview | null }) {
+  const [diaryId, setDiaryId] = useState<string | null>(null);
+  const diaryPlayer = report.players.find((player) => player.id === diaryId) ?? null;
   const date = new Date(report.createdAt);
   const formattedDate = Number.isNaN(date.getTime())
     ? "时间未知"
@@ -93,7 +125,7 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
         <span className="eyebrow">POSTGAME · GOD'S REVIEW</span>
         <div className="analysis-hero-title">
           <div>
-            <h2 className="analysis-title">上帝赛后复盘</h2>
+            <h2 className="analysis-title" style={{ color: "#f0c14e" }}>上帝赛后复盘</h2>
             <p>{formattedDate} · {report.mode === "demo" ? "规则机器人对局" : "真实模型对局"}</p>
           </div>
           <span className="analysis-result">{report.resultLabel}</span>
@@ -207,22 +239,9 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
                   ? player.highlights.map((item) => <span key={item}>{item}</span>)
                   : <span>没有额外高光记录</span>}
               </div>
-              <details className="analysis-diary">
-                <summary>每日发言</summary>
-                <div className="analysis-diary-body">
-                  {player.diary.map((day) => (
-                    <div className="analysis-diary-day" key={day.round}>
-                      <b>第 {day.round} 日</b>
-                      {day.entries.length ? day.entries.map((entry, index) => (
-                        <p key={index}>
-                          <LineKind label={entry.label} />
-                          <Emphasized text={entry.text} />
-                        </p>
-                      )) : <p className="analysis-diary-empty">本日没有公开发言</p>}
-                    </div>
-                  ))}
-                </div>
-              </details>
+              <button type="button" className="analysis-diary-open" onClick={() => setDiaryId(player.id)}>
+                查看每日发言
+              </button>
             </article>
           ))}
         </div>
@@ -248,7 +267,7 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
             {[...report.players].sort((a, b) => a.seat - b.seat).map((player) => {
               const remark = voices.remarks.find((item) => item.playerId === player.id);
               return (
-                <li className="analysis-voice" key={player.id}>
+                <li className="analysis-voice" key={player.id} style={roleVars(player.role)}>
                   <SeatFace player={player} />
                   <div>
                     <h4>{player.name}<span>{String(player.seat).padStart(2, "0")} 号</span></h4>
@@ -262,6 +281,39 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
           </ul>
         )}
       </section>
+
+      <Dialog
+        open={!!diaryPlayer}
+        onClose={() => setDiaryId(null)}
+        fullWidth
+        maxWidth={false}
+        aria-label="每日发言"
+        slotProps={{
+          paper: {
+            className: "theatre-dialog diary-dialog",
+            sx: { width: 640, maxWidth: "calc(100% - 32px)" },
+          },
+        }}
+      >
+        {diaryPlayer && (
+          <DialogContent style={roleVars(diaryPlayer.role)}>
+            <button type="button" className="diary-close" onClick={() => setDiaryId(null)}>关闭</button>
+            <h2>每日发言</h2>
+            <p className="diary-intro">{diaryPlayer.name} · {String(diaryPlayer.seat).padStart(2, "0")} 号</p>
+            <span className="diary-role">{diaryPlayer.roleName}</span>
+            <div className="diary-days">
+              {diaryPlayer.diary.map((day) => (
+                <section className="diary-day" key={day.round}>
+                  <b>第 {day.round} 日</b>
+                  {day.entries.length
+                    ? day.entries.map((entry, index) => <SpeechBlock key={index} label={entry.label} text={entry.text} />)
+                    : <p className="analysis-diary-empty">本日没有公开发言</p>}
+                </section>
+              ))}
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

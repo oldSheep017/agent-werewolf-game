@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { DEMO_AGENTS, BRANDS, type AgentSpec } from "../shared/agents";
 
-export const MAX_SPEECH_CHARS = 1200;
+export const MAX_SPEECH_CHARS = 500;
 export type Role = "wolf" | "seer" | "witch" | "villager" | "guard" | "hunter" | "fool" | "wolfKing";
 export type Mode = "demo" | "model";
 export type Kind =
@@ -374,7 +374,6 @@ export class Game {
         id: `p${i + 1}`,
         seat: i + 1,
         agent: { ...picked[i] },
-        name: picked[i].label,
         role: roles[i],
         alive: true,
       })),
@@ -420,7 +419,8 @@ export class Game {
     this.add("welcome", `${size} 位玩家已入席。阅读规则后，揭开这一夜的序幕。`);
   }
   name(id: string | null) {
-    return this.s.players.find((p) => p.id === id)?.name ?? "无人";
+    const player = this.s.players.find((p) => p.id === id);
+    return player ? displayName(player) : "无人";
   }
   add(
     type: string,
@@ -551,7 +551,7 @@ export class Game {
     const packet: Packet = {
       player: {
         id: p.id,
-        name: p.name,
+        name: displayName(p),
         role: p.role,
         style: p.style,
         agentId: p.agent?.id,
@@ -562,7 +562,7 @@ export class Game {
       absent,
       round: s.round,
       stage: s.stage,
-      roster: s.players.map(({ id, name, alive }) => ({ id, name, alive })),
+      roster: s.players.map((x) => ({ id: x.id, name: displayName(x), alive: x.alive })),
       memory: s.events
         .filter((e) => visible(e, p.id))
         .map((e) => structuredClone(e)),
@@ -575,7 +575,7 @@ export class Game {
     if (isWolf(p.role))
       packet.teammates = s.players
         .filter((x) => isWolf(x.role) && x.id !== p.id)
-        .map(({ id, name }) => ({ id, name }));
+        .map((x) => ({ id: x.id, name: displayName(x) }));
     if (task.kind === "potion")
       packet.task.potions = {
         ...s.potions,
@@ -1176,6 +1176,9 @@ export class Game {
   }
 }
 
+export function displayName(player: { name: string; style: string }) {
+  return CAST.find((item) => item.style === player.style)?.name ?? player.name;
+}
 export function view(s: State, god = false) {
   const reveal = s.stage === "finished";
   const events = s.events
@@ -1196,6 +1199,7 @@ export function view(s: State, god = false) {
     usage: { ...s.usage, byModel: god || reveal ? s.usage.byModel : undefined },
     players: s.players.map(({ role, ...p }) => ({
       ...p,
+      name: displayName(p),
       ...(god || reveal ? { role } : {}),
     })),
     events,

@@ -27,7 +27,7 @@ import "./style.css";
 import { TheatreMusic } from "./TheatreMusic";
 import { AssessmentTimeline } from "./Assessments";
 import { PostgameAnalysisReport } from "./PostgameAnalysis";
-import { Emphasized } from "./speech-mark";
+import { Emphasized, mentionedIds, type SeatMention } from "./speech-mark";
 import type { PostgameAnalysis } from "../../server/analysis";
 import type { VoiceReview } from "../../server/review-voices";
 import "./theatre-theme.css";
@@ -369,6 +369,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
         <path d="M12 14v3" />
       </>
     ),
+    speech: <path d="M5 6h14v9H9l-4 3Z" />,
     lock: (
       <>
         <rect x="5" y="10" width="14" height="11" rx="2" />
@@ -454,7 +455,17 @@ function Avatar({
 }
 // 以 requestAnimationFrame 平滑推进逐字显示：把「网络到达多少字」和「画面显示到第几字」
 // 解耦，按约 60fps 匀速追向最新文本，避免模型分片忽快忽慢造成的卡顿感。
-function RevealedSpeech({ text, live }: { text: string; live: boolean }) {
+function seatMentions(players: View["players"]): SeatMention[] {
+  return players.map((player, index) => {
+    const seat = player.seat ?? index + 1;
+    const brand = brandFor(player.agent, index);
+    const aliases = [`${seat}号玩家`, `${seat}号`];
+    if (seat < 10) aliases.push(`0${seat}号`);
+    if (player.name) aliases.push(player.name);
+    return { id: player.id, aliases, icon: `/icons/brands/${brand.icon}.svg`, background: brand.background };
+  });
+}
+function RevealedSpeech({ text, live, seats }: { text: string; live: boolean; seats?: SeatMention[] }) {
   const chars = useMemo(() => [...text], [text]);
   const [count, setCount] = useState(live ? 0 : chars.length);
   const pos = useRef(live ? 0 : chars.length);
@@ -479,7 +490,7 @@ function RevealedSpeech({ text, live }: { text: string; live: boolean }) {
   }, [chars, live]);
   return (
     <>
-      <Emphasized text={naturalSeats(live ? chars.slice(0, count).join("") : text)} />
+      <Emphasized text={naturalSeats(live ? chars.slice(0, count).join("") : text)} seats={seats} />
       {live && <i className="stream-caret" aria-hidden="true" />}
     </>
   );
@@ -754,6 +765,8 @@ function App() {
   const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.text, live: true, kind: draft.kind} :
     replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false, kind: replaySpeech.type} :
     !replay && (v.stage === "day" || v.stage === "tie") && heldSpeech?.gameId === v.id ? {...heldSpeech, live: false} : null;
+  const mentions = seatMentions(v.players);
+  const namedIds = new Set(focusSpeech ? mentionedIds(naturalSeats(focusSpeech.text), mentions) : []);
   const focusPlayer = !seeking && focusSpeech ? v.players.find(p => p.id === focusSpeech.playerId) : null;
   const selectedPlayer = v.players.find((p) => p.id === selected);
   const runoffIds = runoffVoteIds(v.events, v.stage);
@@ -1163,6 +1176,7 @@ function App() {
                     (isActive ? " active" : "") +
                     (acting ? " is-acting" : "") +
                     (focusPlayer?.id === p.id ? " is-speaking" : "") +
+                    (namedIds.has(p.id) ? " is-named" : "") +
                     (runoffIds.has(p.id) ? " is-voted" : "") +
                     (!p.alive ? " eliminated" : "")
                   }
@@ -1204,6 +1218,7 @@ function App() {
                     {showPoint && <span className="public-viewpoint" title="根据公开发言提取，可能无法识别复杂表达">{publicViewpoint(currentSpeech.text)}</span>}
                   </div>
                   <span className="viewpoint-history" role="tooltip">
+                    <strong className="viewpoint-model">{agentLabel(p, i)}</strong>
                     <strong>公开观点时间轴</strong>
                     {byRound.length ? byRound.map(round => {
                       const item = speeches.filter(e => e.round === round).at(-1)!;
@@ -1232,12 +1247,14 @@ function App() {
             )}
             {focusPlayer && focusSpeech && <>
               <div className="speaker-scrim" aria-hidden="true" />
-              <div className="speaker-spotlight" key={focusPlayer.id}>
-                <span className="spotlight-status">{focusSpeech.kind === "lastWords" && <Icon name="tomb" size={14} />}
+              <div className={"speaker-spotlight" + (focusSpeech.kind === "lastWords" ? " is-farewell" : " is-speech")} key={focusPlayer.id}>
+                <span className={"spotlight-status" + (focusSpeech.kind === "lastWords" ? " is-farewell" : " is-speech")}>
+                  <Icon name={focusSpeech.kind === "lastWords" ? "tomb" : "speech"} size={18} />
                   {focusSpeech.kind === "lastWords"
                     ? (focusSpeech.live ? "正在留遗言" : replay ? "回放遗言" : "遗言")
                     : (focusSpeech.live ? "正在发言" : replay ? "回放台词" : "发言完毕")}
-                  {draft?.kind === "wolfDiscuss" ? " · 狼人私聊" : ""}</span>
+                  {draft?.kind === "wolfDiscuss" ? " · 狼人私聊" : ""}
+                </span>
                 <div className="spotlight-avatar"><Avatar agent={focusPlayer.agent} index={v.players.findIndex(p => p.id === focusPlayer.id)} color={focusPlayer.color} /></div>
                 <button className="spotlight-nameplate" onClick={() => {setSelected(focusPlayer.id); setModal("player");}}>
                   <span>{String(focusPlayer.seat ?? v.players.findIndex(p => p.id === focusPlayer.id) + 1).padStart(2, "0")} 号位</span>
@@ -1248,8 +1265,8 @@ function App() {
                     if (!el || !focusSpeech.live) return;
                     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
                     if (nearBottom) el.scrollTop = el.scrollHeight;
-                  }}><RevealedSpeech key={`${focusSpeech.playerId}:${focusSpeech.live ? "live" : "done"}`} text={focusSpeech.text} live={focusSpeech.live} /></p>
-                  <small>{focusSpeech.live ? (v.mode === "demo" ? "演示逐字展示 · 未校验" : "实时生成 · 未校验") : focusSpeech.kind === "lastWords" ? "已记录的遗言" : "已记录的公开发言"}</small>
+                  }}><RevealedSpeech key={`${focusSpeech.playerId}:${focusSpeech.live ? "live" : "done"}`} text={focusSpeech.text} live={focusSpeech.live} seats={mentions} /></p>
+                  {!focusSpeech.live && <small>{focusSpeech.kind === "lastWords" ? "已记录的遗言" : "已记录的公开发言"}</small>}
                 </div>
               </div>
             </>}
@@ -1377,7 +1394,7 @@ function App() {
                     ? "回放不会发起模型请求。"
                     : v.inFlight
                       ? "当前仅有 1 个请求在进行，暂停将停止后续调度。"
-                      : `第 ${v.round} / ${v.limits.rounds} 轮 · 所有行动经校验后结算`)}
+                      : `第 ${v.round} / ${v.limits.rounds} 轮`)}
             </p>
             {v.error && !replay && (
               <Button
@@ -1739,8 +1756,7 @@ function App() {
                   </li>
                 </ol>
                 <p className="help">
-                  SiliconFlow
-                  候选模型已分别通过真实接口连通性测试。每局按所选人数随机抽不同模型，各玩家独立请求。单次超时
+                  每局按所选人数随机抽不同模型，各玩家独立请求。单次超时
                   45 秒，正文上限 2400 Token；实际用量以接口返回为准。
                 </p>
                 {!!config?.agents?.length && (
@@ -2061,7 +2077,7 @@ function EventCard({
           ))}
         </div>
       ) : (
-        <p>{naturalSeats(e.text)}</p>
+        <p><Emphasized text={naturalSeats(e.text)} /></p>
       )}
     </article>
   );

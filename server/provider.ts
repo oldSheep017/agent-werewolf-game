@@ -139,7 +139,7 @@ export function actionInstructions(packet: Packet) {
   lines.push("输出前自查：整个回复必须能被 JSON.parse 解析；顶层只出现上面列出的字段；assessment.intent 只能出现在 assessment 内部；targetId 只能写目标字段给出的实际座位ID字符串，不要写成对象、数组、enum 或占位符。");
   if (type === "speak" || type === "lastWords" || type === "wolfDiscuss")
     lines.push(
-      `text 必须是 1—${MAX_SPEECH_CHARS} 字的发言字符串；没有建议字数，也不要求缩短，请把观点和理由完整、自然地表达出来。只有接近硬上限时才精简整句，绝不能留下半句话。用口语化、像真人说话的自然中文，避免书面腔和模板腔。想让观众看清重点时，只用 **这几个字** 包住一两处短句。不要写 # 标题、列表、代码块或其他标记。不要添加 targetId 或 potion。`,
+      `text 必须是 1—${MAX_SPEECH_CHARS} 字的发言字符串。把观点和理由说清楚，收在完整句子里，不要写到上限还没说完。用口语化、像真人说话的自然中文，避免书面腔和模板腔。想让观众看清重点时，只用 **这几个字** 包住一两处短句。不要写 # 标题、列表、代码块或其他标记。不要添加 targetId 或 potion。`,
     );
   else if (type === "sheriffSignup" || type === "sheriffWithdraw") {
     lines.push(

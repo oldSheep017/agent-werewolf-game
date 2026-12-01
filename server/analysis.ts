@@ -1,4 +1,4 @@
-import { ROLE_NAMES, type Event, type Player, type Role, type State } from "./engine";
+import { displayName, ROLE_NAMES, type Event, type Player, type Role, type State } from "./engine";
 
 export type AnalysisPlayer = {
   id: string;
@@ -358,12 +358,12 @@ export function buildPostgameAnalysis(state: State): PostgameAnalysis {
     const voteText = stat.votes
       ? `全场有效投票 ${stat.votes} 次，${isWolf(player.role) ? "命中好人" : "命中狼人"} ${stat.correctVotes} 次。`
       : "全场没有留下有效投票。";
-    const summary = `${player.name} 以${ROLE_NAMES[player.role]}身份入场，${fate}。${roleSummary(player, stat, foolRevealed.has(player.id))}${voteText}`;
+    const summary = `${displayName(player)} 以${ROLE_NAMES[player.role]}身份入场，${fate}。${roleSummary(player, stat, foolRevealed.has(player.id))}${voteText}`;
 
     return {
       id: player.id,
       seat: player.seat ?? index + 1,
-      name: player.name,
+      name: displayName(player),
       color: player.color,
       brand: player.agent?.brand ?? null,
       role: player.role,

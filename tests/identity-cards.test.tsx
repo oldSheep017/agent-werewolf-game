@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Game, view } from "../server/engine";
+import { CAST, Game, view } from "../server/engine";
 import {
   RoleCard,
   RoleBadge,
@@ -54,24 +54,20 @@ test("ordinary player identity cards have no role image or role colour before re
       ),
     );
 });
-test("new player names, legal request rosters and teammate names match the assigned models", () => {
+test("player names stay on the cast personas while model labels stay on the agent", () => {
   const g = new Game();
   assert.equal(new Set(g.s.players.map((p) => p.name)).size, 6);
   g.begin();
   for (const p of g.s.players) {
-    assert.equal(p.name, p.agent!.label);
-    assert.equal(g.name(p.id), p.agent!.label);
+    const persona = CAST.find((item) => item.style === p.style)!;
+    assert.equal(p.name, persona.name);
+    assert.notEqual(p.name, p.agent!.label);
+    assert.equal(g.name(p.id), persona.name);
     const packet = g.packet({ kind: "speak", playerId: p.id });
-    assert.equal(packet.player.name, p.agent!.label);
+    assert.equal(packet.player.name, persona.name);
     for (const r of packet.roster)
-      assert.equal(
-        r.name,
-        g.s.players.find((x) => x.id === r.id)!.agent!.label,
-      );
+      assert.equal(r.name, g.name(r.id));
     for (const mate of packet.teammates ?? [])
-      assert.equal(
-        mate.name,
-        g.s.players.find((x) => x.id === mate.id)!.agent!.label,
-      );
+      assert.equal(mate.name, g.name(mate.id));
   }
 });
