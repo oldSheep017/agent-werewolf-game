@@ -26,7 +26,35 @@ export function splitMentions(text: string, seats: SeatMention[]): MentionSlice[
     last = index + match[0].length;
   }
   if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
-  return parts.length ? parts : [{ kind: "text", text }];
+  return mergeSamePerson(parts.length ? parts : [{ kind: "text", text }]);
+}
+
+// 「2号休伊」会先命中座号再命中名字。同一人紧挨着，或中间只有空白，合成一处。
+function mergeSamePerson(parts: MentionSlice[]) {
+  const merged: MentionSlice[] = [];
+  for (const part of parts) {
+    const previous = merged.at(-1);
+    if (part.kind === "mention" && previous?.kind === "mention" && previous.id && previous.id === part.id) {
+      previous.text += part.text;
+      continue;
+    }
+    const gap = merged.at(-1);
+    const mention = merged.at(-2);
+    if (
+      part.kind === "mention" &&
+      gap?.kind === "text" &&
+      /^\s+$/.test(gap.text) &&
+      mention?.kind === "mention" &&
+      mention.id &&
+      mention.id === part.id
+    ) {
+      mention.text += gap.text + part.text;
+      merged.pop();
+      continue;
+    }
+    merged.push(part);
+  }
+  return merged;
 }
 
 export function mentionedIds(text: string, seats: SeatMention[]) {

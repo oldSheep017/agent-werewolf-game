@@ -15,7 +15,7 @@ export function TheatreMusic({ night }: { night: boolean; active: boolean }) {
   useEffect(()=>()=>{audio.current.forEach(a=>{a.pause();a.removeAttribute("src");a.load();});},[]);
   async function toggle() {
     if(enabled){setEnabled(false);return;}
-    if(!audio.current.length)audio.current=["day-discussion-sampled-v2","night-moonlight-v1"].map(name=>{const a=new Audio(`/audio/${name}.flac`);a.loop=true;a.volume=0;return a;});
+    if(!audio.current.length)audio.current=["day-village-v1","night-village-v1"].map(name=>{const a=new Audio(`/audio/${name}.flac`);a.loop=true;a.volume=0;return a;});
     try {await Promise.all(audio.current.map(a=>a.play()));setError("");setEnabled(true);}
     catch {audio.current.forEach(a=>a.pause());setError("音乐未能播放，请再次点击开启");setEnabled(false);}
   }

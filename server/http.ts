@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Session } from "./session";
-import { RULES, view, type GameSize, type State } from "./engine";
+import { RULES, replayChapters, view, type GameSize, type State } from "./engine";
 import { config } from "./provider";
 import { modelPool } from "./catalog";
 import { createArchiveStore, validId, type ArchiveStore } from "./archive-store";
@@ -132,6 +132,7 @@ export function createApi(
             pending: false,
             error: null,
             liveId: session.game.s.id,
+            chapters: replayChapters(fs),
           });
         }
         return true;

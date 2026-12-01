@@ -10,21 +10,21 @@ export function theatreTheme(night: boolean) {
     palette: day
       ? {
           mode: "light",
-          primary: { main: "#326b53", contrastText: "#fff8e8" },
+          primary: { main: "#1f4d3a", contrastText: "#f4faf6" },
           secondary: { main: "#95622e" },
           background: { default: "#f2ecdf", paper: "#fffcf5" },
-          text: { primary: "#35483e", secondary: "#707b6d" },
-          divider: "#9e845a30",
-          action: { hover: "rgba(50, 107, 83, 0.08)", selected: "rgba(50, 107, 83, 0.14)" },
+          text: { primary: "#1c2822", secondary: "#5e6a60" },
+          divider: "#d9d3c6",
+          action: { hover: "rgba(31, 77, 58, 0.08)", selected: "rgba(31, 77, 58, 0.14)" },
         }
       : {
           mode: "dark",
-          primary: { main: "#e2c995", contrastText: "#30384f" },
+          primary: { main: "#1f4d3a", contrastText: "#f4faf6" },
           secondary: { main: "#b2bdd6" },
           background: { default: "#293858", paper: "#303d60" },
           text: { primary: "#e3e7f4", secondary: "#b2bdd6" },
           divider: "#c4cbea28",
-          action: { hover: "rgba(226, 201, 149, 0.10)", selected: "rgba(226, 201, 149, 0.18)" },
+          action: { hover: "rgba(31, 77, 58, 0.28)", selected: "rgba(31, 77, 58, 0.40)" },
         },
     shape: { borderRadius: 12 },
     typography: {

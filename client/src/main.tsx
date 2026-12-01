@@ -9,7 +9,6 @@ import { ThemeProvider } from "@mui/material/styles";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
 import IconButton from "@mui/material/IconButton";
@@ -50,6 +49,7 @@ type View = ReturnType<typeof view> & {
   pending: boolean;
   error: string | null;
   liveId: string;
+  chapters?: { key: string; label: string; cursor: number }[];
 };
 type RecordItem = {
   id: string;
@@ -79,11 +79,11 @@ const roles: Record<Role, string> = {
   wolfKing: "白狼王",
 };
 const phases: Record<string, string> = {
-  ready: "静候开幕",
-  night: "夜幕降临",
-  day: "白昼议事",
-  tie: "平票辩论",
-  finished: "终幕揭晓",
+  ready: "未开局",
+  night: "夜间",
+  day: "白天",
+  tie: "平票",
+  finished: "终局",
 };
 const tasks: Record<string, string> = {
   wolfDiscuss: "狼人私密讨论",
@@ -225,7 +225,7 @@ type RitualStep = { key: string; title: string; prompt: string; role?: string; i
 // 上帝视角额外用真实 taskKind 高亮当前环节并显示座位。
 function NightRitual({
   round, size, god, taskKind, taskLabel, activeSeat, activeName,
-  inFlight, running, pending, error, artStyle,
+  inFlight, running, pending, error,
 }: {
   round: number; size: number; god: boolean; taskKind: string | null; taskLabel: string;
   activeSeat: number | null; activeName: string; inFlight: boolean; running: boolean;
@@ -258,8 +258,10 @@ function NightRitual({
   const holding = god ? godIndex < 0 : tick >= steps.length;
   const current = god ? godIndex : Math.min(tick, steps.length - 1);
   const paused = !running && !inFlight && !pending;
+  const mascot = !holding && current >= 0 ? steps[current]?.role : undefined;
   return (
     <div className="night-ritual" role="status" aria-live="polite" aria-label="夜晚法官报幕">
+      {mascot && <img key={mascot} className="ritual-mascot" src={`/ritual/${mascot}.png`} alt="" />}
       <div className="ritual-head">
         <span className="ritual-moon"><Icon name="moon" size={19} /></span>
         <div className="ritual-title"><strong>法官报幕</strong><small>第 {round} 夜 · 自动推进</small></div>
@@ -271,7 +273,7 @@ function NightRitual({
           return (
             <li key={s.key} className={"ritual-step " + state}>
               <span className="ritual-icon">
-                {s.role ? <img src={cardImage(s.role as Parameters<typeof cardImage>[0], artStyle)} alt="" draggable={false} /> : <Icon name={s.icon!} size={17} />}
+                {s.role ? <img src={`/ritual/${s.role}.png`} alt="" draggable={false} /> : <Icon name={s.icon!} size={17} />}
               </span>
               <span className="ritual-text"><b>{s.title}</b><small>{s.prompt}</small></span>
               <span className="ritual-mark" aria-hidden="true">
@@ -287,7 +289,7 @@ function NightRitual({
         ) : error ? (
           <span className="ritual-warn">请求异常 · 等待重试</span>
         ) : paused ? (
-          <span className="ritual-paused">已暂停 · 点「继续演出」推进</span>
+          <span className="ritual-paused">已暂停 · 点「继续」推进</span>
         ) : (
           <span className="ritual-loading">{inFlight ? "正在等待回应" : "法官正在主持"}<i className="ritual-dots"><b /><b /><b /></i></span>
         )}
@@ -760,7 +762,6 @@ function App() {
     );
   const draft = !replay && !seeking && liveDraft?.liveId === v.id &&
     (god || ["speak", "lastWords"].includes(liveDraft.draft?.kind ?? "")) ? liveDraft.draft : null;
-  const lastSpeech = v.events.filter((e) => (e.type === "speech" || e.type === "lastWords")).at(-1);
   const replaySpeech = replay && ["speech", "lastWords"].includes(v.events.at(-1)?.type ?? "") ? v.events.at(-1) : null;
   const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.text, live: true, kind: draft.kind} :
     replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false, kind: replaySpeech.type} :
@@ -774,21 +775,62 @@ function App() {
     ? "回放中"
     : v.inFlight
       ? v.running
-        ? "等待玩家响应"
-        : "已暂停 · 当前请求仍在完成"
+        ? "等待响应"
+        : "已暂停，请求还在完成"
       : v.pending
-        ? "已暂停 · 有一份响应待提交"
+        ? "已暂停，有一份响应待提交"
         : v.running
-          ? "演出进行中"
+          ? "进行中"
           : v.error
             ? "异常暂停"
             : ended
-              ? "演出结束"
+              ? "已结束"
               : "已暂停";
+  const seatLabel = (id?: string | null) => {
+    const player = v.players.find((item) => item.id === id);
+    if (!player) return "";
+    const seat = player.seat ?? v.players.findIndex((item) => item.id === id) + 1;
+    return `${String(seat).padStart(2, "0")} ${player.name}`;
+  };
+  const matchTitle = ended
+    ? results[v.result!]
+    : active
+      ? seatLabel(active.id)
+      : night
+        ? "夜间行动"
+        : v.stage === "ready"
+          ? "等待开始"
+          : v.sheriffStage
+            ? "警长竞选"
+            : phases[v.stage];
+  const matchDetail = v.error
+    ? "当前请求没有完成"
+    : active
+      ? (tasks[v.taskKind ?? ""] ?? "等待行动")
+      : v.sheriffStage
+        ? (sheriffStages[v.sheriffStage] ?? "进行中")
+        : ended
+          ? "身份已公开，可以回看这一局"
+          : night
+            ? "夜间行动进行中"
+            : v.stage === "ready"
+              ? "开始后进入第 1 夜"
+              : `${v.players.filter((player) => player.alive).length} 人在场`;
   const goLive = () => {
     setRecordId(null);
     setCursor(null);
     setPlaying(false);
+  };
+  const played = cursor ?? v.cursor;
+  const chapters = v.chapters ?? [];
+  let currentChapter = chapters[0]?.key ?? "";
+  for (const chapter of chapters) if (chapter.cursor <= played) currentChapter = chapter.key;
+  const showChapter = async (target: number) => {
+    if (!replay && v.running) await control("pause");
+    setPlaying(false);
+    setModal(null);
+    if (!recordId && target >= v.frameCount - 1) goLive();
+    else setCursor(target);
   };
   const stylePicker = (
     <ToggleButtonGroup
@@ -818,7 +860,7 @@ function App() {
       <header className="masthead">
         <div className="brand">
           <div className="brand-mark">
-            <Wolf size={36} />
+            <img src="/favicon.png" alt="" />
           </div>
           <div>
             <h1>
@@ -869,7 +911,7 @@ function App() {
       <div className="subhead">
         <div className="scene-title">
           <span className="live-dot" />
-          <span>{v.mode === "demo" ? "演示剧场" : "真实模型剧场"}</span>
+          <span>{v.mode === "demo" ? "演示对局" : "模型对局"}</span>
           <span className="slash">/</span>
           <span className="muted">{v.players.length} 人局</span>
           <span className="mode-tag">
@@ -908,7 +950,7 @@ function App() {
               boxShadow: "0 2px 8px #30362c12",
             },
             "& .MuiToggleButton-root.Mui-selected[value='god']": {
-              background: "#8d6140",
+              background: "#1f4d3a",
               color: "#fff6e2",
             },
           }}
@@ -923,8 +965,8 @@ function App() {
           </ToggleButton>
         </ToggleButtonGroup>
         {!logOpen && (
-          <button className="log-toggle" onClick={() => setLogOpen(true)} aria-label="展开纪事栏">
-            展开纪事
+          <button className="log-toggle" onClick={() => setLogOpen(true)} aria-label="展开记录栏">
+            展开记录
           </button>
         )}
         <TheatreMusic night={night} active={replay ? playing : v.running} />
@@ -945,13 +987,13 @@ function App() {
           >
             {replay
               ? playing
-                ? "暂停回放"
-                : "播放回放"
+                ? "暂停"
+                : "播放"
               : v.stage === "ready"
-                ? "开始演出"
+                ? "开始"
                 : v.error
-                  ? "重试并继续"
-                  : "继续演出"}
+                  ? "重试"
+                  : "继续"}
           </Button>
           {!replay && (
             <>
@@ -1020,43 +1062,17 @@ function App() {
             重新开局
           </Button>
         </div>
-        <Box
-          className="usage-chips"
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            flexWrap: "wrap",
-            gap: 1,
-          }}
-        >
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`${v.mode === "demo" ? "机器人决策" : "模型请求"} ${v.usage.calls} / ${v.limits.calls}`}
-          />
-          <Chip
-            size="small"
-            variant="outlined"
-            label={`耗时 ${(v.usage.elapsedMs / 1000).toFixed(1)} s`}
-          />
-          <Chip
-            size="small"
-            variant="outlined"
-            label={
-              v.mode === "demo"
-                ? "Token —"
-                : `Token ${(v.usage.inputTokens + v.usage.outputTokens).toLocaleString()}${v.usage.unknownUsage ? " + 未知" : ""}`
-            }
-          />
-          {v.usage.costAvailable && (
-            <Chip
-              size="small"
-              variant="outlined"
-              label={`${v.usage.unknownUsage ? "已知用量估算" : "估算费用"} ¥ ${v.usage.estimatedCost.toFixed(4)}`}
-            />
-          )}
-        </Box>
+        <p className="usage-line">
+          {v.mode === "demo" ? "机器人决策" : "模型请求"} {v.usage.calls} / {v.limits.calls}
+          {" · "}耗时 {(v.usage.elapsedMs / 1000).toFixed(1)} 秒
+          {" · "}
+          {v.mode === "demo"
+            ? "Token —"
+            : `Token ${(v.usage.inputTokens + v.usage.outputTokens).toLocaleString()}${v.usage.unknownUsage ? " + 未知" : ""}`}
+          {v.usage.costAvailable
+            ? ` · ${v.usage.unknownUsage ? "已知费用" : "费用"} ¥${v.usage.estimatedCost.toFixed(4)}`
+            : ""}
+        </p>
       </section>
       <main className={"theatre-layout" + (seeking ? " is-seeking" : "") + (logOpen ? "" : " log-collapsed")}>
         <section
@@ -1065,9 +1081,9 @@ function App() {
         >
           <div className="stage-top">
             <div>
-              <h2>
+              <h2 className={ended ? "is-result" : undefined}>
                 {ended ? results[v.result!] : phases[v.stage]}
-                <span>{v.round ? `第 ${v.round} 轮` : "序章"}</span>
+                {v.round ? <span>{`第 ${v.round} 轮`}</span> : null}
               </h2>
             </div>
             <div className="alive-count">
@@ -1089,8 +1105,8 @@ function App() {
             <div className="orbit orbit-inner" />
             <div className="table">
               <div className="table-art" aria-hidden="true">
-                <img className="table-art-day" src="/tables/table-day-v1.png" alt="" draggable={false} />
-                <img className="table-art-night" src="/tables/table-night-v1.png" alt="" draggable={false} />
+                <img className="table-art-day" src="/tables/table-day-village.png" alt="" draggable={false} />
+                <img className="table-art-night" src="/tables/table-night-village.png" alt="" draggable={false} />
               </div>
               <div className="table-border" />
               <div className="table-center">
@@ -1098,45 +1114,12 @@ function App() {
                   <Icon name={night ? "moon" : "sun"} size={37} />
                 </div>
                 <span className="table-kicker">
-                  {ended
-                    ? "THE FINAL CURTAIN"
-                    : night
-                      ? "NIGHT FALLS"
-                      : "TRUTH OR LIES"}
+                  {v.round ? `第 ${v.round} 轮 · ${ended ? "终局" : phases[v.stage]}` : "未开局"}
                 </span>
-                <h3>
-                  {ended
-                    ? results[v.result!]
-                    : v.stage === "ready"
-                      ? "故事，尚未开始"
-                      : night
-                        ? "闭眼之后，暗流涌动"
-                        : "每一句话，都有重量"}
-                </h3>
-                <div className="table-divider">
-                  <i />
-                  <span>✦</span>
-                  <i />
-                </div>
-                <p>
-                  {replay
-                    ? "此刻的记录"
-                    : v.error
-                      ? "请求未完成，等待重试"
-                      : v.activeId
-                        ? `${active?.name} · ${tasks[v.taskKind ?? ""] ?? "等待行动"}`
-                        : v.sheriffStage
-                          ? `警长竞选：${sheriffStages[v.sheriffStage] ?? "进行中"}`
-                          : night
-                          ? "夜间行动进行中"
-                          : ended
-                            ? "身份已公开，可回看全局"
-                            : `${v.players.length} 个身份，一场未知的博弈`}
-                </p>
+                <h3>{matchTitle}</h3>
+                <p>{matchDetail}</p>
               </div>
-              <span className="table-label">
-                NO. {v.id.slice(0, 6).toUpperCase()}
-              </span>
+              <span className="table-label">局 {v.id.slice(0, 6).toUpperCase()}</span>
             </div>
             {v.players.map((p, i) => {
               const positions =
@@ -1148,9 +1131,6 @@ function App() {
               const side = seatSide(position);
               const speeches = v.events.filter(e => (e.type === "speech" || e.type === "lastWords") && e.playerId === p.id && e.audience === "public");
               const byRound = [...new Set(speeches.map(e => e.round))].sort((a, b) => b - a);
-              const currentSpeech = speeches.filter(e => e.round === v.round).at(-1);
-              const voteEnded = v.events.some(e => e.round === v.round && e.type === "exile");
-              const showPoint = (v.stage === "day" || v.stage === "tie") && !voteEnded && currentSpeech;
               return (
                 <button
                   key={p.id}
@@ -1215,7 +1195,6 @@ function App() {
                     <div className="player-name">
                       <span title={p.name}>{p.name}</span>
                     </div>
-                    {showPoint && <span className="public-viewpoint" title="根据公开发言提取，可能无法识别复杂表达">{publicViewpoint(currentSpeech.text)}</span>}
                   </div>
                   <span className="viewpoint-history" role="tooltip">
                     <strong className="viewpoint-model">{agentLabel(p, i)}</strong>
@@ -1251,8 +1230,8 @@ function App() {
                 <span className={"spotlight-status" + (focusSpeech.kind === "lastWords" ? " is-farewell" : " is-speech")}>
                   <Icon name={focusSpeech.kind === "lastWords" ? "tomb" : "speech"} size={18} />
                   {focusSpeech.kind === "lastWords"
-                    ? (focusSpeech.live ? "正在留遗言" : replay ? "回放遗言" : "遗言")
-                    : (focusSpeech.live ? "正在发言" : replay ? "回放台词" : "发言完毕")}
+                    ? (replay && !focusSpeech.live ? "回放遗言" : "遗言")
+                    : (replay && !focusSpeech.live ? "回放发言" : "发言")}
                   {draft?.kind === "wolfDiscuss" ? " · 狼人私聊" : ""}
                 </span>
                 <div className="spotlight-avatar"><Avatar agent={focusPlayer.agent} index={v.players.findIndex(p => p.id === focusPlayer.id)} color={focusPlayer.color} /></div>
@@ -1266,80 +1245,52 @@ function App() {
                     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
                     if (nearBottom) el.scrollTop = el.scrollHeight;
                   }}><RevealedSpeech key={`${focusSpeech.playerId}:${focusSpeech.live ? "live" : "done"}`} text={focusSpeech.text} live={focusSpeech.live} seats={mentions} /></p>
-                  {!focusSpeech.live && <small>{focusSpeech.kind === "lastWords" ? "已记录的遗言" : "已记录的公开发言"}</small>}
                 </div>
               </div>
             </>}
           </div>
-          <div className="stage-caption">
-            {lastSpeech ? (
-              <>
-                <div className="quote-avatar">
-                  {v.players
-                    .find((p) => p.id === lastSpeech.playerId)
-                    ?.name.slice(0, 1)}
-                </div>
-                <div>
-                  <span>
-                    {(() => {
-                      const speaker = v.players.find(
-                        (p) => p.id === lastSpeech.playerId,
-                      );
-                      const seat =
-                        speaker?.seat ??
-                        v.players.findIndex(
-                          (p) => p.id === lastSpeech.playerId,
-                        ) +
-                          1;
-                      return (
-                        <span className="seat-chip" aria-label={`${seat} 号位`}>
-                          {String(seat).padStart(2, "0")}
-                        </span>
-                      );
-                    })()}
-                    {v.players.find((p) => p.id === lastSpeech.playerId)?.name}{" "}
-                    <small>· 最近公开发言</small>
-                  </span>
-                  <p>“{naturalSeats(lastSpeech.text)}”</p>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="quote-avatar">
-                  <Icon name="moon" />
-                </div>
-                <div>
-                  <span>入席须知</span>
-                  <p>
-                    {god
-                      ? "你能看到秘密，但这些信息不会进入任何其他玩家的请求。"
-                      : "这里没有全知的编剧。每位玩家，只能根据自己知道的事作出选择。"}
-                  </p>
-                </div>
-              </>
-            )}
+          <div className="stage-notice">
+          <div className="seat-roster" role="list" aria-label="座位名册">
+            {v.players.map((p, i) => {
+              const seat = p.seat ?? i + 1;
+              const speaking = focusPlayer?.id === p.id || (p.alive && v.activeId === p.id && (v.taskKind === "speak" || v.taskKind === "lastWords"));
+              const acting = p.alive && v.activeId === p.id && balloting;
+              const state = !p.alive ? "出局" : speaking ? "发言" : acting ? "投票" : v.sheriff === p.id ? "警长" : "在场";
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="listitem"
+                  className={!p.alive ? "is-dead" : speaking ? "is-speaking" : acting ? "is-acting" : v.sheriff === p.id ? "is-sheriff" : ""}
+                  onClick={() => {
+                    setSelected(p.id);
+                    setModal("player");
+                  }}
+                >
+                  <b>{String(seat).padStart(2, "0")}</b>
+                  <span>{p.name}</span>
+                  <small>{state}</small>
+                </button>
+              );
+            })}
           </div>
           <div className="stage-footnote">
-            <span>
-              ✦{" "}
-              {god
-                ? "上帝视角含角色秘密 · 策略摘要仅为模型自述"
-                : "观众只能看到公开信息 · 点击玩家查看发言历史"}
-            </span>
+            <span>{god ? "上帝视角包含身份和夜间行动" : "观众只能看到公开信息"}</span>
             <span>本机自动保存</span>
+          </div>
           </div>
         </section>
         <aside className="chronicle">
           <div className="chronicle-heading">
             <div>
-              <h2>剧场纪事</h2>
+              <h2>对局记录</h2>
             </div>
             <span className="event-count">{tab === "assessments" ? `${(v.assessments ?? []).length} 份` : `${eventList.length} 条`}</span>
             <button
               className="log-toggle"
               onClick={() => setLogOpen((open) => !open)}
-              aria-label={logOpen ? "收起纪事栏" : "展开纪事栏"}
-              title={logOpen ? "收起纪事栏，舞台更宽" : "展开纪事栏"}
+              aria-label={logOpen ? "收起记录栏" : "展开记录栏"}
+              title={logOpen ? "收起记录栏，圆桌更宽" : "展开记录栏"}
             >
               {logOpen ? "收起" : "展开"}
             </button>
@@ -1350,7 +1301,7 @@ function App() {
             onChange={(_, next: string) => setTab(next)}
             variant="scrollable"
             scrollButtons={false}
-            aria-label="剧场纪事分类"
+            aria-label="对局记录分类"
             sx={{
               px: 2.5,
               "& .MuiTab-root + .MuiTab-root": { ml: 2.5 },
@@ -1368,12 +1319,12 @@ function App() {
                 <Icon name={tab === "private" ? "lock" : "book"} size={30} />
                 <p>
                   {tab === "votes"
-                    ? "选票尚未揭晓"
+                    ? "选票还没有揭晓"
                     : tab === "private"
                       ? "还没有私密行动"
-                      : "静候第一句话"}
+                      : "还没有公开记录"}
                 </p>
-                <small>事件发生后会记录在这里</small>
+                <small>行动结束后写在这里</small>
               </div>
             )}
             {tab !== "assessments" && eventList.map((e) => (
@@ -1383,7 +1334,7 @@ function App() {
           <div className="referee">
             <div>
               <span className={"status-light " + (v.running ? "on" : "")} />
-              <b>程序裁判</b>
+              <b>裁判</b>
               <span>{status}</span>
             </div>
             <p>
@@ -1416,52 +1367,66 @@ function App() {
         </aside>
       </main>
       <section className="timeline">
-        <Button
-          variant="text"
-          color="inherit"
-          size="small"
-          startIcon={<Icon name="archive" size={15} />}
-          onClick={async () => {
-            if (!replay && v.running) await control("pause");
-            setCursor(replay ? Math.max(0, (cursor ?? v.cursor) - 1) : 0);
-            setPlaying(false);
-          }}
-        >
-          {replay ? "回放进度" : "事件回放"}
-        </Button>
-        <Slider
-          aria-label="回放事件位置"
-          min={0}
-          max={Math.max(0, v.frameCount - 1)}
-          value={cursor ?? v.cursor}
-          valueLabelDisplay="auto"
-          onChange={(_, value) => {
-            if (v.running) void control("pause");
-            setModal(null);
-            setPlaying(false);
-            setCursor(Number(value));
-          }}
-          sx={{ flex: 1, minWidth: 60, color: "var(--accent)" }}
-        />
-        <span>
-          {(cursor ?? v.cursor) + 1} / {v.frameCount}
-        </span>
-        <Button
-          variant="text"
-          color="inherit"
-          size="small"
-          startIcon={<Icon name="download" size={14} />}
-          onClick={exportGame}
-        >
-          导出{god ? "上帝视角" : "公开记录"}
-        </Button>
+        {chapters.length > 0 && (
+          <div className="chapter-rail" role="tablist" aria-label="回放章节">
+            {chapters.map((chapter) => (
+              <button
+                key={chapter.key}
+                type="button"
+                role="tab"
+                aria-selected={chapter.key === currentChapter}
+                className={chapter.key === currentChapter ? "is-current" : ""}
+                onClick={() => void showChapter(chapter.cursor)}
+              >
+                {chapter.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="timeline-scrub">
+          <Button
+            variant="text"
+            color="inherit"
+            size="small"
+            startIcon={<Icon name="archive" size={15} />}
+            onClick={() => void showChapter(0)}
+          >
+            开头
+          </Button>
+          <Slider
+            aria-label="回放事件位置"
+            min={0}
+            max={Math.max(0, v.frameCount - 1)}
+            value={cursor ?? v.cursor}
+            valueLabelDisplay="auto"
+            onChange={(_, value) => {
+              if (v.running) void control("pause");
+              setModal(null);
+              setPlaying(false);
+              setCursor(Number(value));
+            }}
+            sx={{ flex: 1, minWidth: 60, color: "var(--accent)" }}
+          />
+          <span>
+            {(cursor ?? v.cursor) + 1} / {v.frameCount}
+          </span>
+          <Button
+            variant="text"
+            color="inherit"
+            size="small"
+            startIcon={<Icon name="download" size={14} />}
+            onClick={exportGame}
+          >
+            导出{god ? "上帝视角" : "公开记录"}
+          </Button>
+        </div>
       </section>
       <footer className="page-footer">
-        <span>{v.players.length} 个独立视角 · 同一个未知结局</span>
+        <span>{v.players.length} 个座位各自决策</span>
         <span>
           {v.mode === "demo"
-            ? "演示模式不调用模型接口，不消耗额度。"
-            : "点一次继续会连续演出，直到终局、手动暂停或请求失败。超出调用预算仍会继续。"}
+            ? "演示对局不调用模型接口。"
+            : "继续会一直推进，直到终局、暂停或请求失败。"}
         </span>
       </footer>
       <Snackbar
@@ -2047,13 +2012,13 @@ function EventCard({
           ) : e.type === "votes" ? (
             "票箱揭晓"
           ) : (
-            "程序裁判"
+            "裁判"
           )}
         </span>
         <time>
           {e.round
             ? `第 ${e.round} ${e.stage === "night" ? "夜" : "日"}`
-            : "序章"}
+            : "未开局"}
           {e.type === "strategy" ? " · 策略自述" : e.type === "lastWords" ? " · 遗言" : ""}
         </time>
       </div>

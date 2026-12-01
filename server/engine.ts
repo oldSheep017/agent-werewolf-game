@@ -1179,6 +1179,45 @@ export class Game {
 export function displayName(player: { name: string; style: string }) {
   return CAST.find((item) => item.style === player.style)?.name ?? player.name;
 }
+export type ReplayChapter = { key: string; label: string; cursor: number };
+
+type ChapterFrame = Pick<State, "round" | "stage" | "sheriffStage" | "tasks" | "events">;
+
+// 回放按比赛进程分段，不按每一帧。同一段里的后续帧沿用这一段的起点。
+export function replayChapters(frames: ChapterFrame[]): ReplayChapter[] {
+  const chapters: ReplayChapter[] = [];
+  let previous = "";
+  frames.forEach((frame, cursor) => {
+    const chapter = chapterOf(frame);
+    if (chapter.key === previous) return;
+    previous = chapter.key;
+    chapters.push({ ...chapter, cursor });
+  });
+  return chapters;
+}
+
+function chapterOf(frame: ChapterFrame): { key: string; label: string } {
+  if (frame.stage === "ready") return { key: "ready", label: "未开局" };
+  if (frame.stage === "finished") return { key: "finished", label: "终局" };
+  const round = frame.round;
+  if (frame.stage === "night") return { key: `${round}-night`, label: `第 ${round} 夜` };
+  if (frame.sheriffStage === "signup") return { key: `${round}-sheriff-signup`, label: `第 ${round} 日上警` };
+  if (frame.sheriffStage === "speak") return { key: `${round}-sheriff-speak`, label: `第 ${round} 日警上发言` };
+  if (frame.sheriffStage === "withdraw") return { key: `${round}-sheriff-withdraw`, label: `第 ${round} 日退水` };
+  if (frame.sheriffStage === "vote") return { key: `${round}-sheriff-vote`, label: `第 ${round} 日警长投票` };
+  const kind = frame.tasks[0]?.kind;
+  if (frame.stage === "tie") {
+    return kind === "vote"
+      ? { key: `${round}-tie-vote`, label: `第 ${round} 日平票投票` }
+      : { key: `${round}-tie`, label: `第 ${round} 日平票` };
+  }
+  if (kind === "lastWords" || kind === "hunterShoot") return { key: `${round}-settle`, label: `第 ${round} 日结算` };
+  if (kind === "vote") return { key: `${round}-vote`, label: `第 ${round} 日投票` };
+  const last = frame.events.at(-1)?.type;
+  if (last === "exile" || last === "votes") return { key: `${round}-settle`, label: `第 ${round} 日结算` };
+  return { key: `${round}-day`, label: `第 ${round} 日发言` };
+}
+
 export function view(s: State, god = false) {
   const reveal = s.stage === "finished";
   const events = s.events

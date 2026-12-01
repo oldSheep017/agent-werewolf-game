@@ -4,10 +4,11 @@
 .theatre-dialog {
   --paper: #fffcf5;
   --room: #eee5d2;
-  --ink: #35483e;
-  --soft-ink: #707b6d;
-  --edge: #9e845a33;
-  --accent: #326b53;
+  --ink: #1c2822;
+  --soft-ink: #5e6a60;
+  --edge: #d9d3c6;
+  --accent: #1f4d3a;
+  --signal: #1f4d3a;
   --gold: #95622e;
   color: var(--ink);
   background: var(--paper) !important;
@@ -17,8 +18,9 @@
   --room: #394b70;
   --ink: #e3e7f4;
   --soft-ink: #b2bdd6;
-  --edge: #c4cbea28;
-  --accent: #d7c49b;
+  --edge: #5c6d92;
+  --accent: #d5ebe0;
+  --signal: #1f4d3a;
   --gold: #e2c995;
 }
 

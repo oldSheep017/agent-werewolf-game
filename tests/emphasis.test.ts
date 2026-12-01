@@ -38,3 +38,16 @@ test("seat mentions match names and seat numbers without eating longer seats", (
   ]);
   assert.deepEqual(mentionedIds("艾伦说04号", seats), ["p11", "p4"]);
 });
+
+test("a seat number beside the same player's name is one mention", () => {
+  const seats = [{ id: "p2", aliases: ["2号玩家", "2号", "02号", "休伊"] }];
+  assert.deepEqual(splitMentions("特别是2号休伊，你刚才", seats), [
+    { kind: "text", text: "特别是" },
+    { kind: "mention", text: "2号休伊", id: "p2" },
+    { kind: "text", text: "，你刚才" },
+  ]);
+  assert.deepEqual(splitMentions("2号 休伊很积极", seats), [
+    { kind: "mention", text: "2号 休伊", id: "p2" },
+    { kind: "text", text: "很积极" },
+  ]);
+});

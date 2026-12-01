@@ -1,6 +1,7 @@
 import {
   Game,
   view,
+  replayChapters,
   MAX_SPEECH_CHARS,
   type Action,
   type Audit,
@@ -210,6 +211,7 @@ export class Session {
                   ? `模型接口异常（${this.error.match(/HTTP \d{3}/)![0]}），已暂停，可重试。`
                   : "当前玩家请求失败或行动格式不合法，已暂停。可重试，详情见上帝视角。",
       liveId: this.game.s.id,
+      chapters: replayChapters(this.frames),
       speechDraft: cursor === undefined ? this.speechDraft(god) : null,
     };
   }
