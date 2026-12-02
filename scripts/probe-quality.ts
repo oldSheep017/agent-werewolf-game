@@ -79,6 +79,7 @@ function base(agent: AgentSpec, role: Packet["player"]["role"]): Packet {
         playerId: "p3",
       },
     ],
+    mind: null,
     task: { type: "speak" as const, legalTargets: [] as string[], allowAbstain: false },
   };
 }

@@ -9,7 +9,7 @@ import { AssessmentTimeline } from "../client/src/Assessments";
 function action(p: Packet): Action {
   return {
     type: p.task.type, strategySummary: "用于复盘的简短依据",
-    ...(p.task.type === "speak" || p.task.type === "wolfDiscuss" ? {text: "请说明公开依据。"} :
+    ...(p.task.type === "speak" || p.task.type === "wolfDiscuss" || p.task.type === "lastWords" ? {text: "请说明公开依据。"} :
       p.task.type === "potion" ? {potion: "none" as const, targetId: null} : {targetId: p.task.legalTargets[0] ?? null}),
     assessment: {suspects: [], trusted: [], intent: "继续核对公开发言。"}
   };
@@ -33,6 +33,30 @@ test("snapshots are immutable owner-only events; god viewing never changes anoth
   assert.equal(view(g.s).assessments.length, 1);
   assert.equal(view(before).assessments.length, 0);
 });
+test("current mind returns only to its owner and stays unchanged if the packet is edited", () => {
+  const g = new Game();
+  g.begin();
+  const first = g.packet();
+  assert.equal(first.mind, null);
+  const other = first.roster.find((item) => item.id !== first.player.id)!;
+  const decided = action(first);
+  decided.assessment = {
+    suspects: [{ playerId: other.id, reason: "mind-sentinel" }],
+    trusted: [],
+    intent: "下一票投他",
+  };
+  g.apply(decided);
+  const again = g.packet({ kind: "speak", playerId: first.player.id });
+  assert.equal(again.mind?.intent, "下一票投他");
+  assert.equal(again.mind?.suspects[0]?.reason, "mind-sentinel");
+  again.mind!.intent = "改掉";
+  assert.equal(g.packet({ kind: "speak", playerId: first.player.id }).mind?.intent, "下一票投他");
+  const stranger = g.packet({ kind: "speak", playerId: other.id });
+  assert.equal(stranger.mind, null);
+  assert.ok(!JSON.stringify(stranger).includes("mind-sentinel"));
+  assert.ok(!messages(again)[0].content.includes("mind-sentinel"));
+  assert.ok(messages(again)[1].content.includes("mind-sentinel"));
+});
 test("malformed assessments never commit an action or snapshot", () => {
   const g=new Game();g.begin();const p=g.packet(), other=p.roster.find(r=>r.id!==p.player.id)!.id;
   const entry={playerId:other,reason:"一条公开依据"};
@@ -49,6 +73,8 @@ test("new model instructions require structured summaries without expanding visi
   const g=new Game();g.begin();const p=g.packet();
   assert.ok(actionContract(p).required.includes("assessment"));
   assert.ok(messages(p)[0].content.includes("不是完整思维过程"));
+  assert.equal(p.mind, null);
+  assert.ok(messages(p)[0].content.includes("不要把 mind 写进输出"));
   assert.equal(messages(p)[1].content,JSON.stringify(p));
 });
 test("completed independent match persists per-action snapshots and replay reveals none from the future", async () => {

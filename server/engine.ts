@@ -279,6 +279,8 @@ export type Packet = {
   stage: Stage;
   roster: { id: string; name: string; alive: boolean }[];
   memory: Event[];
+  // 只属于该玩家的当前心思。第一拍为 null，之后是他上一拍交回的 assessment。
+  mind: Assessment | null;
   task: {
     type: Kind;
     legalTargets: string[];
@@ -292,6 +294,16 @@ export type Packet = {
   };
 };
 const alive = (s: State) => s.players.filter((p) => p.alive);
+// 从该玩家自己的私有快照里取最近一份，克隆后放入下一拍请求。
+function currentMind(s: State, playerId: string): Assessment | null {
+  for (let i = s.events.length - 1; i >= 0; i--) {
+    const event = s.events[i];
+    if (event.type !== "assessment" || event.playerId !== playerId) continue;
+    const data = event.data as { assessment?: Assessment } | undefined;
+    return data?.assessment ? structuredClone(data.assessment) : null;
+  }
+  return null;
+}
 export function visible(e: Event, id: string) {
   return (
     e.audience === "public" ||
@@ -566,6 +578,7 @@ export class Game {
       memory: s.events
         .filter((e) => visible(e, p.id))
         .map((e) => structuredClone(e)),
+      mind: currentMind(s, p.id),
       task: {
         type: task.kind,
         legalTargets: targets,

@@ -1719,6 +1719,37 @@ button:hover:not(:disabled) {
   text-overflow: ellipsis;
   box-shadow: 0 2px 5px #3a302512;
 }
+.arena .player .public-viewpoint[data-kind="vote"],
+.arena .player .public-viewpoint[data-kind="kill"] {
+  border-color: #e3b2a6;
+  color: #8d3b2c;
+  background: #fff8f5;
+}
+.arena .player .public-viewpoint[data-kind="doubt"] {
+  border-color: #e0c48a;
+  color: #8a5a2a;
+  background: #fff9ee;
+}
+.arena .player .public-viewpoint[data-kind="trust"] {
+  border-color: #b7d0c2;
+  color: #1f4d3a;
+  background: #f4faf6;
+}
+.arena .player .public-viewpoint[data-kind="side"],
+.arena .player .public-viewpoint[data-kind="watch"] {
+  border-color: #c5d0dc;
+  color: #2c4a66;
+  background: #f5f8fb;
+}
+.vote-flow {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
 .arena .player.label-n .public-viewpoint {
   border-color: #c7ad76;
   color: #8a5a2a;
@@ -2218,6 +2249,7 @@ button:hover:not(:disabled) {
 .ritual-text small { font-size: 10px; color: var(--soft-ink); }
 .ritual-mark { margin-left: auto; flex: 0 0 auto; width: 16px; text-align: center; color: #d5ebe0; font-size: 12px; }
 .ritual-step.todo { opacity: .4; }
+.ritual-step.ambient { opacity: .88; }
 .ritual-step.done { opacity: .62; }
 .ritual-step.done .ritual-mark { color: #9fb0d0; }
 .ritual-step.current {

@@ -5,6 +5,7 @@ import "@fontsource-variable/fraunces";
 import "@fontsource-variable/noto-sans-sc";
 import type { view, Role, Event, Audit } from "../../server/engine";
 import { naturalSeats, publicViewpoint } from "./viewpoint";
+import { VoteFlow } from "./VoteFlow";
 import { ThemeProvider } from "@mui/material/styles";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -149,6 +150,16 @@ const SEAT_POSITIONS: Record<number, [number, number][]> = {
 };
 // Seat labels sit on the outward side of the ring: above/below the top and
 // bottom rows, left/right of the side seats, never across the tabletop.
+function stanceKind(label: string) {
+  if (label.startsWith("倾向投")) return "vote";
+  if (label.startsWith("查杀")) return "kill";
+  if (label.startsWith("怀疑") || label.startsWith("质疑")) return "doubt";
+  if (label.startsWith("信任") || label.startsWith("金水") || label.startsWith("保")) return "trust";
+  if (label.startsWith("站边")) return "side";
+  if (label.startsWith("关注")) return "watch";
+  if (label === "暂不站边") return "hold";
+  return "muted";
+}
 function seatSide([x, y]: [number, number]): "n" | "s" | "e" | "w" {
   if (y < 32) return "n";
   if (y > 68) return "s";
@@ -220,9 +231,8 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   return d;
 }
 type RitualStep = { key: string; title: string; prompt: string; role?: string; icon?: string };
-// 夜晚法官报幕：固定脚本，与真实任务解耦，绝不泄露座位/存活信息。
-// 公开视角按固定节奏自动走一遍脚本，随后进入「长夜将尽」呼吸态直到天亮；
-// 上帝视角额外用真实 taskKind 高亮当前环节并显示座位。
+// 公开视角不按秒表走完报幕，也不在结算前宣称有人倒牌或即将天亮。
+// 底部状态跟真实的请求、暂停和异常走，不显示座位。上帝视角才按真实环节高亮。
 function NightRitual({
   round, size, god, taskKind, taskLabel, activeSeat, activeName,
   inFlight, running, pending, error,
@@ -235,41 +245,42 @@ function NightRitual({
     const list: RitualStep[] = [
       { key: "closed", title: "天黑请闭眼", prompt: "所有人闭眼，夜晚开始", icon: "moon" },
       { key: "wolf", title: "狼人请睁眼", prompt: "确认同伴，商定今晚的刀口", role: "wolf" },
-      { key: "witch", title: "女巫请睁眼", prompt: "有人倒牌了，你要救吗？要用毒吗？", role: "witch" },
+      { key: "witch", title: "女巫请睁眼", prompt: "决定是否用药，也可以保留", role: "witch" },
       { key: "seer", title: "预言家请睁眼", prompt: "选择一名玩家查验身份", role: "seer" },
     ];
     if (size === 9) list.push({ key: "guard", title: "守卫请睁眼", prompt: "选择一名玩家守护", role: "guard" });
-    list.push({ key: "dawn", title: "天亮了", prompt: "昨夜结算，公布死讯", icon: "sun" });
+    list.push({ key: "dawn", title: "等待天亮", prompt: "天亮后才公布昨夜结果", icon: "sun" });
     return list;
   }, [size]);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    setTick(0);
-    if (god) return;
-    const t = setInterval(() => setTick((n) => (n >= steps.length ? n : n + 1)), 2400);
-    return () => clearInterval(t);
-  }, [round, size, god, steps.length]);
   const godIndex =
     taskKind === "wolfDiscuss" || taskKind === "wolfVote" ? 1
     : taskKind === "potion" ? 2
     : taskKind === "inspect" ? 3
     : taskKind === "guard" ? steps.findIndex((s) => s.key === "guard")
     : -1;
-  const holding = god ? godIndex < 0 : tick >= steps.length;
-  const current = god ? godIndex : Math.min(tick, steps.length - 1);
+  const holding = god && godIndex < 0;
+  const current = god ? godIndex : -1;
   const paused = !running && !inFlight && !pending;
-  const mascot = !holding && current >= 0 ? steps[current]?.role : undefined;
+  const mascot = god && !holding && current >= 0 ? steps[current]?.role : undefined;
   return (
     <div className="night-ritual" role="status" aria-live="polite" aria-label="夜晚法官报幕">
       {mascot && <img key={mascot} className="ritual-mascot" src={`/ritual/${mascot}.png`} alt="" />}
       <div className="ritual-head">
         <span className="ritual-moon"><Icon name="moon" size={19} /></span>
-        <div className="ritual-title"><strong>法官报幕</strong><small>第 {round} 夜 · 自动推进</small></div>
+        <div className="ritual-title"><strong>法官报幕</strong><small>第 {round} 夜 · {god ? "真实环节" : "等待夜间行动"}</small></div>
         {god && <span className="ritual-god">上帝视角</span>}
       </div>
       <ol className="ritual-steps">
         {steps.map((s, i) => {
-          const state = holding ? "done" : i < current ? "done" : i === current ? "current" : "todo";
+          const state = !god
+            ? "ambient"
+            : holding
+              ? "done"
+              : i < current
+                ? "done"
+                : i === current
+                  ? "current"
+                  : "todo";
           return (
             <li key={s.key} className={"ritual-step " + state}>
               <span className="ritual-icon">
@@ -284,14 +295,14 @@ function NightRitual({
         })}
       </ol>
       <div className="ritual-foot">
-        {holding ? (
-          <span className="ritual-hold">长夜将尽 · 等待结算<i className="ritual-breath" /></span>
+        {god && holding ? (
+          <span className="ritual-hold">等待下一环节<i className="ritual-breath" /></span>
         ) : error ? (
           <span className="ritual-warn">请求异常 · 等待重试</span>
         ) : paused ? (
           <span className="ritual-paused">已暂停 · 点「继续」推进</span>
         ) : (
-          <span className="ritual-loading">{inFlight ? "正在等待回应" : "法官正在主持"}<i className="ritual-dots"><b /><b /><b /></i></span>
+          <span className="ritual-loading">{inFlight ? "正在等待回应" : "夜间行动还在进行"}<i className="ritual-dots"><b /><b /><b /></i></span>
         )}
         {god && !holding && current >= 0 && taskKind && (
           <span className="ritual-precise">真实环节：{taskLabel}{activeSeat ? ` · ${activeSeat}号位 ${activeName}` : ""}</span>
@@ -1131,6 +1142,8 @@ function App() {
               const side = seatSide(position);
               const speeches = v.events.filter(e => (e.type === "speech" || e.type === "lastWords") && e.playerId === p.id && e.audience === "public");
               const byRound = [...new Set(speeches.map(e => e.round))].sort((a, b) => b - a);
+              const stance = speeches.length ? publicViewpoint(speeches[speeches.length - 1].text) : "";
+              const stanceVisible = stance !== "" && stance !== "观点未明确";
               return (
                 <button
                   key={p.id}
@@ -1163,7 +1176,7 @@ function App() {
                   data-role={p.role ?? "hidden"}
                   data-side={side}
                   data-half={position[1] < 50 ? "top" : "bottom"}
-                  aria-label={`${p.name}，${p.role ? roles[p.role] : "身份未公开"}，${p.alive ? "存活" : "已淘汰"}，查看身份卡与记录`}
+                  aria-label={`${p.name}，${p.role ? roles[p.role] : "身份未公开"}，${p.alive ? "存活" : "已淘汰"}${stanceVisible ? `，公开观点${stance}` : ""}，查看身份卡与记录`}
                 >
                   <div className="player-portrait">
                     <Avatar
@@ -1195,6 +1208,15 @@ function App() {
                     <div className="player-name">
                       <span title={p.name}>{p.name}</span>
                     </div>
+                    {stanceVisible && (
+                      <span
+                        className="public-viewpoint"
+                        data-kind={stanceKind(stance)}
+                        title="根据公开发言提取，可能无法识别复杂表达"
+                      >
+                        {stance}
+                      </span>
+                    )}
                   </div>
                   <span className="viewpoint-history" role="tooltip">
                     <strong className="viewpoint-model">{agentLabel(p, i)}</strong>
@@ -1224,6 +1246,15 @@ function App() {
                 artStyle={artStyle}
               />
             )}
+            <VoteFlow
+              events={v.events}
+              god={god}
+              seats={v.players.map((p, i) => {
+                const seat = p.seat ?? i + 1;
+                const at = (SEAT_POSITIONS[v.players.length] ?? SEAT_POSITIONS[6])[seat - 1] ?? [50, 50];
+                return { id: p.id, name: p.name, color: p.color, seat, x: at[0], y: at[1] };
+              })}
+            />
             {focusPlayer && focusSpeech && <>
               <div className="speaker-scrim" aria-hidden="true" />
               <div className={"speaker-spotlight" + (focusSpeech.kind === "lastWords" ? " is-farewell" : " is-speech")} key={focusPlayer.id}>
