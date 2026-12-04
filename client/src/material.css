@@ -65,6 +65,12 @@
 button.MuiButton-root:hover:not(:disabled) {
   color: inherit;
 }
+.lobby .lobby-nav button:hover:not(:disabled) {
+  color: #fff6df;
+}
+.lobby button.MuiToggleButton-root.Mui-selected:hover:not(:disabled) {
+  color: #fff6df;
+}
 button.MuiIconButton-root:hover:not(:disabled),
 button.MuiTab-root:hover:not(:disabled) {
   color: var(--accent);
@@ -183,4 +189,16 @@ button.MuiButtonBase-root:focus-visible {
   .brand p {
     display: none;
   }
+}
+
+/* 功能界面用箭头。带下划线的玩家提及才用手型。 */
+.app :is(button, summary, label, a, .MuiButtonBase-root, .MuiSlider-root, .MuiSlider-thumb),
+.theatre-dialog :is(button, summary, label, a, .MuiButtonBase-root, .MuiSlider-root, .MuiSlider-thumb) {
+  cursor: default;
+}
+.app button:disabled,
+.theatre-dialog button:disabled,
+.app .Mui-disabled,
+.theatre-dialog .Mui-disabled {
+  cursor: not-allowed;
 }

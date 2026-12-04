@@ -183,6 +183,13 @@ function deathInfo(state: State): Map<string, Death> {
       const data = eventData<{ targetId?: string | null }>(event);
       if (data?.targetId)
         deaths.set(data.targetId, { round: event.round, cause: "被猎人技能带走" });
+    } else if (event.type === "wolfBomb") {
+      const data = eventData<{ targetId?: string | null; declined?: boolean }>(event);
+      if (!data?.declined && data?.targetId) {
+        if (event.playerId)
+          deaths.set(event.playerId, { round: event.round, cause: "自爆出局" });
+        deaths.set(data.targetId, { round: event.round, cause: "被白狼王自爆带走" });
+      }
     }
   }
   return deaths;
@@ -191,8 +198,9 @@ function deathInfo(state: State): Map<string, Death> {
 function roleSummary(player: Player, stats: Stat, foolRevealed: boolean): string {
   switch (player.role) {
     case "wolf":
-    case "wolfKing":
       return `夜间参与狼队袭击投票，白天以隐藏身份参与发言与投票。`;
+    case "wolfKing":
+      return `夜间参与狼队袭击。放逐发言中可以自爆带走一名玩家，并跳过剩余发言和投票。`;
     case "seer":
       return `全场完成 ${stats.checks} 次查验，其中 ${stats.wolfChecks} 次确认目标是狼人。`;
     case "witch":
@@ -237,7 +245,8 @@ function buildDays(state: State): AnalysisDay[] {
     for (const event of events) {
       if (event.type === "sheriff" && /开始|上警|当选|没有警长|继续竞选|决定从/.test(event.text))
         day.push(event.text);
-      if (["tie", "votes", "exile", "hunterTrigger", "hunterShoot"].includes(event.type))
+      if (event.type === "wolfBomb" && event.audience !== "public") continue;
+      if (["tie", "votes", "exile", "hunterTrigger", "hunterShoot", "wolfBomb"].includes(event.type))
         day.push(event.text);
     }
     const lastWords = events.filter((event) => event.type === "lastWords");

@@ -2,7 +2,7 @@ import React from "react";
 import type { AssessmentSnapshot, Player } from "../../server/engine";
 const actions: Record<string, string> = {
   wolfDiscuss: "夜间私聊前", wolfVote: "袭击选择前", inspect: "查验前",
-  potion: "用药前", guard: "守护前", hunterShoot: "开枪前", speak: "发言前", lastWords: "遗言前", vote: "投票前",
+  potion: "用药前", guard: "守护前", hunterShoot: "开枪前", wolfBomb: "自爆抉择前", speak: "发言前", lastWords: "遗言前", vote: "投票前",
 };
 export function AssessmentTimeline({ snapshots, players, round }: {
   snapshots: AssessmentSnapshot[];

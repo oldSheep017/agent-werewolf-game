@@ -21,7 +21,18 @@ test("local API projects private/public views, guards cross-origin writes, and s
   const port = (server.address() as { port: number }).port,
     base = `http://127.0.0.1:${port}/api/`;
   try {
+    const lobby = await fetch(base + "state").then((r) => r.json());
+    assert.equal(lobby.lobby, true);
+    const before = await fetch(base + "records").then((r) => r.json());
+    assert.equal(before.length, 0);
+    const opened = await fetch(base + "new", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: "demo" }),
+    }).then((r) => r.json());
     const state = await fetch(base + "state").then((r) => r.json());
+    assert.equal(state.lobby, undefined);
+    assert.equal(state.id, opened.id);
     assert.equal(state.players.length, 6);
     assert.ok(state.players.every((p: object) => !("role" in p)));
     const god = await fetch(base + "state?god=true").then((r) => r.json());

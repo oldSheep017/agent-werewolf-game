@@ -408,3 +408,41 @@ test("explicit pause also holds a single-step inflight response", async () => {
   );
   s.close();
 });
+test("exile votes are requested together and revealed as one ballot", async () => {
+  let open = 0;
+  let peak = 0;
+  const seen: { inFlight: boolean; activeId: string | null; taskKind: string | null }[] = [];
+  let s!: Session;
+  const provider: Provider = async (packet) => {
+    open++;
+    peak = Math.max(peak, open);
+    const live = s.inspect();
+    seen.push({
+      inFlight: s.inFlight,
+      activeId: live.activeId,
+      taskKind: live.taskKind,
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    open--;
+    return {
+      action: {
+        type: packet.task.type,
+        targetId: packet.task.legalTargets[0] ?? null,
+        strategySummary: "同时封票",
+      },
+      elapsedMs: 1,
+    };
+  };
+  s = new Session("model", { rounds: 8, calls: 120 }, provider);
+  s.game.s.stage = "day";
+  s.game.s.round = 1;
+  s.game.s.tasks = s.game.s.players.map((p) => ({ kind: "vote", playerId: p.id }));
+  s.commit();
+  await s.step();
+  assert.equal(peak, s.game.s.players.length);
+  assert.ok(seen.length === peak);
+  assert.ok(seen.every((item) => item.inFlight && item.activeId === null && item.taskKind === "vote"));
+  assert.ok(s.game.s.events.some((e) => e.type === "votes"));
+  assert.ok(!s.game.s.tasks.some((t) => t.kind === "vote"));
+  s.close();
+});

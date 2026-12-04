@@ -39,18 +39,22 @@ export function createApi(
       throw new Error("恢复存档无效");
     restoredFrames = saved.frames;
   }
-  let session = new Session(
-    defaultMode,
-    { rounds: 8, calls: 120 },
-    undefined,
-    persist,
-    defaultMode === "model" ? modelPool() : undefined,
-    undefined,
-    restoredFrames,
-  );
+  // 未入席前不建局、不写存档。只有恢复指定对局时才直接回到现场。
+  let session: Session | null = null;
+  if (restoredFrames) {
+    session = new Session(
+      defaultMode,
+      { rounds: 8, calls: 120 },
+      undefined,
+      persist,
+      defaultMode === "model" ? modelPool() : undefined,
+      undefined,
+      restoredFrames,
+    );
+  }
   const draftListeners = new Set<() => void>();
   const broadcastDraft = () => { for (const notify of draftListeners) notify(); };
-  session.onDraftChange = broadcastDraft;
+  if (session) session.onDraftChange = broadcastDraft;
   const send = (res: ServerResponse, status: number, data: unknown) => {
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
@@ -64,7 +68,9 @@ export function createApi(
     return store.read(id);
   }
   async function frames(id: string | null): Promise<State[]> {
-    return !id || id === session.game.s.id ? session.frames : record(id);
+    if (session && (!id || id === session.game.s.id)) return session.frames;
+    if (!id) throw new Error("尚未入席");
+    return record(id);
   }
   async function body(req: IncomingMessage) {
     let result = "";
@@ -96,7 +102,10 @@ export function createApi(
         res.writeHead(200, {"Content-Type": "text/event-stream", "Cache-Control": "no-store", "Connection": "keep-alive", "X-Accel-Buffering": "no"});
         let lastPayload = "";
         const notify = () => {
-          const payload = JSON.stringify({liveId: session.game.s.id, draft: session.speechDraft(god)});
+          const payload = JSON.stringify({
+            liveId: session?.game.s.id ?? null,
+            draft: session ? session.speechDraft(god) : null,
+          });
           if (!res.destroyed && payload !== lastPayload) { lastPayload = payload; res.write("data: " + payload + "\n\n"); }
         };
         draftListeners.add(notify); notify();
@@ -115,9 +124,13 @@ export function createApi(
         const cursor = raw === null ? undefined : Number(raw);
         if (cursor !== undefined && !Number.isInteger(cursor))
           throw new Error("回放位置无效");
-        if (!id || id === session.game.s.id)
+        if (!id || (session && id === session.game.s.id)) {
+          if (!session) {
+            send(res, 200, { lobby: true });
+            return true;
+          }
           send(res, 200, session.inspect(god, cursor));
-        else {
+        } else {
           const fs = await record(id as string);
           const i = Math.min(
             Math.max(cursor ?? fs.length - 1, 0),
@@ -131,7 +144,7 @@ export function createApi(
             inFlight: false,
             pending: false,
             error: null,
-            liveId: session.game.s.id,
+            liveId: session?.game.s.id ?? null,
             chapters: replayChapters(fs),
           });
         }
@@ -203,15 +216,19 @@ export function createApi(
           persist,
           pool,
           size as GameSize,
+          undefined,
+          b.board === "wolfKing" ? "wolfKing" : "standard",
         );
-        session.close();
-        void store.flush(session.game.s.id);
+        const previous = session;
         session = next;
         session.onDraftChange = broadcastDraft;
+        previous?.close();
+        if (previous) void store.flush(previous.game.s.id);
         broadcastDraft();
         send(res, 200, { id: session.game.s.id });
         return true;
       }
+      if (!session) throw new Error("尚未入席");
       if (b.id !== session.game.s.id)
         throw new Error("这不是当前对局，请返回现场");
       if (url.pathname === "/api/pause") {

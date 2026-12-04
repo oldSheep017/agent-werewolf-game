@@ -49,12 +49,13 @@ export const IDENTITY_CARDS: Record<
   wolfKing: {
     name: "白狼王",
     camp: "狼人阵营",
-    summary: "与狼同伴协作，白天伪装好人；被放逐时发动技能带走一名存活玩家（被毒杀不触发）。",
+    summary: "放逐发言时，可在任意一位玩家开口前自爆，带走场上任意一名其他存活玩家，并跳过剩余发言和投票，直接进入黑夜。被票出局、被毒或被猎人开枪都不能发动。",
     count: 1,
   },
 };
-export type CardVariant = "anime" | "flat";
+export type CardVariant = "anime" | "flat" | "storybook";
 export function cardImage(role: Role, variant: CardVariant = "flat") {
+  if (variant === "storybook") return `/cards/${role}-storybook.jpg`;
   const version = role === "wolf" || role === "witch" || role === "seer" || role === "villager" ? "v1" : "v2";
   return `/cards/${role}-${variant}-${version}.png`;
 }
@@ -102,7 +103,7 @@ export function RoleCard({
     >
       <img
         src={cardImage(role, variant)}
-        alt={`${card.name}${variant === "anime" ? "动画" : "扁平插画"}身份卡，卡底标注${card.name}`}
+        alt={`${card.name}${variant === "storybook" ? "绘本" : variant === "anime" ? "动画" : "扁平插画"}身份卡`}
         loading="lazy"
       />
       <figcaption>

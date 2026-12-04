@@ -5,9 +5,11 @@ import {
   MAX_SPEECH_CHARS,
   type Action,
   type Audit,
+  type Board,
   type GameSize,
   type Mode,
   type State,
+  type Task,
 } from "./engine";
 import type { AgentSpec } from "../shared/agents";
 import { config, demoProvider, modelProvider, type Provider } from "./provider";
@@ -162,6 +164,7 @@ export class Session {
   closed = false;
   error: string | null = null;
   pending: Action | null = null;
+  private pendingBallot: { playerId: string; kind: Task["kind"]; action: Action }[] | null = null;
   private abort = new AbortController();
   private stepping = false;
   private pumpActive = false;
@@ -175,8 +178,9 @@ export class Session {
     pool?: readonly AgentSpec[],
     size?: GameSize,
     restoredFrames?: State[],
+    board: Board = "standard",
   ) {
-    this.game = new Game(mode, limits, pool, size);
+    this.game = new Game(mode, limits, pool, size, board);
     if (restoredFrames?.length) {
       this.frames = structuredClone(restoredFrames);
       this.game.s = structuredClone(this.frames[this.frames.length - 1]);
@@ -274,6 +278,185 @@ export class Session {
       }
     }
   }
+  private applyBallot(batch: { playerId: string; kind: Task["kind"]; action: Action }[]) {
+    for (const item of batch) {
+      const task = this.game.task();
+      if (!task || task.playerId !== item.playerId || task.kind !== item.kind)
+        throw new Error("投票批次和当前任务不一致");
+      this.game.apply(item.action);
+    }
+    if (!this.game.task()) this.game.settle();
+  }
+  // 放逐票和警长票同时请求。全部合法后才入账，避免桌上逐个点亮座位。
+  private async advanceBallot(tasks: Task[]) {
+    this.inFlight = true;
+    this.persist(this);
+    try {
+      const results = await Promise.all(tasks.map((task) => this.solicit(task)));
+      if (this.closed) return;
+      if (results.some((action) => !action)) {
+        this.commit();
+        return;
+      }
+      const batch = tasks.map((task, index) => ({
+        playerId: task.playerId,
+        kind: task.kind,
+        action: results[index] as Action,
+      }));
+      if (this.hold || (!this.running && !this.stepping)) {
+        this.pendingBallot = batch;
+        this.commit();
+        return;
+      }
+      this.applyBallot(batch);
+      this.commit();
+    } finally {
+      this.inFlight = false;
+      this.persist(this);
+      if (this.resumeAfterFlight && this.running && !this.pumpActive) {
+        this.resumeAfterFlight = false;
+        void this.pump();
+      }
+    }
+  }
+  private async solicit(task: Task): Promise<Action | null> {
+    const g = this.game,
+      s = g.s;
+    const packet = g.packet(task);
+    const previousErrors = s.audits
+      .filter(
+        (a) =>
+          a.atEvent === s.events.length &&
+          a.playerId === task.playerId &&
+          a.kind === task.kind &&
+          a.error &&
+          !a.response,
+      )
+      .map((a) => a.error!);
+    const errors = [...new Set(previousErrors)].slice(-5);
+    let correction: string | undefined = errors.length ? errors.join("；") : undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (this.closed) return null;
+      if (!this.running && !this.stepping && attempt > 0) return null;
+      s.usage.calls++;
+      const agent = s.players.find((p) => p.id === task.playerId)?.agent;
+      const modelId =
+        s.mode === "model"
+          ? (agent?.modelId ?? process.env.MODEL_ID ?? "unknown")
+          : "demo";
+      const per = ((s.usage.byModel ??= {})[modelId] ??= {
+        calls: 0,
+        failures: 0,
+        elapsedMs: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        unknownUsage: 0,
+      });
+      per.calls++;
+      const audit: Audit = {
+        modelId: s.mode === "model" ? modelId : undefined,
+        agentId: agent?.id,
+        atEvent: s.events.length,
+        playerId: task.playerId,
+        kind: task.kind,
+        packet: structuredClone(packet),
+        elapsedMs: 0,
+      };
+      const started = Date.now();
+      let action: unknown;
+      let outputError: string | undefined;
+      try {
+        const reply = await (
+          this.provider ?? (s.mode === "demo" ? demoProvider : modelProvider)
+        )(packet, this.abort.signal, correction, agent);
+        if (this.closed) return null;
+        audit.elapsedMs = reply.elapsedMs;
+        audit.inputTokens = reply.inputTokens;
+        audit.outputTokens = reply.outputTokens;
+        s.usage.elapsedMs += reply.elapsedMs;
+        per.elapsedMs += reply.elapsedMs;
+        per.inputTokens += reply.inputTokens ?? 0;
+        per.outputTokens += reply.outputTokens ?? 0;
+        if (reply.inputTokens === undefined || reply.outputTokens === undefined) {
+          s.usage.unknownUsage++;
+          per.unknownUsage++;
+        }
+        s.usage.inputTokens += reply.inputTokens ?? 0;
+        s.usage.outputTokens += reply.outputTokens ?? 0;
+        const c = config();
+        s.usage.costAvailable = s.mode === "model" && c.priced;
+        if (
+          s.usage.costAvailable &&
+          reply.inputTokens !== undefined &&
+          reply.outputTokens !== undefined
+        )
+          s.usage.estimatedCost +=
+            (reply.inputTokens * c.inputPrice + reply.outputTokens * c.outputPrice) / 1e6;
+        action = normalizeAction(reply.action, task.kind);
+        outputError = reply.outputError;
+      } catch (e) {
+        if (this.closed) return null;
+        audit.elapsedMs = Date.now() - started;
+        s.usage.elapsedMs += audit.elapsedMs;
+        per.elapsedMs += audit.elapsedMs;
+        per.unknownUsage++;
+        per.failures++;
+        s.usage.unknownUsage++;
+        const reason = e instanceof Error ? e.message : "请求失败";
+        audit.error =
+          reason.includes("HTTP") ||
+          reason.includes("配置") ||
+          reason.includes("超时") ||
+          reason.startsWith("流式")
+            ? reason.slice(0, 120)
+            : "请求失败或超时，请检查本机网络及模型配置";
+        s.audits.push(audit);
+        s.usage.failures++;
+        this.error = audit.error;
+        this.running = false;
+        return null;
+      }
+      try {
+        if (
+          outputError &&
+          outputError !== "缺少 assessment 私有局势快照；请补充 suspects、trusted、intent，不要编造依据"
+        )
+          throw new Error(outputError);
+        if (action && typeof action === "object" && !Array.isArray(action)) {
+          try {
+            if (outputError) throw new Error(outputError);
+            g.validate(action, task);
+          } catch (reviewError) {
+            const reason = reviewError instanceof Error ? reviewError.message : "";
+            if (!/assessment|同一快照/.test(reason)) throw reviewError;
+            const { assessment: _discarded, ...decision } = action as Action;
+            g.validate(decision, task);
+            action = decision;
+            audit.error = "私有局势判断格式不合规，本次未保存；游戏行动已单独校验通过。";
+          }
+        } else g.validate(action, task);
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : "行动格式不合法";
+        if (!errors.includes(reason)) errors.push(reason);
+        if (errors.length > 5) errors.shift();
+        correction = errors.join("；");
+        audit.error = reason;
+        per.failures++;
+        s.audits.push(audit);
+        s.usage.failures++;
+        if (attempt === 2) {
+          this.error = `连续 3 次非法输出：${correction}`;
+          this.running = false;
+          return null;
+        }
+        continue;
+      }
+      audit.response = action as Action;
+      s.audits.push(audit);
+      return action as Action;
+    }
+    return null;
+  }
   private async advance() {
     const g = this.game,
       s = g.s;
@@ -293,6 +476,22 @@ export class Session {
       this.pending = null;
       g.apply(a);
       this.commit();
+      return;
+    }
+    if (this.pendingBallot?.length) {
+      const batch = this.pendingBallot;
+      this.pendingBallot = null;
+      this.applyBallot(batch);
+      this.commit();
+      return;
+    }
+    const open = s.tasks;
+    const ballotKind = open[0]?.kind;
+    if (
+      (ballotKind === "vote" || ballotKind === "sheriffVote") &&
+      open.every((task) => task.kind === ballotKind)
+    ) {
+      await this.advanceBallot(open.map((task) => ({ ...task })));
       return;
     }
     const task = { ...g.task()! },

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   Game,
+  admitsWolf,
   rolesFor,
   view,
   MAX_SPEECH_CHARS,
@@ -110,7 +111,28 @@ test("wolf disagreement resolves by a recorded rule among proposed targets", () 
   assert.ok(["p5", "p6"].includes(g.s.night.victim!));
   const e = g.s.events.at(-1)!;
   assert.equal(e.type, "wolfChoice");
-  assert.ok(e.text.includes("程序等概率抽取"));
+  assert.ok(e.text.includes("程序在并列目标中等概率抽取"));
+});
+test("three wolf knives follow the majority and only draw among tied leaders", () => {
+  const g = gameAt(9, nine);
+  g.begin();
+  while (g.task()?.kind === "wolfDiscuss") act(g);
+  act(g, "p5");
+  act(g, "p5");
+  act(g, "p6");
+  assert.equal(g.s.night.victim, "p5");
+  const choice = g.s.events.at(-1)!;
+  assert.equal(choice.type, "wolfChoice");
+  assert.ok(choice.text.includes("狼人按票数采用多数"));
+  assert.ok(!choice.text.includes("等概率"));
+  const tie = gameAt(9, nine);
+  tie.begin();
+  while (tie.task()?.kind === "wolfDiscuss") act(tie);
+  act(tie, "p5");
+  act(tie, "p6");
+  act(tie, "p7");
+  assert.ok(["p5", "p6", "p7"].includes(tie.s.night.victim!));
+  assert.ok(tie.s.events.at(-1)!.text.includes("程序在并列目标中等概率抽取"));
 });
 test("attacked seer still completes inspection; death is only applied at resolution", () => {
   const g = game();
@@ -388,13 +410,16 @@ test("rolesFor returns correct composition for 6, 9 and 12 players", () => {
     wolf: 2, wolfKing: 0, seer: 1, witch: 1, guard: 0, hunter: 0, fool: 0, villager: 2,
   });
   assert.deepEqual(tally(rolesFor(9)), {
-    wolf: 3, wolfKing: 0, seer: 1, witch: 1, guard: 1, hunter: 0, fool: 0, villager: 3,
+    wolf: 3, wolfKing: 0, seer: 1, witch: 1, guard: 0, hunter: 1, fool: 0, villager: 3,
   });
   assert.deepEqual(tally(rolesFor(12)), {
     wolf: 4, wolfKing: 0, seer: 1, witch: 1, guard: 0, hunter: 1, fool: 1, villager: 4,
   });
+  assert.deepEqual(tally(rolesFor(12, "wolfKing")), {
+    wolf: 3, wolfKing: 1, seer: 1, witch: 1, guard: 1, hunter: 1, fool: 0, villager: 4,
+  });
 });
-test("nine-player game always allocates 3 wolves, 1 seer, 1 witch, 1 guard, 3 villagers", () => {
+test("nine-player game always allocates 3 wolves, 1 seer, 1 witch, 1 hunter, 3 villagers", () => {
   const g = new Game("demo", undefined, undefined, 9);
   assert.equal(g.s.players.length, 9);
   assert.deepEqual(g.s.players.map((p) => p.role).sort(), rolesFor(9).sort());
@@ -402,7 +427,15 @@ test("nine-player game always allocates 3 wolves, 1 seer, 1 witch, 1 guard, 3 vi
 test("twelve-player game always allocates 4 wolves, 1 seer, 1 witch, 1 hunter, 1 fool, 4 villagers", () => {
   const g = new Game("demo", undefined, undefined, 12);
   assert.equal(g.s.players.length, 12);
+  assert.equal(g.s.board, "standard");
   assert.deepEqual(g.s.players.map((p) => p.role).sort(), rolesFor(12).sort());
+});
+test("wolf king board seats twelve: 3 wolves, wolf king, seer, witch, hunter, guard, 4 villagers", () => {
+  const g = new Game("demo", undefined, undefined, 12, "wolfKing");
+  assert.equal(g.s.players.length, 12);
+  assert.equal(g.s.board, "wolfKing");
+  assert.deepEqual(g.s.players.map((p) => p.role).sort(), rolesFor(12, "wolfKing").sort());
+  assert.equal(view(g.s).board, "wolfKing");
 });
 test("guard saves the wolf's target; victim survives and guardSaved is emitted", () => {
   const g = gameAt(9, nine);
@@ -462,6 +495,16 @@ test("hunter killed by wolves at night triggers hunterShoot before day speech", 
   assert.equal(g.s.players[8].alive, false);
   assert.equal(g.s.tasks[0]?.kind, "speak");
 });
+test("hunter knifed and poisoned the same night does not shoot", () => {
+  const g = gameAt(12, twelve);
+  nightSized(g, "p8", "p10", { potion: "poison", targetId: "p8" });
+  g.s.round = 2;
+  g.settle();
+  assert.equal(g.s.players[7].alive, false);
+  assert.equal(g.s.hunter, null);
+  assert.ok(!g.s.events.some((e) => e.type === "hunterTrigger"));
+  assert.ok(!g.s.tasks.some((t) => t.kind === "hunterShoot"));
+});
 test("hunter poisoned by witch does not trigger hunterShoot", () => {
   const g = gameAt(12, twelve);
   nightSized(g, "p9", "p10", { potion: "poison", targetId: "p8" });
@@ -494,21 +537,119 @@ test("fool loses the right to vote after revealing", () => {
   assert.ok(votes.length > 0);
   assert.ok(!votes.some((t) => t.playerId === "p9"));
 });
-test("wolf king exiled by day vote fires first, then gives last words", () => {
+test("wolf king exiled by day vote cannot bomb and only gives last words", () => {
   const g = gameAt(12, twelveWolfKing);
   g.endDay("p4");
   assert.equal(g.s.players[3].alive, false);
-  assert.equal(g.task()?.kind, "hunterShoot");
-  assert.equal(g.task()?.playerId, "p4");
-  assert.ok(g.s.events.some((e) => e.type === "hunterTrigger" && e.text.includes("白狼王")));
-  const shoot = g.packet(g.task()!);
-  assert.equal(shoot.player.id, "p4");
-  act(g, "p9");
-  assert.equal(g.s.players[8].alive, false);
   assert.equal(g.task()?.kind, "lastWords");
   assert.equal(g.task()?.playerId, "p4");
+  assert.ok(!g.s.events.some((e) => e.type === "hunterTrigger"));
+  assert.ok(!g.s.tasks.some((t) => t.kind === "wolfBomb" || t.kind === "hunterShoot"));
   act(g, null);
   assert.equal(g.s.stage, "night");
+});
+test("wolf king can bomb before another player's speech and skip the rest of the day", () => {
+  const g = gameAt(12, twelveWolfKing);
+  g.s.round = 2;
+  g.s.stage = "day";
+  const queue = g.exileSpeeches();
+  const at = queue.findIndex(
+    (task, index) => task.kind === "speak" && task.playerId !== "p4" && queue[index - 1]?.kind === "wolfBomb",
+  );
+  g.s.tasks = queue.slice(at - 1);
+  assert.equal(g.task()?.kind, "wolfBomb");
+  assert.equal(g.task()?.playerId, "p4");
+  assert.notEqual(g.s.tasks[1]?.playerId, "p4");
+  const offer = g.packet();
+  assert.equal(offer.task.allowAbstain, true);
+  assert.ok(offer.task.legalTargets.includes("p1"));
+  assert.ok(offer.task.legalTargets.includes("p5"));
+  assert.ok(!offer.task.legalTargets.includes("p4"));
+  assert.equal(view(g.s).taskKind, null);
+  assert.equal(view(g.s, true).taskKind, "wolfBomb");
+  act(g, null);
+  assert.equal(g.task()?.kind, "speak");
+  assert.ok(!view(g.s).events.some((e) => e.type === "wolfBomb"));
+  g.s.tasks = g.exileSpeeches();
+  act(g, "p5");
+  assert.equal(g.s.players[3].alive, false);
+  assert.equal(g.s.players[4].alive, false);
+  assert.equal(g.s.stage, "night");
+  assert.ok(!g.s.tasks.some((t) => t.kind === "speak" || t.kind === "vote" || t.kind === "wolfBomb"));
+  assert.ok(g.s.events.some((e) => e.type === "wolfBomb" && e.audience === "public" && e.text.includes("带走")));
+});
+test("dead wolf king is not offered a bomb during exile speeches", () => {
+  const g = gameAt(12, twelveWolfKing);
+  g.s.players[3].alive = false;
+  g.s.stage = "day";
+  g.s.round = 2;
+  g.s.tasks = g.exileSpeeches();
+  assert.ok(g.s.tasks.every((t) => t.kind === "speak"));
+});
+test("first-person wolf admission is marked and locks good exile votes", () => {
+  assert.equal(admitsWolf("咱们三狼商量着要刀"), true);
+  assert.equal(admitsWolf("我是狼人"), true);
+  assert.equal(admitsWolf("8号说咱们三狼商量着要刀"), false);
+  assert.equal(admitsWolf("他说我们商量着要刀"), false);
+  assert.equal(admitsWolf("我怀疑他是狼"), false);
+  const g = game();
+  g.s.round = 1;
+  g.s.stage = "day";
+  g.s.tasks = [
+    { kind: "speak", playerId: "p5" },
+    { kind: "speak", playerId: "p1" },
+  ];
+  act(g, null, { text: "8号说咱们三狼商量着要刀，我先听听。" });
+  assert.ok(!g.s.events.some((e) => e.type === "exposure"));
+  act(g, null, { text: "咱们三狼商量着要刀，今天就出预言家。" });
+  assert.ok(g.s.events.some((e) => e.type === "exposure" && e.playerId === "p1"));
+  g.settle();
+  const good = g.packet(g.s.tasks.find((t) => t.playerId === "p3")!);
+  assert.deepEqual(good.task.legalTargets, ["p1"]);
+  assert.equal(good.task.allowAbstain, false);
+  assert.throws(
+    () =>
+      g.validate(
+        { type: "vote", targetId: "p4", strategySummary: "" },
+        g.s.tasks.find((t) => t.playerId === "p3")!,
+      ),
+    /目标非法/,
+  );
+  const wolf = g.packet(g.s.tasks.find((t) => t.playerId === "p2")!);
+  assert.ok(wolf.task.legalTargets.includes("p4"));
+  assert.equal(wolf.task.allowAbstain, true);
+  g.s.stage = "tie";
+  g.s.runoff = true;
+  g.s.candidates = ["p4", "p5"];
+  const runoff = g.packet({ kind: "vote", playerId: "p3", runoff: true });
+  assert.deepEqual(runoff.task.legalTargets.sort(), ["p4", "p5"]);
+  g.s.candidates = ["p1", "p4"];
+  const forced = g.packet({ kind: "vote", playerId: "p3", runoff: true });
+  assert.deepEqual(forced.task.legalTargets, ["p1"]);
+  assert.equal(forced.task.allowAbstain, false);
+});
+test("vote phase does not spotlight one seat and drops the previous intent", () => {
+  const g = game();
+  g.s.stage = "day";
+  g.s.round = 1;
+  g.s.tasks = g.s.players.map((p) => ({ kind: "vote" as const, playerId: p.id }));
+  assert.equal(view(g.s).activeId, null);
+  assert.equal(view(g.s, true).activeId, null);
+  assert.equal(view(g.s).taskKind, "vote");
+  g.add("assessment", "局势判断快照（模型自述）", ["p3"], "p3", {
+    kind: "speak",
+    assessment: {
+      suspects: [{ playerId: "p1", reason: "发言对不上" }],
+      trusted: [],
+      intent: "今天投三号",
+    },
+  });
+  const packet = g.packet({ kind: "vote", playerId: "p3" });
+  assert.deepEqual(packet.mind, {
+    suspects: [{ playerId: "p1", reason: "发言对不上" }],
+    trusted: [],
+  });
+  assert.equal(JSON.stringify(packet).includes("今天投三号"), false);
 });
 test("wolf may target a teammate or itself for a self-knife", () => {
   const g = game(); // p1、p2 为狼人

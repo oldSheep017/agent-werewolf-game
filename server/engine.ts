@@ -14,6 +14,7 @@ export type Kind =
   | "vote"
   | "guard"
   | "hunterShoot"
+  | "wolfBomb"
   | "sheriffSignup"
   | "sheriffWithdraw"
   | "sheriffVote"
@@ -30,6 +31,21 @@ export const ROLE_NAMES: Record<Role, string> = {
   wolfKing: "白狼王",
 };
 const isWolf = (role: Role) => role === "wolf" || role === "wolfKing";
+// 第一人称认狼。转述（他说、8号说）不算。
+const WOLF_ADMISSION =
+  /我是(?:一?[只头])?狼(?!人杀)(?:人(?!杀))?(?:阵营)?|(?:咱们|我们)(?:这)?[0-9一二两俩三四五六七八九十]*个?狼(?!人杀)|(?:咱们|我们)[^。！？!?\n]{0,12}商量着要刀/g;
+const QUOTED_ADMISSION =
+  /(?:他说|她说|他们说|人家说|\d+\s*号(?:玩家)?(?:说|讲|称|道)|玩家说|原话)/;
+export function admitsWolf(text: string): boolean {
+  WOLF_ADMISSION.lastIndex = 0;
+  for (const match of text.matchAll(WOLF_ADMISSION)) {
+    const at = match.index ?? 0;
+    const before = text.slice(Math.max(0, at - 18), at);
+    if (QUOTED_ADMISSION.test(before)) continue;
+    return true;
+  }
+  return false;
+}
 export const CAST = [
   {
     id: "p1",
@@ -119,11 +135,11 @@ export const CAST = [
 export const RULES = [
   [
     "身份与目标",
-    "六人局：2 狼人、1 预言家、1 女巫、2 村民；九人局：3 狼人、1 预言家、1 女巫、1 守卫、3 村民；十二人局：4 狼人、1 预言家、1 女巫、1 猎人、1 白痴、4 村民。身份由程序随机分配。无狼人存活时好人胜；狼人数量达到或超过其他存活人数时狼人胜；双方同时全灭为平局。",
+    "六人局：2 狼人、1 预言家、1 女巫、2 村民；九人局：3 狼人、1 预言家、1 女巫、1 猎人、3 村民；十二人局：4 狼人、1 预言家、1 女巫、1 猎人、1 白痴、4 村民。身份由程序随机分配。无狼人存活时好人胜；狼人数量达到或超过其他存活人数时狼人胜；双方同时全灭为平局。",
   ],
   [
     "夜间行动",
-    "每名存活狼人简短私密讨论一次，再分别选择一名存活玩家作为袭击目标（默认可选非狼人；也可选择同伴甚至自己，用于自刀战术，但不强制）。意见不一致时程序在所选目标中等概率抽取，并记录规则裁决；一名狼人存活时直接采用其选择。预言家查验一名其他存活玩家，只得知狼人 / 好人，允许重复查验。守卫每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人；被守护者当夜可免于狼人袭击。",
+    "每名存活狼人简短私密讨论一次，再分别选择一名存活玩家作为袭击目标（默认可选非狼人；也可选择同伴甚至自己，用于自刀战术，但不强制）。票数多的目标直接采用；最高票并列时，程序只在并列目标中等概率抽取，并记录规则裁决；一名狼人存活时直接采用其选择。预言家查验一名其他存活玩家，只得知狼人 / 好人，允许重复查验。守卫每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人；被守护者当夜可免于狼人袭击。",
   ],
   [
     "女巫用药",
@@ -131,7 +147,7 @@ export const RULES = [
   ],
   [
     "统一结算",
-    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。守卫守护的袭击目标不会死亡。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天被投票放逐者先检查胜负：已分胜负则直接结束；未分胜负时，猎人被放逐即开枪、白狼王被放逐即发动技能带走一名存活玩家（均先发动技能，技能结算后再次检查胜负，若已分胜负则直接结束、不再有遗言），仍未分胜负才发表一次公开遗言。猎人被狼人夜杀时同样立即开枪，被女巫毒杀时不触发；白狼王被女巫毒杀时不触发。白痴被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。夜间死亡没有遗言。没有自爆、情侣等扩展机制。",
+    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。守卫守护的袭击目标不会死亡。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天被投票放逐者先检查胜负：已分胜负则直接结束；未分胜负时，猎人被放逐即开枪（先开枪，结算后再次检查胜负，若已分胜负则直接结束、不再有遗言），仍未分胜负才发表一次公开遗言。猎人被狼人夜杀、且当夜没有吃毒时立即开枪；当夜吃了女巫的毒则不开枪，只被毒杀也不开枪。白狼王被投票放逐、被夜杀、被女巫毒杀或被猎人开枪带走时都不能发动技能，只按普通出局处理。白痴被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。夜间死亡没有遗言。没有情侣等扩展机制。",
   ],
   [
     "警长竞选",
@@ -139,7 +155,7 @@ export const RULES = [
   ],
   [
     "发言与投票",
-    `每天从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。`,
+    `每天从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。放逐发言阶段，若白狼王仍存活，则每位玩家发言前都可以选择自爆：带走任意一名其他存活玩家（好人、狼同伴均可），自己与目标立即出局，取消剩余发言和本轮投票，直接进入黑夜，双方都没有遗言。不自爆则该玩家照常发言。警上竞选和平票补充发言不能自爆。每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。`,
   ],
   [
     "平票处理",
@@ -147,7 +163,7 @@ export const RULES = [
   ],
   [
     "控制与预算",
-    "默认最多 8 轮、120 次请求（含重试），每次最多输出 2400 Token；45 秒超时，非法输出最多重试 2 次。接口异常或连续非法输出暂停，不代替玩家选择。达到轮数或请求上限标记对局中止，已产生的胜负优先。每次继续最多自动推进一轮，之后暂停。",
+    "默认最多 8 轮、请求预算 120 次（含重试）。请求预算只作查看用量的参考，超出后仍会继续，不会因此中止或改判胜负。单次请求 45 秒超时，非法输出最多重试 2 次；接口异常或连续非法输出会暂停，不代替玩家选择。达到轮数上限时中止，已有结算胜负优先。",
   ],
   [
     "视角与记录",
@@ -165,6 +181,11 @@ export type Assessment = {
   suspects: { playerId: string; reason: string }[];
   trusted: { playerId: string; reason: string }[];
   intent: string;
+};
+export type Mind = {
+  suspects: Assessment["suspects"];
+  trusted: Assessment["trusted"];
+  intent?: string;
 };
 export type AssessmentSnapshot = {
   eventId: number;
@@ -229,6 +250,7 @@ export type Audit = {
 export type State = {
   id: string;
   createdAt: string;
+  nightStartedAt?: string;
   mode: Mode;
   round: number;
   stage: Stage;
@@ -244,6 +266,8 @@ export type State = {
   };
   potions: { antidote: boolean; poison: boolean };
   votes: Record<string, string | null>;
+  // 公开发言里以第一人称认狼的座位。出局后不再限制别人的票。
+  exposed?: string[];
   candidates: string[];
   runoff: boolean;
   firstSeat: number;
@@ -258,6 +282,8 @@ export type State = {
   sheriffCandidates: string[];
   sheriffDirection: "left" | "right" | null;
   result: null | "good" | "wolves" | "draw" | "aborted";
+  /** 缺省视为标准板，兼容没有该字段的旧存档。 */
+  board?: Board;
   limits: { rounds: number; calls: number };
   usage: Usage;
   audits: Audit[];
@@ -280,7 +306,8 @@ export type Packet = {
   roster: { id: string; name: string; alive: boolean }[];
   memory: Event[];
   // 只属于该玩家的当前心思。第一拍为 null，之后是他上一拍交回的 assessment。
-  mind: Assessment | null;
+  // 投票请求不带上一拍的 intent，避免模型抄旧票口。
+  mind: Mind | null;
   task: {
     type: Kind;
     legalTargets: string[];
@@ -295,6 +322,10 @@ export type Packet = {
 };
 const alive = (s: State) => s.players.filter((p) => p.alive);
 // 从该玩家自己的私有快照里取最近一份，克隆后放入下一拍请求。
+function voteMind(mind: Assessment | null): Packet["mind"] {
+  if (!mind || (!mind.suspects.length && !mind.trusted.length)) return null;
+  return { suspects: mind.suspects, trusted: mind.trusted };
+}
 function currentMind(s: State, playerId: string): Assessment | null {
   for (let i = s.events.length - 1; i >= 0; i--) {
     const event = s.events[i];
@@ -320,7 +351,26 @@ function shuffle<T>(items: readonly T[]): T[] {
 }
 export const SIZES = [6, 9, 12] as const;
 export type GameSize = (typeof SIZES)[number];
-export function rolesFor(size: GameSize): Role[] {
+export const BOARDS = ["standard", "wolfKing"] as const;
+export type Board = (typeof BOARDS)[number];
+export function rolesFor(size: GameSize, board: Board = "standard"): Role[] {
+  if (board === "wolfKing") {
+    if (size !== 12) throw new Error("白狼王板子仅支持十二人局");
+    return [
+      "wolf",
+      "wolf",
+      "wolf",
+      "wolfKing",
+      "seer",
+      "witch",
+      "hunter",
+      "guard",
+      "villager",
+      "villager",
+      "villager",
+      "villager",
+    ];
+  }
   if (size === 9)
     return [
       "wolf",
@@ -328,7 +378,7 @@ export function rolesFor(size: GameSize): Role[] {
       "wolf",
       "seer",
       "witch",
-      "guard",
+      "hunter",
       "villager",
       "villager",
       "villager",
@@ -357,8 +407,10 @@ export class Game {
     limits = { rounds: 8, calls: 120 },
     pool: readonly AgentSpec[] = DEMO_AGENTS,
     size: GameSize = 6,
+    board: Board = "standard",
   ) {
     if (!SIZES.includes(size)) throw new Error("仅支持六人、九人、十二人局");
+    if (board === "wolfKing" && size !== 12) throw new Error("白狼王板子仅支持十二人局");
     if (
       pool.length < size ||
       new Set(pool.map((a) => a.id)).size !== pool.length ||
@@ -374,11 +426,12 @@ export class Game {
       throw new Error("真实模型池必须具有不同模型 ID");
     const picked = shuffle(pool).slice(0, size);
     const personas = shuffle(CAST).slice(0, size);
-    const roles = shuffle(rolesFor(size));
+    const roles = shuffle(rolesFor(size, board));
     this.s = {
       id: randomUUID(),
       createdAt: new Date().toISOString(),
       mode,
+      board,
       round: 0,
       stage: "ready",
       players: personas.map((p, i) => ({
@@ -400,6 +453,7 @@ export class Game {
       },
       potions: { antidote: true, poison: true },
       votes: {},
+      exposed: [],
       candidates: [],
       runoff: false,
       firstSeat: randomInt(size),
@@ -459,6 +513,7 @@ export class Game {
     const s = this.s;
     s.round++;
     s.stage = "night";
+    s.nightStartedAt = new Date().toISOString();
     s.votes = {};
     s.candidates = [];
     s.runoff = false;
@@ -530,6 +585,10 @@ export class Game {
     if (task.kind === "wolfVote") targets = alive(s).map((x) => x.id);
     if (task.kind === "potion" || task.kind === "hunterShoot")
       targets = alive(s).map((x) => x.id);
+    if (task.kind === "wolfBomb")
+      targets = alive(s)
+        .filter((x) => x.id !== p.id)
+        .map((x) => x.id);
     if (task.kind === "guard") {
       targets = alive(s)
         .map((x) => x.id)
@@ -540,6 +599,17 @@ export class Game {
       targets = s.candidates.filter((id) => id !== p.id);
     if (task.kind === "sheriffVote")
       targets = s.sheriffCandidates.filter((id) => id !== p.id);
+    let abstain = task.kind === "vote" || task.kind === "sheriffVote" || task.kind === "wolfBomb";
+    // 好人放逐票必须打在仍在场、且第一人称认狼的人身上。平票再投时，认狼者不在候选人里则仍投平票的人。
+    if (task.kind === "vote" && !isWolf(p.role)) {
+      const living = new Set(alive(s).map((x) => x.id));
+      const marked = (s.exposed ?? []).filter((id) => id !== p.id && living.has(id));
+      const forced = task.runoff ? marked.filter((id) => targets.includes(id)) : marked;
+      if (forced.length) {
+        targets = forced;
+        abstain = false;
+      }
+    }
     if (
       task.kind === "speak" ||
       task.kind === "lastWords" ||
@@ -577,12 +647,22 @@ export class Game {
       roster: s.players.map((x) => ({ id: x.id, name: displayName(x), alive: x.alive })),
       memory: s.events
         .filter((e) => visible(e, p.id))
-        .map((e) => structuredClone(e)),
-      mind: currentMind(s, p.id),
+        .map((e) => {
+          const copy = structuredClone(e);
+          if (task.kind !== "vote" && task.kind !== "sheriffVote") return copy;
+          const data = copy.data as { assessment?: Assessment } | undefined;
+          if (copy.type === "assessment" && data?.assessment)
+            delete (data.assessment as { intent?: string }).intent;
+          return copy;
+        }),
+      mind:
+        task.kind === "vote" || task.kind === "sheriffVote"
+          ? voteMind(currentMind(s, p.id))
+          : currentMind(s, p.id),
       task: {
         type: task.kind,
         legalTargets: targets,
-        allowAbstain: task.kind === "vote" || task.kind === "sheriffVote",
+        allowAbstain: abstain,
       },
     };
     if (isWolf(p.role))
@@ -783,9 +863,11 @@ export class Game {
         break;
       case "speak":
         this.add("speech", a.text!, "public", p.id);
+        this.noteExposure(p.id, a.text!);
         break;
       case "lastWords":
         this.add("lastWords", a.text!, "public", p.id);
+        this.noteExposure(p.id, a.text!);
         break;
       case "vote":
         s.votes[p.id] = a.targetId ?? null;
@@ -817,6 +899,24 @@ export class Game {
           p.id,
           { targetId: a.targetId },
         );
+        break;
+      }
+      case "wolfBomb": {
+        if (!a.targetId) {
+          this.add("wolfBomb", "这一轮不自爆。", [p.id], p.id, { declined: true });
+          break;
+        }
+        const victim = s.players.find((x) => x.id === a.targetId)!;
+        p.alive = false;
+        victim.alive = false;
+        this.add(
+          "wolfBomb",
+          `${this.name(p.id)} 自爆出局，带走 ${this.name(a.targetId)}。今日剩余发言和投票取消，直接进入黑夜。`,
+          "public",
+          p.id,
+          { targetId: a.targetId },
+        );
+        s.tasks = [];
         break;
       }
       case "sheriffSignup":
@@ -860,22 +960,39 @@ export class Game {
         );
         break;
     }
+    const bombed = t.kind === "wolfBomb" && !!a.targetId;
     s.tasks.shift();
+    if (bombed) {
+      if (this.checkWin()) return;
+      if (s.round >= s.limits.rounds) this.finish("aborted");
+      else this.night();
+      return;
+    }
     if (t.kind === "lastWords") {
       this.proceedAfterExile();
       return;
     }
     if (t.kind === "sheriffDirection") {
-      s.tasks = this.order().map((id) => ({ kind: "speak", playerId: id }));
+      s.tasks = this.exileSpeeches();
     }
     if (t.kind === "wolfVote" && !s.tasks.some((x) => x.kind === "wolfVote")) {
       const options = Object.values(s.night.wolfVotes);
-      s.night.victim = options.length
-        ? options[randomInt(options.length)]
-        : null;
+      const tally = new Map<string, number>();
+      for (const id of options) tally.set(id, (tally.get(id) ?? 0) + 1);
+      const max = Math.max(0, ...tally.values());
+      const top = [...tally.keys()].filter((id) => tally.get(id) === max);
+      s.night.victim = top.length ? top[randomInt(top.length)] : null;
+      const tied = top.length > 1;
+      const label = !options.length
+        ? "狼人共同目标"
+        : tied
+          ? "狼人最高票平票，程序在并列目标中等概率抽取"
+          : max < options.length
+            ? "狼人按票数采用多数"
+            : "狼人共同目标";
       this.add(
         "wolfChoice",
-        `${new Set(options).size > 1 ? "狼人意见不一致，程序等概率抽取" : "狼人共同目标"}：${this.name(s.night.victim)}`,
+        `${label}：${this.name(s.night.victim)}`,
         s.players.filter((p) => p.alive && isWolf(p.role)).map((p) => p.id),
         undefined,
         { victim: s.night.victim, options },
@@ -896,9 +1013,17 @@ export class Game {
       } else if (this.shouldRunSheriff()) {
         this.startSheriff();
       } else {
-        s.tasks = this.order().map((id) => ({ kind: "speak", playerId: id }));
+        s.tasks = this.exileSpeeches();
       }
     }
+  }
+  // 放逐发言：白狼王仍在场时，每位玩家开口前都可以自爆。警上与平票发言不插入。
+  exileSpeeches(): Task[] {
+    const king = alive(this.s).find((p) => p.role === "wolfKing");
+    const speaks = this.order().map((playerId) => ({ kind: "speak" as Kind, playerId }));
+    if (!king) return speaks;
+    const bomb = { kind: "wolfBomb" as Kind, playerId: king.id };
+    return speaks.flatMap((speak) => [bomb, speak]);
   }
   shouldRunSheriff() {
     const s = this.s;
@@ -1001,7 +1126,7 @@ export class Game {
   endSheriff() {
     const s = this.s;
     s.sheriffStage = null;
-    s.tasks = this.order().map((playerId) => ({ kind: "speak", playerId }));
+    s.tasks = this.exileSpeeches();
   }
   settle() {
     const s = this.s;
@@ -1023,6 +1148,11 @@ export class Game {
           : null;
       if (wolfKilled) dead.add(wolfKilled);
       if (s.night.poison) dead.add(s.night.poison);
+      const poisoned =
+        !!s.night.poison &&
+        s.players.find((p) => p.id === s.night.poison)?.role === "hunter"
+          ? s.night.poison
+          : null;
       if (guarded)
         this.add(
           "guardSaved",
@@ -1044,6 +1174,7 @@ export class Game {
       if (this.checkWin()) return;
       const hunter =
         wolfKilled &&
+        wolfKilled !== poisoned &&
         s.players.find((p) => p.id === wolfKilled)?.role === "hunter"
           ? wolfKilled
           : null;
@@ -1061,7 +1192,7 @@ export class Game {
         this.startSheriff();
         return;
       }
-      s.tasks = this.order().map((playerId) => ({ kind: "speak", playerId }));
+      s.tasks = this.exileSpeeches();
     } else if (!s.runoff && s.stage === "day" && !Object.keys(s.votes).length) {
       s.tasks = alive(s)
         .filter((p) => p.id !== s.fool)
@@ -1112,6 +1243,19 @@ export class Game {
         );
     }
   }
+  noteExposure(playerId: string, text: string) {
+    if (!admitsWolf(text)) return;
+    const s = this.s;
+    const list = (s.exposed ??= []);
+    if (list.includes(playerId)) return;
+    list.push(playerId);
+    this.add(
+      "exposure",
+      `${this.name(playerId)} 在公开发言里以第一人称认狼，标记保留到其出局。`,
+      "public",
+      playerId,
+    );
+  }
   order() {
     const s = this.s;
     const n = s.players.length;
@@ -1160,13 +1304,13 @@ export class Game {
     );
     // 放逐后先检查胜负：若已分出胜负则直接结束，不再处理技能或遗言。
     if (this.checkWin()) return;
-    if (exiled && (exiled.role === "hunter" || exiled.role === "wolfKing")) {
-      // 技能先行：猎人先开枪、白狼王先发动技能，遗言推迟到技能结算之后。
+    if (exiled?.role === "hunter") {
+      // 技能先行：猎人先开枪，遗言推迟到开枪结算之后。被放逐的白狼王不能自爆。
       s.hunter = { id: exiled.id, after: "night", lastWords: true };
       s.tasks = [{ kind: "hunterShoot", playerId: exiled.id }];
       this.add(
         "hunterTrigger",
-        `${this.name(exiled.id)} 被放逐，${exiled.role === "wolfKing" ? "作为白狼王发动技能带走" : "作为猎人开枪带走"}一名存活玩家。`,
+        `${this.name(exiled.id)} 被放逐，作为猎人开枪带走一名存活玩家。`,
         "public",
       );
       return;
@@ -1240,10 +1384,16 @@ export function view(s: State, god = false) {
       audience: e.audience === "public" ? "public" : "private",
     }));
   const t = s.tasks[0];
+  const kind = t?.kind;
+  const groupBallot =
+    (kind === "vote" || kind === "sheriffVote") &&
+    s.tasks.every((task) => task.kind === kind);
   return {
     id: s.id,
     createdAt: s.createdAt,
+    nightStartedAt: s.nightStartedAt,
     mode: s.mode,
+    board: s.board ?? "standard",
     round: s.round,
     stage: s.stage,
     result: s.result,
@@ -1260,12 +1410,18 @@ export function view(s: State, god = false) {
       return {eventId: e.id, round: e.round, stage: e.stage, playerId: e.playerId!,
         kind: data.kind, assessment: data.assessment} satisfies AssessmentSnapshot;
     }),
-    activeId:
-      god || s.stage === "day" || s.stage === "tie"
+    activeId: groupBallot || (kind === "wolfBomb" && !god)
+      ? null
+      : god || s.stage === "day" || s.stage === "tie"
         ? (t?.playerId ?? null)
         : null,
-    taskKind:
-      god || s.stage === "day" || s.stage === "tie" ? (t?.kind ?? null) : null,
+    taskKind: groupBallot
+      ? (kind ?? null)
+      : kind === "wolfBomb" && !god
+        ? null
+        : god || s.stage === "day" || s.stage === "tie"
+          ? (t?.kind ?? null)
+          : null,
     sheriff: s.sheriff,
     sheriffStage: s.sheriffStage,
     sheriffCandidates: s.sheriffCandidates,

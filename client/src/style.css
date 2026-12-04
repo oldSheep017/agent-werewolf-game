@@ -26,7 +26,7 @@ input {
 }
 button {
   color: inherit;
-  cursor: pointer;
+  cursor: default;
   background: none;
   border: 0;
   display: inline-flex;
@@ -897,7 +897,7 @@ button svg {
   min-width: 40px;
   accent-color: #b59c6b;
   height: 3px;
-  cursor: pointer;
+  cursor: default;
 }
 .timeline > span {
   font-size: 9px;
@@ -1188,7 +1188,7 @@ code {
 }
 .audit summary {
   font-size: 10px;
-  cursor: pointer;
+  cursor: default;
   color: #bba87f;
 }
 .audit pre {
