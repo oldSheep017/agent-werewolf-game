@@ -1,0 +1,27 @@
+.archive-panel { font:400 14px/1.7 var(--font-ui); color:var(--ink); overflow-wrap:anywhere; }
+.archive-panel h2 { padding-right:36px; font:600 26px/1.45 var(--stage-heading); }
+.archive-panel p,.archive-panel small { display:block; margin:6px 0; font-size:13px; color:var(--soft-ink); }
+.archive-panel article,.archive-panel footer {
+  display:flex; align-items:center; gap:9px; padding:14px 0; border-top:1px solid var(--edge);
+}
+.archive-panel article:first-of-type { margin-top:16px; }
+.archive-panel article > div:first-child { flex:1; min-width:0; }
+.archive-panel article small { margin:2px 0 0; font-size:12px; }
+.archive-panel strong,.archive-panel .pool-error { color:#a03238; }
+.is-night .archive-panel :is(strong,.pool-error) { color:#ffb1a9; }
+.archive-panel strong { margin-left:8px; font-size:12px; }
+.archive-panel .recovery-seat .stage-select { width:47%; }
+.archive-panel button {
+  border:1px solid var(--edge); background:var(--room); padding:7px 12px; border-radius:7px;
+  color:var(--ink); font:600 13px/1.5 var(--font-ui); cursor:pointer;
+}
+.archive-panel .resume-primary { color:#16233c; background:#f6ce86; border-color:#ecc07c; box-shadow:0 2px #a16a39; }
+.archive-panel button:hover:not(:disabled) { background:var(--selection); color:var(--accent); border-color:var(--accent); }
+.archive-panel footer { position:sticky; bottom:0; flex-wrap:wrap; justify-content:flex-end; background:var(--paper); z-index:1; }
+.archive-panel .recovery-bulk { margin-top:12px; background:var(--room); padding:10px; border-radius:8px; }
+.cinema.is-night .chronicle .referee { background:var(--room); }
+@media(max-width:520px) {
+  .archive-panel article { flex-wrap:wrap; }
+  .archive-panel article > div:first-child { flex-basis:100%; }
+  .archive-panel .recovery-seat .stage-select { width:100%; }
+}

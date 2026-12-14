@@ -1,0 +1,136 @@
+/* Portals and the stage share the same palette. Artwork follows the game clock. */
+.MuiDialog-paper.theatre-dialog, .MuiPaper-root.stage-options, .loading,
+.app.cinema[data-scene], .app.cinema[data-scene] > .control-bar,
+.app.cinema[data-scene] .theatre-layout .chronicle {
+  --ink:#202c44; --soft-ink:#67594c; --paper:#fff5e1; --room:#f3e6ce;
+  --edge:#d4bc99; --accent:#814a27; --selection:#f2dfbb; --gold:#8a5826; --signal:#273649;
+  --action:#245854; --action-ink:#fff9e6; --shadow:#946739; --scroll-thumb:#a17b51;
+  color-scheme:light; background-color:var(--paper); color:var(--ink);
+}
+.MuiDialog-paper.theatre-dialog.is-night, .MuiPaper-root.stage-options.is-night, .loading.is-night,
+.app.cinema.is-night[data-scene], .app.cinema.is-night[data-scene] > .control-bar,
+.app.cinema.is-night[data-scene] .theatre-layout .chronicle {
+  --ink:#fff1d6; --soft-ink:#bccae1; --paper:#162641; --room:#223655;
+  --edge:#485c7c; --accent:#f4ce8d; --selection:#334968; --gold:#e9c78e; --signal:#354960;
+  --action:#f6ce86; --action-ink:#16233c; --shadow:#09162e; --scroll-thumb:#869bc1;
+  color-scheme:dark;
+}
+.MuiDialog-paper.theatre-dialog,.MuiPaper-root.stage-options {
+  border-radius:14px; border:1px solid #d9b77e;
+  box-shadow:0 4px var(--shadow),0 18px 48px #080e214d;
+}
+/* Portal content uses the dialog palette, independently of the live game scene. */
+.theatre-dialog:not(.is-night) {
+  & :is(.cast-book,.dc) { color:var(--ink); background:var(--paper); }
+  & :is(.dc aside,.preferences aside) {
+    background:linear-gradient(#f6e5c9 40%,#f6e5c9eb 73%,#f6e5c960),url("/stage/day.webp") 34% bottom / auto 48% no-repeat;
+  }
+  & :is(.dc h2,.dc h3,.dc h4,.preferences aside h2,.cast-bio p,.cast-bio aside p) { color:var(--ink); }
+  & :is(.dc small,.dc p,.dc label.dc-warning,.dc-actions span,.cast-book small,.cast-bio dt,.cast-editor p) { color:var(--soft-ink); }
+  & :is(.dc nav i,.preferences nav span,.dc-metrics b,.dc-row > span,.cast-bio strong,.cast-bio h4,.cast-editor label,.cast-soul summary) { color:var(--accent); }
+  & :is(.dc button,.dc-open,.preferences nav button,.cast-book button,.dc .dc-alert,.dc-confirm) {
+    color:var(--ink); background:#fff9ec; border-color:var(--edge);
+  }
+  & :is(.dc button,.dc-open,.preferences nav button,.cast-book button):hover:not(:disabled) {
+    color:var(--accent); background:#ffe8b8; border-color:#ac763d; filter:none;
+  }
+  & :is(.dc,.preferences,.cast-book) button[aria-pressed=true] {
+    background:#f5d597; border-color:#b48446; color:#17233b;
+  }
+  & :is(.dc input:not([type=checkbox]),.cast-editor input,.cast-editor textarea) {
+    background:#fffdf6; color:var(--ink); border-color:var(--edge);
+  }
+  & :is(.dc input,.cast-editor input,.cast-editor textarea)::placeholder { color:#786858; }
+  & :is(.dc header,.dc .dc-row,.cast-book header,.cast-book nav,.cast-bio dl,.cast-soul) { border-color:var(--edge); }
+  & :is(.dc .dc-risk,.cast-editor [role=alert]) { color:#912b28; background:#ffede2; border-color:#bd796b; }
+  & .dc input[type=checkbox] { accent-color:#245854; }
+  & :is(.dc-banner,.system-cover) { background:linear-gradient(95deg,#fff1d5 5%,#fff1d5de 37%,transparent 90%),url("/stage/lobby-day.webp") 60% 36%/cover; color:var(--ink); text-shadow:none; }
+  & :is(.dc-banner strong,.dc-banner span) { color:var(--ink); }
+  & .dc-person { background:linear-gradient(90deg,transparent,#fff1d5 52%),url("/stage/day.webp") center/cover; }
+  & .cast-landscape { background:url("/stage/day.webp") center/cover; }
+  & .cast-landscape blockquote { color:#fff5dd; }
+}
+
+/* Keep scene artwork and role colours independent of interface contrast. */
+.cinema #theatre-tools { color:var(--ink); background:var(--paper); border-color:var(--gold); }
+.cinema #theatre-tools .music-controls .MuiSlider-root { color:var(--accent); }
+.cinema .chronicle .referee { background:var(--room); }
+.theatre-dialog .archive-panel .resume-primary,
+.theatre-dialog .match-setup .match-apply,
+.theatre-dialog .connections .pool-actions button:last-child,
+.theatre-dialog .system-actions button:first-child,
+.theatre-dialog .cast-book :is(.cast-new,.cast-save),
+.theatre-dialog .dc button.dc-main {
+  color:var(--action-ink); background:var(--action); border-color:var(--action);
+  box-shadow:0 2px var(--shadow); font-weight:700;
+}
+.theatre-dialog :is(.archive-panel .resume-primary,.match-setup .match-apply,.system-actions button:first-child,
+  .cast-book .cast-save,.cast-book .cast-new,.dc button.dc-main):hover:not(:disabled) {
+  background:color-mix(in srgb,var(--action),var(--ink) 10%); color:var(--action-ink); filter:none;
+}
+.theatre-dialog :is(button,input,textarea):disabled { cursor:not-allowed; opacity:.55; }
+.theatre-dialog :is(input,textarea):not(.MuiInputBase-input):focus-visible,
+.cinema :is(button,summary,[role=button]):focus-visible,
+.theatre-dialog .dialog-close.MuiIconButton-root:focus-visible {
+  outline:2px solid var(--accent); outline-offset:2px;
+}
+.theatre-dialog :is(input,textarea) { caret-color:var(--accent); accent-color:var(--action); }
+.theatre-dialog input[type=file]::file-selector-button {
+  font:inherit; padding:5px 10px; margin-right:10px; cursor:pointer;
+  border:1px solid var(--edge); border-radius:6px; background:var(--room); color:var(--ink);
+}
+.theatre-dialog input[type=file]::file-selector-button:hover { background:var(--selection); color:var(--accent); }
+.theatre-dialog :is(.dialog-body,.cast-editor,.cast-history,.pref-list,.dc main,aside,textarea),
+.cinema :is(.chronicle,.log-scroll,.playback-controls,.speech-caption p,#theatre-tools),
+.MuiPaper-root.stage-options {
+  scrollbar-width:thin; scrollbar-color:var(--scroll-thumb) transparent;
+  overscroll-behavior:contain;
+}
+.theatre-dialog .dialog-close.MuiIconButton-root { box-shadow:0 1px 3px #0b183329; }
+.theatre-dialog:not(.is-night) .pref-switch[aria-checked=true] { background:var(--action); border-color:var(--action); }
+.theatre-dialog:not(.is-night) .pref-switch[aria-checked=true]::before { background:var(--action-ink); }
+.theatre-dialog .dc main,.theatre-dialog .cast-editor { scrollbar-gutter:stable; }
+.theatre-dialog .dc .stage-select.MuiInputBase-root { background:var(--room); color:var(--ink); }
+.theatre-dialog .dc input[type=checkbox] { accent-color:var(--action); }
+.theatre-dialog .dc :is(.dc-row,.dc-actions) { border-color:var(--edge); }
+.loading h1 { color:var(--ink); font-family:var(--stage-dialogue); }
+.loading p { color:var(--soft-ink); }
+@media(max-width:600px) {
+  .theatre-dialog:not(:is(.review-dialog,.diary-dialog,.profile-dialog,.settings-dialog,.data-dialog,.character-dialog)) .MuiDialogContent-root.dialog-body {
+    padding:24px 16px 18px;
+  }
+  .theatre-dialog .dialog-close.MuiIconButton-root { top:10px; right:10px; }
+  .theatre-dialog :is(.match-setup header,.archive-panel h2,.dialog-body > h2) { padding-right:42px; }
+}
+
+/* MUI's primary text defaults to navy even when the record panel is dark. */
+.cinema .chronicle-tabs .MuiTab-root { color:var(--soft-ink); }
+.cinema .chronicle-tabs .MuiTab-root.Mui-selected,
+.cinema .chronicle-tabs .MuiTab-root:hover:not(:disabled) { color:var(--accent); }
+.cinema .chronicle-tabs .MuiTabs-indicator { background:var(--accent); }
+.cinema .log-phase-title { background:var(--room); color:var(--accent); border-color:var(--edge); }
+.cinema .log-phase-title span { color:var(--soft-ink); }
+.cinema .log-phase .event.key-event { background:var(--room); border-left-color:var(--gold); }
+.cinema .control-bar button.MuiButton-root.Mui-disabled {
+  color:var(--soft-ink); opacity:.62; background:var(--room); border-color:var(--edge); box-shadow:none;
+}
+.cinema .stage-panel :is(.speech-caption,.scene-caption) {
+  background:var(--room); color:var(--ink); border-block-start:1px solid var(--edge);
+}
+.cinema .stage-panel :is(.speech-caption header,.scene-caption strong,.speech-caption .speech-em) { color:var(--accent); }
+.cinema .stage-panel .speech-caption header small { color:var(--soft-ink); }
+.cinema .speech-caption .stream-caret { background:var(--accent); }
+.cinema .night-order .ritual-steps {
+  background:var(--paper); color:var(--ink); border:1px solid var(--gold);
+  --soft-ink:inherit; box-shadow:0 4px var(--shadow),0 10px 25px #09152933;
+}
+.cinema .stage-panel .night-ritual { --ink:inherit; --edge:inherit; --soft-ink:inherit; background:var(--room); color:var(--ink); }
+.cinema .night-ritual :is(.ritual-title strong,.ritual-foot > span) { color:var(--accent); }
+.cinema .night-ritual .ritual-moon,
+.cinema .ritual-step:not(.current) :is(.ritual-icon,.ritual-mark) { color:var(--accent); }
+.cinema .night-ritual .ritual-foot .ritual-warn { color:#932e31; }
+.cinema.is-night .night-ritual .ritual-foot .ritual-warn { color:#ffb1a9; }
+
+/* Put the bottom inset inside the sticky footer so seats cannot peek out below it. */
+.theatre-dialog .dialog-body.MuiDialogContent-root:has(> .match-setup):not(.profile-dialog) { padding-bottom:0; }
+.theatre-dialog .match-setup footer { bottom:0; padding-bottom:18px; z-index:1; }

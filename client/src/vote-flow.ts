@@ -127,6 +127,7 @@ export function curvedArrow(
   lane = 0,
   lanes = 1,
   mutual = false,
+  radius = 28,
 ) {
   const dist = length(sub(to, from));
   if (dist < 24) return null;
@@ -145,20 +146,23 @@ export function curvedArrow(
     samples.push({ p, t, along });
     prev = p;
   }
-  const total = samples[samples.length - 1]?.along ?? 0;
-  const trimStart = 34;
-  const trimEnd = 30 + HEAD_LENGTH;
-  if (total <= trimStart + trimEnd + 12) return null;
-  const kept = samples.filter((sample) => sample.along >= trimStart && sample.along <= total - trimEnd);
+  // The first and last visible points must clear the actual portraits, even
+  // on short, strongly curved routes between two adjacent seats.
+  const headLength = Math.min(HEAD_LENGTH, Math.max(7, (dist - 2 * radius) * .4));
+  const kept = samples.filter(({ p }) =>
+    length(sub(p, from)) >= radius + 3 && length(sub(p, to)) >= radius + 2 + headLength
+  );
   if (kept.length < 2) return null;
   const span = kept[kept.length - 1].along - kept[0].along || 1;
+  const headWidth = HEAD_WIDTH * headLength / HEAD_LENGTH;
+  const neckWidth = Math.min(NECK_WIDTH, headWidth * .6);
   const left: Point[] = [];
   const right: Point[] = [];
   for (const sample of kept) {
     const tangent = norm(quadTangent(from, control, aim, sample.t));
     const side = perp(tangent);
     const local = (sample.along - kept[0].along) / span;
-    const width = TAIL_WIDTH + (NECK_WIDTH - TAIL_WIDTH) * Math.pow(local, 0.72);
+    const width = TAIL_WIDTH + (neckWidth - TAIL_WIDTH) * Math.pow(local, 0.72);
     left.push(add(sample.p, mul(side, width / 2)));
     right.push(add(sample.p, mul(side, -width / 2)));
   }
@@ -167,9 +171,9 @@ export function curvedArrow(
   const dir = norm(quadTangent(from, control, aim, last.t));
   const side = perp(dir);
   const neck = last.p;
-  const tip = add(neck, mul(dir, HEAD_LENGTH));
-  const baseLeft = add(neck, mul(side, HEAD_WIDTH / 2));
-  const baseRight = add(neck, mul(side, -HEAD_WIDTH / 2));
+  const tip = add(neck, mul(dir, headLength));
+  const baseLeft = add(neck, mul(side, headWidth / 2));
+  const baseRight = add(neck, mul(side, -headWidth / 2));
   const nums = (point: Point) => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
   const d = [
     `M ${nums(left[0])}`,
@@ -186,6 +190,6 @@ export function curvedArrow(
     crest,
     tip,
     tailWidth: TAIL_WIDTH,
-    headWidth: HEAD_WIDTH,
+    headWidth,
   };
 }

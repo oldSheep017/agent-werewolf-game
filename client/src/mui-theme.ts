@@ -1,34 +1,39 @@
 import { createTheme } from "@mui/material/styles";
 
-const fontFamily =
-  '"Manrope Variable", "Noto Sans SC Variable", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif';
-
+import { stage } from "./stage-theme";
 /** Day = warm tabletop club, night = moonlit blue stage. */
 export function theatreTheme(night: boolean) {
   const day = !night;
+  const floating = {
+    fontFamily: stage.body,
+    color: day ? "#202c44" : "#fff1d6",
+    backgroundColor: day ? "#fff5e1" : "#162641",
+    border: "1px solid " + (day ? "#b98a52" : "#d9b77e"),
+    boxShadow: "0 3px " + (day ? "#946739" : "#09162e") + ", 0 8px 24px #080e2129",
+  };
   return createTheme({
     palette: day
       ? {
           mode: "light",
-          primary: { main: "#1f4d3a", contrastText: "#f4faf6" },
-          secondary: { main: "#95622e" },
+          primary: { main: "#263956", contrastText: "#f4faf6" },
+          secondary: { main: stage.wine },
           background: { default: "#f2ecdf", paper: "#fffcf5" },
           text: { primary: "#1c2822", secondary: "#5e6a60" },
           divider: "#d9d3c6",
-          action: { hover: "rgba(31, 77, 58, 0.08)", selected: "rgba(31, 77, 58, 0.14)" },
+          action: { hover: "rgba(38, 57, 86, 0.08)", selected: "rgba(38, 57, 86, 0.14)" },
         }
       : {
           mode: "dark",
-          primary: { main: "#1f4d3a", contrastText: "#f4faf6" },
-          secondary: { main: "#b2bdd6" },
-          background: { default: "#293858", paper: "#303d60" },
+          primary: { main: "#263956", contrastText: "#f4faf6" },
+          secondary: { main: stage.moon },
+          background: { default: stage.midnight, paper: "#303d60" },
           text: { primary: "#e3e7f4", secondary: "#b2bdd6" },
           divider: "#c4cbea28",
-          action: { hover: "rgba(31, 77, 58, 0.28)", selected: "rgba(31, 77, 58, 0.40)" },
+          action: { hover: "rgba(38, 57, 86, 0.28)", selected: "rgba(38, 57, 86, 0.40)" },
         },
-    shape: { borderRadius: 12 },
+    shape: { borderRadius: 8 },
     typography: {
-      fontFamily,
+      fontFamily: stage.body,
       button: { textTransform: "none", fontWeight: 600, letterSpacing: 0.2 },
     },
     components: {
@@ -38,14 +43,14 @@ export function theatreTheme(night: boolean) {
           root: {
             minWidth: 0,
             padding: "9px 16px",
-            borderRadius: 12,
+            borderRadius: 8,
             fontSize: 12,
             lineHeight: 1.35,
             "& .MuiButton-startIcon": { marginRight: 7, marginLeft: 0 },
           },
           sizeSmall: { padding: "6px 12px", fontSize: 11 },
           contained: {
-            boxShadow: day ? "0 3px 0 #214d3a" : "0 3px 0 #a98e62",
+            boxShadow: day ? "0 3px 0 #0f1e36" : "0 3px 0 #a98e62",
           },
           outlined: { borderColor: day ? "#9e845a33" : "#c4cbea33" },
           text: { padding: "7px 10px" },
@@ -53,13 +58,13 @@ export function theatreTheme(night: boolean) {
       },
       MuiIconButton: {
         styleOverrides: {
-          root: { borderRadius: 11, padding: 9 },
+          root: { borderRadius: 8, padding: 9 },
           sizeSmall: { padding: 6 },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: 999, fontSize: 11, height: 26 },
+          root: { borderRadius: 8, fontSize: 11, height: 26 },
           outlined: { borderColor: day ? "#9e845a33" : "#c4cbea33" },
         },
       },
@@ -96,7 +101,7 @@ export function theatreTheme(night: boolean) {
             textTransform: "none",
             fontSize: 11,
             fontWeight: 600,
-            borderRadius: 999,
+            borderRadius: 8,
             borderColor: day ? "#9e845a33" : "#c4cbea33",
             padding: "6px 13px",
             color: "inherit",
@@ -112,24 +117,25 @@ export function theatreTheme(night: boolean) {
       },
       MuiDialog: {
         styleOverrides: {
-          paper: {
-            backgroundImage: "none",
-            borderRadius: 24,
-            border: day ? "1px solid #9e845a33" : "1px solid #c4cbea28",
-            boxShadow: "0 30px 100px rgba(23, 43, 53, 0.28)",
+          root: {
+            "& .MuiBackdrop-root": {
+              backgroundColor: "rgba(9, 17, 30, .58)",
+              backdropFilter: "blur(6px)",
+            },
           },
         },
       },
       MuiTooltip: {
         styleOverrides: {
           tooltip: {
-            fontSize: 11,
+            ...floating,
+            fontSize: 13,
             lineHeight: 1.55,
             padding: "7px 10px",
             borderRadius: 9,
-            backgroundColor: day ? "#26382e" : "#172038",
+
           },
-          arrow: { color: day ? "#26382e" : "#172038" },
+          arrow: { color: floating.backgroundColor },
         },
       },
       MuiOutlinedInput: {
@@ -152,7 +158,12 @@ export function theatreTheme(night: boolean) {
       },
       MuiAlert: {
         styleOverrides: {
-          root: { borderRadius: 12, fontSize: 12 },
+          root: {
+            ...floating, borderRadius: 10, fontSize: 14, alignItems: "center", overflowWrap: "anywhere",
+            "& .MuiAlert-icon": { color: day ? "#245854" : "#f6ce86" },
+            "& .MuiAlert-action": { paddingTop: 0 },
+            "& .MuiIconButton-root:hover": { color: floating.color },
+          },
         },
       },
       MuiPaper: {

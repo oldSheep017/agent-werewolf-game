@@ -1,4 +1,5 @@
 export const BRANDS = {
+  custom: { name: "自定义模型", icon: "custom", background: "#eff2fa" },
   longcat: {
     name: "LongCat · 美团",
     icon: "longcat-color",
@@ -18,7 +19,10 @@ export const BRANDS = {
   ling: { name: "Ling · 蚂蚁百灵", icon: "ling-color", background: "#fff0f1" },
 } as const;
 export type BrandId = keyof typeof BRANDS;
+export const DEFAULT_WINDOW = 32768;
+export const WINDOWS = [8, 16, 32, 64, 128, 256, 512, 1024].map(k => k * 1024);
 export type AgentSpec = {
+  contextWindow?: number;
   id: string;
   brand: BrandId;
   label: string;
@@ -43,7 +47,7 @@ export const DEMO_AGENTS: AgentSpec[] = (
     "glm",
     "kimi",
     "longcat",
-    "hunyuan",
+    "stepfun",
     "ling",
     "deepseek",
     "qwen",

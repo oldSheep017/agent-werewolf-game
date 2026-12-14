@@ -11,7 +11,11 @@ data/
 .workbuddy/
 
 # 界面对比截图和一次性任务书
-docs/
+/docs/*
+!/docs/cast.md
+!/docs/stage-design.md
 
-# 配乐原始 WAV，由脚本再生成；页面只使用 client/public/audio 里的 FLAC
-assets/
+# 配乐原始 WAV，由脚本再生成；发布配乐位于 client/public/audio
+/assets/*
+!/assets/cast/
+!/assets/stage/

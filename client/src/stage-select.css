@@ -1,0 +1,57 @@
+/* Triggers inherit the current dialog palette. The popup is portalled to body. */
+.stage-select.MuiInputBase-root {
+  min-width:0; height:36px; color:var(--ink); background:var(--room);
+  border:1px solid var(--edge); border-radius:7px;
+  font:500 13px/1.5 var(--font-ui);
+  transition:border-color .15s, box-shadow .15s;
+}
+.stage-select .MuiSelect-select.MuiSelect-standard {
+  box-sizing:border-box; min-height:0; width:100%; padding:0 30px 0 10px;
+  line-height:inherit; border-radius:inherit; background:transparent;
+}
+.stage-select .MuiSelect-icon {
+  color:var(--accent); width:18px; height:18px; top:calc(50% - 9px); right:7px;
+  transition:transform .16s;
+}
+.stage-select.MuiInputBase-root:hover:not(.Mui-disabled),
+.stage-select.MuiInputBase-root.Mui-focused {
+  border-color:var(--accent); box-shadow:inset 0 -2px var(--accent);
+}
+.stage-select.MuiInputBase-root.Mui-disabled { opacity:.56; }
+.stage-select .MuiSelect-select.Mui-disabled { -webkit-text-fill-color:currentColor; }
+.stage-select.MuiInputBase-root.Mui-error { border:2px solid #dd6666; }
+.match-seat .stage-select.MuiInputBase-root { background:var(--paper); height:32px; }
+.match-seat .stage-select + .stage-select { margin-top:5px; font-size:12px; color:var(--soft-ink); }
+.connection-address .stage-select.MuiInputBase-root { height:45px; font-size:14px; font-weight:400; }
+
+.MuiPaper-root.stage-options {
+  background:var(--paper); color:var(--ink); border-radius:10px;
+  max-height:min(360px,50dvh); max-width:min(400px,calc(100vw - 32px));
+  box-shadow:0 3px #101e35,0 10px 26px #080e214d;
+  scrollbar-color:var(--edge) transparent; scrollbar-width:thin;
+}
+.stage-options .MuiMenu-list { padding:5px; }
+.stage-options .MuiMenuItem-root {
+  display:flex; gap:9px; min-height:37px; border-radius:6px; padding:7px 10px;
+  white-space:normal; overflow-wrap:anywhere; font:500 14px/1.45 var(--font-ui);
+}
+.stage-options .MuiMenuItem-root > span { min-width:0; flex:1; }
+.stage-options small { display:block; color:var(--soft-ink); font-size:12px; }
+.stage-options img {
+  width:32px; height:32px; border-radius:50%; object-fit:cover; border:1px solid var(--edge);
+}
+.stage-options img[src^="/icons/"] { padding:5px; background:#fff9ea; object-fit:contain; }
+.stage-options .MuiMenuItem-root:is(:hover,.Mui-focusVisible) { background:var(--room); }
+.stage-options .MuiMenuItem-root.Mui-selected,
+.stage-options .MuiMenuItem-root.Mui-selected:is(:hover,.Mui-focusVisible) {
+  color:var(--accent); background:var(--selection); font-weight:700;
+}
+.stage-options .MuiMenuItem-root.Mui-selected::after {
+  content:""; flex:none; width:6px; height:11px; margin:0 4px 3px;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.stage-options .MuiMenuItem-root.Mui-focusVisible { outline:2px solid var(--accent); outline-offset:-2px; }
+.stage-options .MuiMenuItem-root.Mui-disabled { opacity:.5; }
+@media (prefers-reduced-motion:reduce) {
+  .stage-select.MuiInputBase-root,.stage-select .MuiSelect-icon { transition:none; }
+}

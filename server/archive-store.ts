@@ -30,7 +30,7 @@ export type ArchiveMeta = SaveMeta & {
 export interface ArchiveStore {
   save(id: string, text: string, meta: SaveMeta): void;
   read(id: string): Promise<State[]>;
-  list(): Promise<ArchiveMeta[]>;
+  list(localOnly?: boolean): Promise<ArchiveMeta[]>;
   flush(id?: string): Promise<void>;
 }
 
@@ -101,8 +101,9 @@ class MirroredArchiveStore implements ArchiveStore {
       return this.mirror.read(id);
     }
   }
-  async list(): Promise<ArchiveMeta[]> {
+  async list(localOnly = false): Promise<ArchiveMeta[]> {
     const local = await this.local.list();
+    if (localOnly) return local;
     const seen = new Set(local.map((x) => x.id));
     const remote = await this.mirror.list();
     return [...local, ...remote.filter((x) => !seen.has(x.id))];

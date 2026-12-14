@@ -1,39 +1,84 @@
-import React, { useEffect, useRef, useState } from "react";
-import IconButton from "@mui/material/IconButton";
+import { useEffect, useRef, useState } from "react";
 import Slider from "@mui/material/Slider";
-import Tooltip from "@mui/material/Tooltip";
-export function TheatreMusic({ night }: { night: boolean; active: boolean }) {
-  const [enabled,setEnabled]=useState(false), [volume,setVolume]=useState(.35), [hidden,setHidden]=useState(document.hidden), [error,setError]=useState("");
-  const audio=useRef<HTMLAudioElement[]>([]), fade=useRef<ReturnType<typeof setInterval> | null>(null);
-  useEffect(()=>{const listener=()=>setHidden(document.hidden);document.addEventListener("visibilitychange",listener);return()=>document.removeEventListener("visibilitychange",listener);},[]);
-  useEffect(()=>{
-    if(fade.current)clearInterval(fade.current);
-    const tracks=audio.current, start=tracks.map(a=>a.volume), target=tracks.map((_,i)=>enabled&&!hidden&&(i===1)===night?volume:0), began=performance.now();
-    fade.current=setInterval(()=>{const mix=Math.min(1,(performance.now()-began)/1500);tracks.forEach((a,i)=>a.volume=Math.max(0,Math.min(1,start[i]+(target[i]-start[i])*mix)));if(mix===1){if(fade.current)clearInterval(fade.current);if(!enabled)tracks.forEach(a=>a.pause());}},50);
-    return()=>{if(fade.current)clearInterval(fade.current);};
-  },[enabled,night,hidden,volume]);
-  useEffect(()=>()=>{audio.current.forEach(a=>{a.pause();a.removeAttribute("src");a.load();});},[]);
-  async function toggle() {
-    if(enabled){setEnabled(false);return;}
-    if(!audio.current.length)audio.current=["day-village-v1","night-village-v1"].map(name=>{const a=new Audio(`/audio/${name}.flac`);a.loop=true;a.volume=0;return a;});
-    try {await Promise.all(audio.current.map(a=>a.play()));setError("");setEnabled(true);}
-    catch {audio.current.forEach(a=>a.pause());setError("音乐未能播放，请再次点击开启");setEnabled(false);}
-  }
+import type { SettingProps } from "./SettingsCenter";
+
+const songs = {
+  lobby: "Moonlit Village Secret",
+  day: "Morning in the Willow Village",
+  night: "The Breathing Void",
+};
+
+export function TheatreMusic({ scene, prefs, update }: Pick<SettingProps, "prefs" | "update"> & { scene: keyof typeof songs }) {
+  const [away, setAway] = useState(() => document.hidden || !document.hasFocus());
+  const [blocked, setBlocked] = useState(false);
+  const tracks = useRef<HTMLAudioElement[]>([]);
+  const lobby = scene === "lobby";
+  const moon = prefs.track === "auto" ? scene === "night" : prefs.track === "night";
+  const muted = prefs.muteAway && away;
+  const level = prefs.master * prefs.volume / 10000;
+  useEffect(() => {
+    const sync = () => setAway(document.hidden || !document.hasFocus());
+    window.addEventListener("blur", sync);
+    window.addEventListener("focus", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.removeEventListener("blur", sync);
+      window.removeEventListener("focus", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+  useEffect(() => {
+    if (!prefs.music) { setBlocked(false); return; }
+    const playlist = lobby ? [songs.lobby] : [songs.day, songs.night];
+    const audio = playlist.map(name => {
+      const a = new Audio(`/audio/${name}.mp3`);
+      a.loop = true;
+      a.volume = 0;
+      return a;
+    });
+    tracks.current = audio;
+    let disposed = false;
+    const play = () => {
+      void Promise.all(audio.map(a => a.play())).then(() => {
+        if (!disposed) setBlocked(false);
+      }).catch(() => {
+        if (disposed) return;
+        audio.forEach(a => a.pause());
+        setBlocked(true);
+        window.addEventListener("pointerdown", play, { once: true });
+      });
+    };
+    play();
+    return () => {
+      disposed = true;
+      window.removeEventListener("pointerdown", play);
+      audio.forEach(a => { a.pause(); a.removeAttribute("src"); a.load(); });
+      tracks.current = [];
+    };
+  }, [prefs.music, lobby]);
+  useEffect(() => {
+    const audio = tracks.current;
+    if (!audio.length) return;
+    audio.forEach(a => { a.muted = muted || !level; });
+    const start = audio.map(a => a.volume);
+    const began = performance.now();
+    const timer = setInterval(() => {
+      const mix = Math.min(1, (performance.now() - began) / 600);
+      audio.forEach((a, i) => {
+        const target = lobby || (i === 1) === moon ? level : 0;
+        a.volume = Math.max(0, Math.min(1, start[i] + (target - start[i]) * mix));
+      });
+      if (mix === 1) clearInterval(timer);
+    }, 40);
+    return () => clearInterval(timer);
+  }, [level, lobby, moon, muted, prefs.music]);
+  if (lobby) return null;
   return <div className="music-controls" role="group" aria-label="背景音乐">
-    <Tooltip title="本地循环音乐，昼夜自动切换；页面隐藏时渐弱">
-      <IconButton
-        size="small"
-        className={"music-toggle" + (enabled ? " is-on" : "")}
-        onClick={() => void toggle()}
-        aria-pressed={enabled}
-        aria-label={enabled ? "关闭音乐" : "开启音乐"}
-      >
-        <span aria-hidden="true">{enabled ? "♫" : "♪"}</span>
-        <span>{enabled ? "关闭音乐" : "开启音乐"}</span>
-      </IconButton>
-    </Tooltip>
-    <span>{night?"月下低语":"白昼推理"} · {enabled?(!hidden?"播放中":"已渐弱"):"静音"}</span>
-    <label>音量 <Slider size="small" min={0} max={50} value={Math.round(volume*100)} aria-label="背景音乐音量" onChange={(_, value)=>setVolume(Number(value)/100)} sx={{width:72, color:"var(--accent)"}}/></label>
-    {error&&<small role="status">{error}</small>}
+    <button className="music-toggle" aria-pressed={prefs.music} onClick={() => update({ music: !prefs.music })}>
+      {prefs.music ? "关闭音乐" : "开启音乐"}
+    </button>
+    <span>{moon ? "虚空之息" : "柳村清晨"} · {blocked ? "点击页面恢复播放" : prefs.music && !muted && level ? "播放中" : "静音"}</span>
+    <label>音量 <Slider size="small" min={0} max={100} value={prefs.volume} aria-label="背景音乐音量"
+      onChange={(_, value) => update({ volume: Number(value) })} sx={{width:72, color:"var(--accent)"}}/></label>
   </div>;
 }

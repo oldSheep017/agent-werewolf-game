@@ -1,19 +1,27 @@
+import { parseAI, type AISettings } from "../shared/ai-settings";
+import { SpeechClock } from "./speech-clock";
+import { defaultPace, type Pace } from "../shared/pace";
+import { failedSeats } from "./recovery";
+import type { SeatChoice } from "../shared/lineup";
 import {
   Game,
   view,
   replayChapters,
   MAX_SPEECH_CHARS,
+  MAX_MONOLOGUE_CHARS,
   type Action,
   type Audit,
   type Board,
   type GameSize,
   type Mode,
+  type Persona,
   type State,
   type Task,
 } from "./engine";
 import type { AgentSpec } from "../shared/agents";
-import { config, demoProvider, modelProvider, type Provider } from "./provider";
-export type SpeechDraft = { playerId: string; kind: string; text: string; attempt: number };
+import { ContextOverflow, estimateTokens, prepareContext } from "./context-window";
+import { messages, config, demoProvider, modelProvider, type Provider } from "./provider";
+export type SpeechDraft = { playerId: string; kind: string; text: string; attempt: number; eventId?: number };
 
 const ACTION_KEYS = new Set([
   "type",
@@ -23,6 +31,7 @@ const ACTION_KEYS = new Set([
   "agree",
   "direction",
   "strategySummary",
+  "monologue",
   "assessment",
 ]);
 
@@ -130,6 +139,9 @@ function normalizeAction(value: unknown, kind: string): unknown {
   if ("potion" in clean) clean.potion = normalizePotion(clean.potion);
   if ("direction" in clean) clean.direction = normalizeDirection(clean.direction);
   if ("agree" in clean) clean.agree = normalizeAgree(clean.agree);
+  if (typeof clean.monologue === "string" && clean.monologue.trim())
+    clean.monologue = [...clean.monologue.trim()].slice(0, MAX_MONOLOGUE_CHARS).join("");
+  else delete clean.monologue;
   clean.strategySummary =
     typeof clean.strategySummary === "string"
       ? [...clean.strategySummary].slice(0, 80).join("")
@@ -146,6 +158,7 @@ function normalizeAction(value: unknown, kind: string): unknown {
 }
 
 export class Session {
+  pace: Pace = { ...defaultPace };
   private draft: SpeechDraft | null = null;
   private draftSequence = 0;
   onDraftChange: () => void = () => {};
@@ -153,7 +166,42 @@ export class Session {
     return this.closed || !this.draft || (!["speak", "lastWords"].includes(this.draft.kind) && !god)
       ? null : {...this.draft};
   }
+  private clock?: SpeechClock;
+  private captionSpeed(task: Task) {
+    if (task.kind === "wolfDiscuss" && (!this.pace.showWolfChat || this.pace.fastNight)) return 0;
+    return this.pace.captionSpeed ?? 0;
+  }
+  private startCaption(task: Task, attempt: number, prefix = "") {
+    this.clock?.stop();
+    this.clock = new SpeechClock(() => this.captionSpeed(task), text => {
+      this.draft = { playerId: task.playerId, kind: task.kind, text, attempt };
+      this.onDraftChange();
+    }, prefix);
+    return this.clock;
+  }
+  private async present(task: Task, action: Action) {
+    if (action.text && this.captionSpeed(task) && !this.hold) {
+      const clock = this.clock ?? this.startCaption(task, ++this.draftSequence, this.draft?.text);
+      await clock.finish(action.text);
+    }
+    this.clock?.stop();
+    this.clock = undefined;
+    if (this.closed) return;
+    if (this.hold || (!this.running && !this.stepping)) {
+      this.pending = action;
+      this.commit();
+      return;
+    }
+    this.game.apply(action);
+    this.commit();
+    if (this.running && this.draft && action.text && this.captionSpeed(task)) {
+      this.draft.eventId = this.game.s.events.at(-1)?.id;
+      this.onDraftChange();
+    } else this.clearDraft();
+  }
   private clearDraft() {
+    this.clock?.stop();
+    this.clock = undefined;
     this.draft = null;
     this.onDraftChange();
   }
@@ -170,21 +218,55 @@ export class Session {
   private pumpActive = false;
   private resumeAfterFlight = false;
   private hold = false;
+  private readonly ai: AISettings;
   constructor(
     mode: Mode = "demo",
-    limits = { rounds: 8, calls: 120 },
+    limits: State["limits"] = { rounds: 8, calls: 120 },
     private provider?: Provider,
     private persist: (s: Session) => void = () => {},
     pool?: readonly AgentSpec[],
     size?: GameSize,
     restoredFrames?: State[],
     board: Board = "standard",
+    cast?: readonly Persona[],
+    seats?: SeatChoice[],
+    memories?: (state: State) => State["openingMemories"],
   ) {
-    this.game = new Game(mode, limits, pool, size, board);
+    this.ai = parseAI((restoredFrames?.at(-1)?.limits ?? limits).ai);
+    this.game = new Game(mode, limits, pool, size, board, cast, seats);
     if (restoredFrames?.length) {
       this.frames = structuredClone(restoredFrames);
       this.game.s = structuredClone(this.frames[this.frames.length - 1]);
-    } else this.commit();
+      const state = this.game.s;
+      const task = this.game.task();
+      if (task && !state.result) {
+        // Applying any action emits a strategy event. Matching this event offset
+        // therefore identifies a validated response that has not been applied.
+        const current = state.audits.filter(a => a.atEvent === state.events.length);
+        if (task.kind === "vote" || task.kind === "sheriffVote") {
+          const batch = state.tasks.flatMap(t => {
+            const action = current.find(a => a.kind === t.kind && a.playerId === t.playerId && a.response)?.response;
+            if (!action) return [];
+            this.game.validate(action, t);
+            return [{ playerId: t.playerId, kind: t.kind, action }];
+          });
+          if (batch.length === state.tasks.length) this.pendingBallot = batch;
+        } else {
+          const saved = current.find(a => a.kind === task.kind && a.playerId === task.playerId && a.response);
+          if (saved?.response) {
+            this.game.validate(saved.response, task);
+            this.pending = saved.response;
+          }
+        }
+        const failed = failedSeats(state);
+        const failure = current.reverse().find(a => failed.has(a.playerId) && a.error && !a.response);
+        if (failure) this.error = failure.error!;
+      }
+    } else {
+      const notes = memories?.(this.game.s);
+      if (notes && Object.keys(notes).length) this.game.s.openingMemories = notes;
+      this.commit();
+    }
   }
   commit() {
     this.frames.push(structuredClone(this.game.s));
@@ -201,7 +283,7 @@ export class Session {
       frameCount: this.frames.length,
       running: this.running,
       inFlight: this.inFlight,
-      pending: !!this.pending,
+      pending: !!this.pending || !!this.pendingBallot,
       error:
         i !== this.frames.length - 1
           ? null
@@ -220,6 +302,8 @@ export class Session {
     };
   }
   pause() {
+    this.clock?.stop();
+    this.clock = undefined;
     this.hold = true;
     this.running = false;
     this.resumeAfterFlight = false;
@@ -261,12 +345,22 @@ export class Session {
     this.resumeAfterFlight = false;
     try {
       while (this.running && !this.closed && !this.game.s.result) {
+        const before = this.game.s.events.length;
+        const night = this.game.s.stage === "night";
         await this.advance();
-        // 一段公开发言结束后留出约 2 秒阅读时间，避免画面过快跳到下一步。
+        // Reading time is separate from the delay between actions.
         const last = this.game.s.events.at(-1)?.type;
-        if (this.running && (last === "speech" || last === "lastWords"))
-          await new Promise((r) => setTimeout(r, 2000));
-        if (this.running) await new Promise((r) => setTimeout(r, 300));
+        if (this.running && this.game.s.events.length > before &&
+            (last === "speech" || last === "lastWords" || (last === "wolfDiscuss" && this.draft?.eventId))) {
+          const start = performance.now();
+          while (this.running && !this.closed) {
+            const left = this.pace.holdMs - (performance.now() - start);
+            if (left <= 0) break;
+            await new Promise(r => setTimeout(r, Math.min(100, left)));
+          }
+          if (this.running) this.clearDraft();
+        }
+        if (this.running) await new Promise((r) => setTimeout(r, night && this.pace.fastNight ? 0 : this.pace.actionMs));
       }
     } finally {
       if (this.game.s.result) this.running = false;
@@ -287,12 +381,45 @@ export class Session {
     }
     if (!this.game.task()) this.game.settle();
   }
+  private prepareRequest(audit: Audit, agent?: AgentSpec, correction?: string, retryLimit?: number) {
+    if (this.game.s.mode !== "model") return true;
+    const prepared = prepareContext(audit.packet, agent?.contextWindow,
+      p => estimateTokens(messages(p, correction, this.ai)), retryLimit);
+    audit.packet = prepared.packet;
+    audit.context = prepared.context;
+    if (!prepared.context.blocked) return true;
+    audit.error = this.error = "模型上下文配置不足以容纳必要事实，已暂停，请换用更大窗口的模型";
+    this.game.s.audits.push(audit);
+    this.running = false;
+    return false;
+  }
+
   // 放逐票和警长票同时请求。全部合法后才入账，避免桌上逐个点亮座位。
   private async advanceBallot(tasks: Task[]) {
     this.inFlight = true;
     this.persist(this);
     try {
-      const results = await Promise.all(tasks.map((task) => this.solicit(task)));
+      // 收齐前不产生游戏事件。当前事件位置和投票类型共同标识这一批，
+      // 因而暂停、重试或从存档恢复时都能复用已校验的响应，不会跨轮或跨平票复用。
+      const { events, audits } = this.game.s;
+      const saved = new Map<string, Action>();
+      for (const audit of audits) {
+        if (audit.atEvent === events.length && audit.kind === tasks[0].kind && audit.response)
+          saved.set(audit.playerId, audit.response);
+      }
+      const results = await Promise.all(tasks.map(async task => {
+        const existing = saved.get(task.playerId);
+        if (existing) return existing;
+        const action = await this.solicit(task);
+        // Keep partial votes on disk without advancing the public replay cursor.
+        if (!this.closed && action) {
+          // persist() serializes synchronously. Do not mutate a previous replay frame.
+          this.frames.push(this.game.s);
+          try { this.persist(this); }
+          finally { this.frames.pop(); }
+        }
+        return action;
+      }));
       if (this.closed) return;
       if (results.some((action) => !action)) {
         this.commit();
@@ -329,16 +456,17 @@ export class Session {
           a.atEvent === s.events.length &&
           a.playerId === task.playerId &&
           a.kind === task.kind &&
+          (!a.agentId || a.agentId === packet.player.agentId) &&
           a.error &&
           !a.response,
       )
       .map((a) => a.error!);
-    const errors = [...new Set(previousErrors)].slice(-5);
+    let retryLimit: number | undefined;
+    const errors = [...new Set(previousErrors.filter(error => !error.startsWith("模型上下文")))].slice(-5);
     let correction: string | undefined = errors.length ? errors.join("；") : undefined;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt <= this.ai.retries; attempt++) {
       if (this.closed) return null;
       if (!this.running && !this.stepping && attempt > 0) return null;
-      s.usage.calls++;
       const agent = s.players.find((p) => p.id === task.playerId)?.agent;
       const modelId =
         s.mode === "model"
@@ -352,7 +480,6 @@ export class Session {
         outputTokens: 0,
         unknownUsage: 0,
       });
-      per.calls++;
       const audit: Audit = {
         modelId: s.mode === "model" ? modelId : undefined,
         agentId: agent?.id,
@@ -362,13 +489,17 @@ export class Session {
         packet: structuredClone(packet),
         elapsedMs: 0,
       };
+
+      if (!this.prepareRequest(audit, agent, correction, retryLimit)) return null;
+      s.usage.calls++;
+      per.calls++;
       const started = Date.now();
       let action: unknown;
       let outputError: string | undefined;
       try {
         const reply = await (
           this.provider ?? (s.mode === "demo" ? demoProvider : modelProvider)
-        )(packet, this.abort.signal, correction, agent);
+        )(audit.packet, this.abort.signal, correction, agent, undefined, this.ai, audit.context?.reserved);
         if (this.closed) return null;
         audit.elapsedMs = reply.elapsedMs;
         audit.inputTokens = reply.inputTokens;
@@ -384,7 +515,7 @@ export class Session {
         s.usage.inputTokens += reply.inputTokens ?? 0;
         s.usage.outputTokens += reply.outputTokens ?? 0;
         const c = config();
-        s.usage.costAvailable = s.mode === "model" && c.priced;
+        s.usage.costAvailable = s.mode === "model" && c.priced && s.players.every(p => p.agent?.id === "env-model" || !p.agent?.modelId);
         if (
           s.usage.costAvailable &&
           reply.inputTokens !== undefined &&
@@ -412,6 +543,10 @@ export class Session {
             : "请求失败或超时，请检查本机网络及模型配置";
         s.audits.push(audit);
         s.usage.failures++;
+        if (e instanceof ContextOverflow && audit.context && retryLimit === undefined && attempt < this.ai.retries) {
+          retryLimit = audit.context.estimated;
+          continue;
+        }
         this.error = audit.error;
         this.running = false;
         return null;
@@ -444,8 +579,8 @@ export class Session {
         per.failures++;
         s.audits.push(audit);
         s.usage.failures++;
-        if (attempt === 2) {
-          this.error = `连续 3 次非法输出：${correction}`;
+        if (attempt === this.ai.retries) {
+          this.error = `连续 ${attempt + 1} 次非法输出：${correction}`;
           this.running = false;
           return null;
         }
@@ -461,6 +596,7 @@ export class Session {
     const g = this.game,
       s = g.s;
     if (this.closed || s.result) return;
+    if (this.draft?.eventId) this.clearDraft();
     if (s.stage === "ready") {
       g.begin();
       this.commit();
@@ -474,8 +610,9 @@ export class Session {
     if (this.pending) {
       const a = this.pending;
       this.pending = null;
-      g.apply(a);
-      this.commit();
+      this.inFlight = true;
+      try { await this.present(g.task()!, a); }
+      finally { this.inFlight = false; }
       return;
     }
     if (this.pendingBallot?.length) {
@@ -501,15 +638,15 @@ export class Session {
     // Remember failures for this exact task, including across a manual retry
     // or an explicit restore. Never carry a different player's errors forward.
     const previousErrors = s.audits.filter(a => a.atEvent === s.events.length &&
-      a.playerId === task.playerId && a.kind === task.kind && a.error && !a.response)
+      a.playerId === task.playerId && a.kind === task.kind && (!a.agentId || a.agentId === packet.player.agentId) && a.error && !a.response)
       .map(a => a.error!);
-    const errors = [...new Set(previousErrors)].slice(-5);
+    let retryLimit: number | undefined;
+    const errors = [...new Set(previousErrors.filter(error => !error.startsWith("模型上下文")))].slice(-5);
     let correction: string | undefined = errors.length ? errors.join("；") : undefined;
     try {
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt <= this.ai.retries; attempt++) {
         if (this.closed) return;
         if (!this.running && !this.stepping && attempt > 0) return;
-        s.usage.calls++;
         const agent = s.players.find((p) => p.id === task.playerId)?.agent;
         const modelId =
           s.mode === "model"
@@ -523,7 +660,6 @@ export class Session {
           outputTokens: 0,
           unknownUsage: 0,
         });
-        per.calls++;
         const audit: Audit = {
           modelId: s.mode === "model" ? modelId : undefined,
           agentId: agent?.id,
@@ -533,20 +669,27 @@ export class Session {
           packet: structuredClone(packet),
           elapsedMs: 0,
         };
+
+        if (!this.prepareRequest(audit, agent, correction, retryLimit)) {
+          this.commit();
+          return;
+        }
+        s.usage.calls++;
+        per.calls++;
         this.clearDraft();
         const draftSequence = ++this.draftSequence;
+        const caption = ["speak", "lastWords", "wolfDiscuss"].includes(task.kind)
+          ? this.startCaption(task, draftSequence) : undefined;
         const started = Date.now();
         let action: unknown;
         let outputError: string | undefined;
         try {
           const reply = await (
             this.provider ?? (s.mode === "demo" ? demoProvider : modelProvider)
-          )(packet, this.abort.signal, correction, agent, text => {
-            if (this.closed || draftSequence !== this.draftSequence ||
-                !["speak", "lastWords", "wolfDiscuss"].includes(task.kind)) return;
-            this.draft = {playerId: task.playerId, kind: task.kind, text: [...text].slice(0, MAX_SPEECH_CHARS).join(""), attempt: draftSequence};
-            this.onDraftChange();
-          });
+          )(audit.packet, this.abort.signal, correction, agent, text => {
+            if (this.closed || draftSequence !== this.draftSequence || this.hold) return;
+            caption?.update([...text].slice(0, MAX_SPEECH_CHARS).join(""));
+          }, this.ai, audit.context?.reserved);
           if (this.closed) return;
           audit.elapsedMs = reply.elapsedMs;
           audit.inputTokens = reply.inputTokens;
@@ -565,7 +708,7 @@ export class Session {
           s.usage.inputTokens += reply.inputTokens ?? 0;
           s.usage.outputTokens += reply.outputTokens ?? 0;
           const c = config();
-          s.usage.costAvailable = s.mode === "model" && c.priced;
+          s.usage.costAvailable = s.mode === "model" && c.priced && s.players.every(p => p.agent?.id === "env-model" || !p.agent?.modelId);
           if (
             s.usage.costAvailable &&
             reply.inputTokens !== undefined &&
@@ -595,6 +738,10 @@ export class Session {
               : "请求失败或超时，请检查本机网络及模型配置";
           s.audits.push(audit);
           s.usage.failures++;
+          if (e instanceof ContextOverflow && audit.context && retryLimit === undefined && attempt < this.ai.retries) {
+            retryLimit = audit.context.estimated;
+            continue;
+          }
           this.error = audit.error;
           this.running = false;
           this.commit();
@@ -628,8 +775,8 @@ export class Session {
           s.audits.push(audit);
           s.usage.failures++;
           this.commit();
-          if (attempt === 2) {
-            this.error = `连续 3 次非法输出：${correction}`;
+          if (attempt === this.ai.retries) {
+            this.error = `连续 ${attempt + 1} 次非法输出：${correction}`;
             this.running = false;
             return;
           }
@@ -637,18 +784,19 @@ export class Session {
         }
         audit.response = action as Action;
         s.audits.push(audit);
-        if (this.hold || (!this.running && !this.stepping)) {
-          this.pending = action as Action;
-          this.commit();
-          return;
+        if (caption && this.captionSpeed(task) && !this.hold) {
+          // Save the validated reply before waiting for the viewer. Restoring it
+          // must not charge another request or reveal a duplicate replay frame.
+          this.frames.push(s);
+          try { this.persist(this); }
+          finally { this.frames.pop(); }
         }
-        g.apply(action as Action);
-        this.commit();
+        await this.present(task, action as Action);
         return;
       }
     } finally {
       this.draftSequence++;
-      this.clearDraft();
+      if (!this.draft?.eventId && !(this.pending && this.captionSpeed(task))) this.clearDraft();
       this.inFlight = false;
       this.persist(this);
       if (this.resumeAfterFlight && this.running && !this.pumpActive) {

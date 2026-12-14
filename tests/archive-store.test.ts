@@ -201,3 +201,17 @@ test("backfill uploads existing local archives and skips malformed files", async
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("数据管理只读本机存档，云端不可用也能统计", async () => {
+  const dir = temp();
+  try {
+    const memory = new MemoryOss();
+    let reads = 0;
+    memory.get = async () => { reads++; throw new Error("offline"); };
+    const local = createArchiveStore(dir, null);
+    local.save(A, payload(A), meta);
+    const store = createArchiveStore(dir, new OssMirror(dir, { prefix: "unit", debounceMs: 60000, client: memory }));
+    assert.deepEqual(await store.list(true), await local.list());
+    assert.equal(reads, 0);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

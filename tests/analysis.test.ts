@@ -71,3 +71,27 @@ test("postgame analysis refuses to judge an unfinished match", () => {
   const game = new Game();
   assert.throws(() => buildPostgameAnalysis(game.s), /只有已结束/);
 });
+
+test("a blocked attack earns the guard credit in both new and legacy archives", () => {
+  const game = new Game("demo", undefined, undefined, 12, "wolfKing");
+  const guard = game.s.players.find((p) => p.role === "guard")!;
+  const targetId = game.s.players.find((p) => p.role === "villager")!.id;
+  game.begin();
+  game.s.night.victim = targetId;
+  game.s.tasks = [{ kind: "guard", playerId: guard.id }];
+  game.apply({ type: "guard", targetId, strategySummary: "" });
+  game.settle();
+  game.finish("good");
+  const report = () => buildPostgameAnalysis(game.s).players.find((p) => p.id === guard.id)!;
+  const saved = game.s.events.find((e) => e.type === "guardSaved")!;
+  const current = report();
+  assert.equal(current.stats.guardSaves, 1);
+  assert.match(current.summary, /成功挡下狼人袭击 1 次/);
+  assert.ok(current.highlights.includes("守护挡刀 1 次"));
+  delete saved.playerId;
+  delete saved.data;
+  assert.deepEqual(report(), current);
+  saved.round++;
+  assert.equal(report().stats.guardSaves, 0);
+  assert.equal(current.score, report().score + 1);
+});

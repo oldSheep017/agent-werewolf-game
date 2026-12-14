@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ContextOverflow } from "../server/context-window";
 import { Session } from "../server/session";
 import {
   demoProvider,
@@ -445,4 +446,191 @@ test("exile votes are requested together and revealed as one ballot", async () =
   assert.ok(s.game.s.events.some((e) => e.type === "votes"));
   assert.ok(!s.game.s.tasks.some((t) => t.kind === "vote"));
   s.close();
+});
+
+function startBallot(provider: Provider, kind: "vote" | "sheriffVote" = "vote") {
+  const s = new Session("model", undefined, provider, undefined, undefined, kind === "vote" ? 6 : 12);
+  const state = s.game.s;
+  state.stage = "day";
+  state.round = 1;
+  if (kind === "sheriffVote") {
+    state.sheriffStage = "vote";
+    state.sheriffCandidates = ["p11", "p12"];
+  }
+  state.tasks = state.players.filter((p) => !state.sheriffCandidates.includes(p.id))
+    .map((p) => ({ kind, playerId: p.id }));
+  s.commit();
+  return s;
+}
+
+for (const kind of ["vote", "sheriffVote"] as const) {
+  test(`${kind}: retry only the failed voter and reveal the original choices together`, async () => {
+    const calls: string[] = [];
+    const provider: Provider = async (packet) => {
+      const id = packet.player.id;
+      calls.push(id);
+      if (id === "p2" && calls.length === 2) throw new Error("HTTP 503");
+      assert.ok(!packet.memory.some((e) => ["sealedVote", "sheriffVote", "votes"].includes(e.type)));
+      return { action: { ...legal(packet), strategySummary: "私有选票", ...(id === "p1" ? { targetId: null } : {}) }, elapsedMs: 1 };
+    };
+    const s = startBallot(provider, kind);
+    const count = s.game.s.tasks.length;
+    await s.step();
+    assert.match(s.error!, /503/);
+    assert.equal(s.game.s.tasks.length, count);
+    assert.equal(s.game.s.usage.calls, count);
+    assert.equal(s.game.s.audits.filter((a) => a.response).length, count - 1);
+    assert.equal(JSON.stringify(s.inspect()).includes("私有选票"), false);
+    assert.deepEqual(s.game.s.votes, {});
+    assert.deepEqual(s.game.s.sheriffVotes, {});
+    assert.ok(!s.game.s.events.some((e) => ["sealedVote", "sheriffVote", "votes"].includes(e.type)));
+
+    // 从保存的最后一帧恢复也只能补齐缺票。
+    const resumed = new Session("model", undefined, provider, undefined, undefined, undefined, s.frames);
+    s.close();
+    await resumed.step();
+    assert.equal(resumed.error, null);
+    assert.deepEqual(calls.slice(count), ["p2"]);
+    assert.equal(resumed.game.s.usage.calls, count + 1);
+    assert.equal(resumed.game.s.usage.failures, 1);
+    const votes = resumed.game.s.events.filter((e) => e.type === (kind === "vote" ? "sealedVote" : "sheriffVote"));
+    assert.equal(votes.length, count);
+    assert.equal(votes[0].playerId, "p1");
+    assert.deepEqual(votes[0].data, { targetId: null });
+    if (kind === "vote") assert.equal(resumed.game.s.events.filter((e) => e.type === "votes").length, 1);
+    else assert.equal(resumed.game.s.sheriff, "p11");
+    resumed.close();
+  });
+}
+
+test("failed vote format retries preserve valid ballots, but a runoff starts a fresh batch", async () => {
+  const calls: string[] = [];
+  const s = startBallot(async (packet) => {
+    const id = packet.player.id;
+    if (packet.task.type === "speak") return { action: legal(packet), elapsedMs: 1 };
+    calls.push(id);
+    const invalid = id === "p6" && calls.filter((seat) => seat === id).length <= 3;
+    const runoff = packet.stage === "tie";
+    const targetId = invalid ? "p6" : runoff ? "p1" : ["p1", "p3", "p5"].includes(id) ? "p2" : "p1";
+    return { action: { ...legal(packet), targetId }, elapsedMs: 1 };
+  });
+  await s.step();
+  assert.match(s.error!, /连续 3 次/);
+  assert.equal(calls.length, 8);
+  await s.step();
+  assert.deepEqual(calls.slice(8), ["p6"]);
+  assert.equal(s.game.s.stage, "tie");
+  while (s.game.task()?.kind === "speak") await s.step();
+  await s.step(); // 补充发言结束，生成新一批选票
+  await s.step();
+  assert.deepEqual(calls.slice(9), ["p3", "p4", "p5", "p6"]);
+  assert.equal(s.game.s.events.filter((e) => e.type === "votes").length, 2);
+  s.close();
+});
+
+test("pausing an inflight ballot holds the entire batch without requesting anyone twice", async () => {
+  const s = startBallot(fast);
+  const step = s.step();
+  s.pause();
+  await step;
+  assert.ok(s.inspect().pending);
+  assert.deepEqual(s.game.s.votes, {});
+  await s.step();
+  assert.equal(s.inspect().pending, false);
+  assert.equal(s.game.s.usage.calls, 6);
+  assert.equal(s.game.s.events.filter((e) => e.type === "votes").length, 1);
+  s.close();
+});
+
+test("收票中断时落盘保留已校验票，重启只补缺票且不改写旧帧", async () => {
+  let release!: () => void;
+  const block = new Promise<void>(resolve => { release = resolve; });
+  const initial = startBallot(fast, "vote");
+  let snapshot = "";
+  const s = new Session("model", undefined, async packet => {
+    if (packet.player.id === "p3") await block;
+    return { action: legal(packet), elapsedMs: 1 };
+  }, session => { snapshot = JSON.stringify(session.frames); }, undefined, undefined, initial.frames);
+  const pending = s.step();
+  await until(() => !!snapshot && JSON.parse(snapshot).at(-1).audits.length === 5);
+  const partial = JSON.parse(snapshot);
+  assert.equal(s.frames.at(-1)!.audits.length, 0);
+  assert.equal(partial.at(-1).events.length, initial.game.s.events.length);
+  s.close();
+  release();
+  await pending;
+  const calls: string[] = [];
+  const resumed = new Session("model", undefined, async packet => {
+    calls.push(packet.player.id);
+    return { action: legal(packet), elapsedMs: 1 };
+  }, undefined, undefined, undefined, partial);
+  await resumed.step();
+  assert.deepEqual(calls, ["p3"]);
+  assert.equal(resumed.game.s.events.filter(e => e.type === "sealedVote").length, 6);
+  resumed.close();
+  initial.close();
+});
+
+test("局内 AI 参数随存档恢复，零次重试只请求一次", async () => {
+  const ai = { retries: 0, timeoutMs: 17000, speechFocus: "dialogue", speechLength: "brief" };
+  const original = new Session("model", { rounds: 8, calls: 120, ai });
+  await original.step();
+  const seen: unknown[] = [];
+  const resumed = new Session("model", undefined, async (_p, _s, _c, _a, _t, options) => {
+    seen.push(options);
+    return { action: { type: "invalid" }, elapsedMs: 1 };
+  }, undefined, undefined, 6, original.frames);
+  await resumed.step();
+  assert.deepEqual(seen, [ai]);
+  assert.match(resumed.error!, /1 次非法输出/);
+});
+
+test("表达偏好只提示公开发言和遗言，保留私聊与投票指令", async () => {
+  const ai = { retries: 1, timeoutMs: 30000, speechFocus: "evidence", speechLength: "brief" };
+  const s = new Session("demo");
+  await s.step();
+  const packet = s.game.packet(s.game.task()!);
+  for (const type of ["speak", "lastWords", "wolfDiscuss", "vote"] as const) {
+    const p = { ...packet, task: { ...packet.task, type } };
+    const prompt = messages(p, undefined, ai)[0].content;
+    if (type === "speak" || type === "lastWords") {
+      assert.doesNotMatch(prompt, /没有建议字数/);
+      assert.match(messages(p)[0].content, /没有建议字数/);
+      assert.match(prompt, /80字内说清/);
+      assert.match(prompt, /公开票型说明判断/);
+    } else assert.equal(prompt, messages(p)[0].content);
+  }
+});
+
+test("批量投票遵守自定义重试次数，旧存档缺省参数仍可用", async () => {
+  const legacy = startBallot(fast);
+  const frames = structuredClone(legacy.frames);
+  const old = new Session("model", undefined, fast, undefined, undefined, 6, frames);
+  assert.equal(old.game.s.limits.ai, undefined);
+  frames.at(-1)!.limits.ai = { retries: 1, timeoutMs: 15000, speechFocus: "persona", speechLength: "natural" };
+  const attempts: string[] = [];
+  const s = new Session("model", undefined, async packet => {
+    attempts.push(packet.player.id);
+    return { action: packet.player.id === "p6" ? { type: "invalid" } : legal(packet), elapsedMs: 1 };
+  }, undefined, undefined, 6, frames);
+  await s.step();
+  assert.equal(attempts.filter(id => id === "p6").length, 2);
+  assert.match(s.error!, /2 次非法输出/);
+});
+
+test("并行投票按席位设置窗口，超限只重试对应玩家", async () => {
+  const calls: string[] = [];
+  const s = startBallot(async p => {
+    const id = p.player.id;
+    calls.push(id);
+    if (id === "p1" && calls.filter(v => v === id).length === 1) throw new ContextOverflow();
+    return {action:legal(p), elapsedMs:1};
+  });
+  s.game.s.players[0].agent!.contextWindow = 16384;
+  await s.step();
+  assert.equal(calls.length,7);
+  const first = s.game.s.audits.filter(a => a.playerId === "p1");
+  assert.deepEqual(first.map(a => a.context?.window), [16384,16384]);
+  assert.ok(first[1].context?.retry);
+  assert.equal(s.game.s.events.filter(e=>e.type === "votes").length,1);
 });

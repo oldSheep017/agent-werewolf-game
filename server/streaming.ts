@@ -1,4 +1,5 @@
 /** Extract only the root JSON `text` string; never stream private JSON fields. */
+import { ContextOverflow, isOverflow } from "./context-window";
 import { MAX_SPEECH_CHARS } from "./engine";
 export function speechText(source: string): string {
   const s = source.trimStart().replace(/^```(?:json)?\s*/i, "");
@@ -54,6 +55,7 @@ export type CompletionBody = {
 export async function readCompletion(response: Response, onText?: (text: string) => void): Promise<CompletionBody> {
   if (!response.headers.get("content-type")?.includes("text/event-stream")) {
     const body = await response.json() as CompletionBody;
+    if ("error" in body && isOverflow(JSON.stringify(body.error))) throw new ContextOverflow();
     const text = speechText(body.choices?.[0]?.message?.content ?? "");
     if (text) onText?.(text);
     return body;
@@ -66,6 +68,7 @@ export async function readCompletion(response: Response, onText?: (text: string)
     if (!data) return;
     if (data.trim() === "[DONE]") { done = true; return; }
     const x = JSON.parse(data);
+    if (x.error && isOverflow(JSON.stringify(x.error))) throw new ContextOverflow();
     if (x.error) throw new Error("流式接口返回异常");
     if (x.usage) usage = x.usage;
     const choice = x.choices?.[0];

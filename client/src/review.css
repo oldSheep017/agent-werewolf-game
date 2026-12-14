@@ -1,0 +1,153 @@
+:is(.review-dialog,.diary-dialog).theatre-dialog {
+  --inset:clamp(16px,3vw,30px);
+  --review-margin:clamp(24px,6dvh,72px);
+  --art:url("/stage/dusk.webp");
+  --panel:color-mix(in srgb,var(--paper) 52%,var(--room));
+  --seal:#233958;
+  --seal-ink:#ffe1aa;
+  font:400 14px/1.75 var(--font-ui);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+  margin:var(--review-margin) 16px;
+  max-height:calc(100dvh - 2 * var(--review-margin));
+}
+:is(.review-dialog,.diary-dialog).is-night {
+  --art:url("/stage/night.webp");
+  --seal:#f3cd89;
+  --seal-ink:#172640;
+}
+:is(.review-dialog,.diary-dialog) .MuiDialogContent-root.dialog-body {
+  padding:0 var(--inset) var(--inset);
+}
+:is(.review-dialog,.diary-dialog) .dialog-close.MuiIconButton-root {
+  top:10px; right:10px; color:#ffe4ad; background:#142340ed; border-color:#daba82;
+}
+:is(.review-dialog,.diary-dialog) .dialog-close.MuiIconButton-root:hover {
+  background:#314768; color:white;
+}
+.analysis-hero,.diary-banner {
+  margin-inline:calc(-1 * var(--inset)); padding:22px var(--inset);
+  background:linear-gradient(90deg,#101c35f7,#192d49df 54%,#111d36a8),var(--art) center 33% / cover;
+  color:#fff1d6; border-bottom:2px solid #d9b77e;
+}
+.review-kicker { color:#f4d398; font:600 12px/1.6 var(--font-ui); letter-spacing:.16em; }
+.analysis-hero-title,.analysis-day-title,.analysis-player-head {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+}
+.analysis-hero-title { margin-top:6px; }
+.review-dialog .analysis-title,.diary-dialog .diary-banner h2 {
+  margin:0; color:#fff2d4; font:400 clamp(26px,4vw,36px)/1.35 var(--stage-dialogue);
+  letter-spacing:.08em; text-shadow:0 2px #142038;
+}
+.analysis-hero-title p,.diary-banner p { color:#d9e3f6; font-size:13px; }
+.analysis-result {
+  padding:5px 14px; background:#f5d18f; color:#162641; border:1px solid #ffebbd;
+  font:600 16px/1.6 var(--stage-heading); border-radius:7px; box-shadow:0 3px #9d673b;
+}
+.result-wolves .analysis-result { color:#fff3df; background:#893e49; box-shadow:0 3px #482132; }
+:is(.result-draw,.result-aborted) .analysis-result { color:#fff3df; background:#435575; box-shadow:0 3px #16243b; }
+.analysis-summary { margin-top:15px; max-width:76ch; }
+.analysis-meta { display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:14px; font-size:13px; }
+.analysis-meta b { color:#ffda94; font-size:20px; margin-right:3px; }
+.analysis-god-note,.analysis-section-heading,.diary-banner,.analysis-player-identity,.analysis-voice {
+  display:flex; align-items:center; gap:12px;
+}
+.analysis-god-note {
+  margin-top:18px; align-items:baseline; padding:12px 16px; background:var(--room);
+  border-left:3px solid var(--gold); border-radius:5px; font-size:13px; color:var(--soft-ink);
+}
+.analysis-god-note strong { flex:none; color:var(--accent); }
+.analysis-section { margin-top:28px; }
+.analysis-section-heading { align-items:flex-start; margin-bottom:16px; }
+.analysis-section-heading > span,.analysis-day-marker,.analysis-seat {
+  display:grid; place-items:center; background:#203454; color:#ffda94;
+  border:1px solid #d5b579; border-radius:8px; font-weight:700; flex:none;
+}
+.analysis-section-heading > span { width:32px; height:32px; }
+.analysis-section h3,.diary-dialog h3 { font:600 20px/1.55 var(--stage-heading); letter-spacing:.05em; }
+.analysis-section-heading p,.analysis-scoring-note,.analysis-voices-empty,.analysis-diary-empty {
+  font-size:13px; color:var(--soft-ink);
+}
+.analysis-scoring-note { margin-top:12px; }
+:is(.review-dialog,.diary-dialog) .quality-metrics b { color:var(--accent); font:700 22px/1.65 var(--font-ui); }
+:is(.review-dialog,.diary-dialog) .quality-metrics > div { background:var(--panel); border-radius:8px; }
+.analysis-timeline,.diary-days,.analysis-voice-list { display:grid; gap:16px; }
+.analysis-day { display:grid; grid-template-columns:50px minmax(0,1fr); gap:14px; }
+.analysis-day-marker { align-self:start; padding:6px; line-height:1.2; }
+.analysis-day-marker span { font-size:11px; letter-spacing:.08em; }
+.analysis-day-marker b { font-size:21px; }
+.analysis-day-content,.analysis-player,.analysis-voice,.diary-day {
+  min-width:0; padding:16px; border:1px solid var(--edge); background:var(--panel); border-radius:12px;
+}
+.analysis-day-title { padding-bottom:10px; border-bottom:1px solid var(--edge); }
+.analysis-day-title h4,.diary-day > b { font:600 17px/1.5 var(--stage-heading); }
+.analysis-day-title > span,.analysis-model-note > span { font-size:13px; color:var(--accent); font-weight:600; }
+.analysis-day-grid,.analysis-player-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.analysis-day-grid { margin-top:12px; }
+.analysis-day-grid h5 { display:flex; align-items:center; gap:8px; margin:0; font-size:14px; }
+.analysis-dot { width:9px; height:9px; border-radius:50%; background:#d4953c; }
+.analysis-dot.night-dot { background:#8198cf; }
+.analysis-day-grid ul { margin:6px 0 0; padding-left:1.3em; }
+.analysis-day-grid li::marker { color:var(--accent); }
+.analysis-model-note { margin-top:14px; padding-top:12px; border-top:1px solid var(--edge); }
+.analysis-model-note > span { display:block; }
+.analysis-speakers,.analysis-highlights { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.analysis-speaker,.analysis-diary-open {
+  background:var(--paper); color:var(--ink); border:1px solid var(--edge);
+  border-radius:8px; font:600 13px/1.5 var(--font-ui); cursor:pointer;
+}
+.analysis-speaker { padding:4px 9px 4px 5px; gap:6px; min-height:42px; }
+.analysis-speaker:hover:not(:disabled),.analysis-diary-open:hover:not(:disabled) {
+  color:var(--accent); border-color:var(--accent); background:var(--selection);
+}
+.analysis-speaker.is-open { color:var(--seal-ink); background:var(--seal); border-color:#d5b579; }
+.analysis-speaker-face {
+  width:32px; height:32px; border-radius:50%; outline:1px solid #dbbd83;
+  display:grid; place-items:center; overflow:hidden; flex:none;
+}
+.analysis-speaker-face img:not(.cast-face) { width:64%; height:64%; object-fit:contain; }
+.analysis-speaker-mark { display:inline-flex; }
+.analysis-speaker-lines,.analysis-player-summary,.diary-days { margin-top:12px; }
+.analysis-portrait { position:relative; }
+.analysis-portrait .analysis-speaker-face,.diary-banner .analysis-speaker-face { width:56px; height:56px; }
+.analysis-seat { position:absolute; left:-4px; bottom:-3px; padding:0 5px; border-radius:5px; font-size:12px; }
+.analysis-player { display:flex; flex-direction:column; }
+.analysis-player-identity h4,.analysis-voice h4 { font:650 16px/1.55 var(--font-ui); }
+.analysis-player-identity p,.analysis-voice h4 span { font-size:13px; color:var(--soft-ink); font-weight:500; }
+.analysis-player-identity p::before {
+  content:""; display:inline-block; width:7px; height:7px; margin:0 7px 2px 1px;
+  transform:rotate(45deg); background:#559b86;
+}
+:is(.role-wolf,.role-wolfKing) .analysis-player-identity p::before { background:#c46564; }
+.analysis-rank { display:grid; justify-items:center; gap:4px; }
+.analysis-score,.analysis-score > div { display:grid; place-items:center; border-radius:50%; }
+.analysis-score { width:54px; height:54px; background:conic-gradient(#d29b4f var(--score),var(--edge) 0); }
+.analysis-score > div { width:46px; height:46px; background:#1a2d49; color:#ffdc9b; font-size:17px; }
+.analysis-grade { color:var(--accent); font:600 14px/1.5 var(--stage-heading); }
+.analysis-highlights { margin-bottom:16px; }
+.analysis-highlights span { background:var(--room); color:var(--soft-ink); border-radius:5px; font-size:12px; padding:3px 8px; }
+.analysis-diary-open { min-height:40px; width:100%; margin-top:auto; color:var(--seal-ink); background:var(--seal); }
+.analysis-diary-open::after { content:""; width:6px; height:6px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); }
+.analysis-voice-list { list-style:none; padding:0; margin:0; }
+.analysis-voice { align-items:flex-start; }
+.analysis-voice h4 span { margin-left:10px; }
+.analysis-voice p,.speech-block p { font:400 17px/1.8 var(--stage-dialogue); white-space:pre-wrap; }
+.speech-block { background:var(--paper); padding:12px 16px; border-radius:7px; border-left:3px solid var(--edge); margin-top:10px; }
+.speech-block.is-farewell { border-left-color:var(--gold); }
+.speech-kind { display:inline-flex; align-items:center; gap:6px; color:var(--accent); font-weight:600; font-size:13px; }
+:is(.review-dialog,.diary-dialog) .speech-em { color:var(--accent); font-weight:700; }
+.diary-banner { padding-right:52px; }
+.diary-dialog .diary-banner h2 { font-size:26px; }
+.analysis-loading { display:grid; justify-items:center; align-content:center; gap:14px; min-height:260px; color:var(--soft-ink); }
+.analysis-loading .ritual-breath { width:12px; height:12px; }
+@media(max-width:760px) {
+  .analysis-player-grid,.analysis-day-grid,.analysis-day { grid-template-columns:minmax(0,1fr); }
+  .analysis-day-marker { display:flex; gap:6px; justify-self:start; padding:3px 10px; }
+  .analysis-day-marker b { font-size:15px; }
+  .analysis-god-note { display:block; }
+  .analysis-god-note strong { display:block; }
+  .analysis-meta { display:grid; grid-template-columns:1fr 1fr; }
+  .analysis-day-content,.analysis-player,.diary-day { padding:12px; }
+  .analysis-rank { display:flex; gap:8px; }
+  .analysis-hero-title { margin-top:14px; }
+}

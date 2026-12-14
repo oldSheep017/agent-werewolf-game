@@ -34,6 +34,7 @@ function clip(text: string, limit: number) {
   return chars.length <= limit ? chars.join("") : chars.slice(0, limit).join("");
 }
 
+export const reviewing = (id: string) => jobs.has(id);
 function pendingShell(): VoiceReview {
   return {
     status: "pending",
@@ -46,18 +47,15 @@ function pendingShell(): VoiceReview {
   };
 }
 
-function reviewerPool(): AgentSpec[] {
+function reviewerPool(state: State): AgentSpec[] {
   const pool = modelPool();
   if (pool.length) return pool;
-  const modelId = process.env.MODEL_ID;
-  if (!modelId) return [];
-  return [{
-    id: "solo-reviewer",
-    brand: "deepseek",
-    label: modelId,
-    modelId,
-    jsonMode: process.env.MODEL_JSON_MODE === "true",
-  }];
+  // All switches may have been turned off after this game started.
+  const seated = new Map<string, AgentSpec>();
+  for (const { agent } of state.players) {
+    if (agent?.modelId) seated.set(agent.modelId, agent);
+  }
+  return [...seated.values()];
 }
 
 export function pickReviewer(
@@ -273,7 +271,7 @@ export function beginVoiceReview(
   state: State,
   dir: string,
   complete: ChatComplete = (agent, system, user) => completeChat(agent, system, user),
-  pool: AgentSpec[] = reviewerPool(),
+  pool: AgentSpec[] = reviewerPool(state),
 ): Promise<VoiceReview | null> {
   if (state.mode !== "model" || state.stage !== "finished" || !state.result) return Promise.resolve(null);
   const saved = readVoiceReview(dir, state.id);

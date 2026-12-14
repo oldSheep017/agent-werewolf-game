@@ -80,16 +80,23 @@ test("new model instructions require structured summaries without expanding visi
 test("completed independent match persists per-action snapshots and replay reveals none from the future", async () => {
   const provider:Provider=async p=>({action:action(p),elapsedMs:1});
   const s=new Session("demo",{rounds:3,calls:120},provider);
+  // 测试玩家总选第一个合法目标：首夜 p1 出局，白天放逐 p2 后仍需遗言。
+  const roles = ["villager", "wolf", "seer", "witch", "wolf", "villager"] as const;
+  s.game.s.players.forEach((player, i) => { player.role = roles[i]; });
+  s.frames[0] = structuredClone(s.game.s);
   for(let i=0;i<200&&!s.game.s.result;i++)await s.step();
   assert.ok(s.game.s.result);
   const full=view(s.game.s);assert.ok(full.assessments.length>0);
+  assert.ok(full.assessments.some(a => a.playerId === "p2" && a.kind === "lastWords"));
   for(const frame of s.frames){
     const pub=view(frame),god=view(frame,true);
     assert.equal(pub.assessments.length,frame.stage==="finished"?god.assessments.length:0);
     assert.ok(god.assessments.every(x=>frame.events.some(e=>e.id===x.eventId&&e.type==="assessment")));
     for(const player of frame.players.filter(p=>!p.alive)) {
-      const later=s.frames.slice(s.frames.indexOf(frame));
-      assert.ok(later.every(f=>view(f,true).assessments.filter(a=>a.playerId===player.id).length===god.assessments.filter(a=>a.playerId===player.id).length));
+      const remaining = full.assessments.filter(a =>
+        a.playerId === player.id && a.eventId >= frame.events.length);
+      const owesLastWords = frame.tasks.some(t => t.playerId === player.id && t.kind === "lastWords");
+      assert.deepEqual(remaining.map(a => a.kind), owesLastWords ? ["lastWords"] : []);
     }
   }
   const html=renderToStaticMarkup(<AssessmentTimeline snapshots={full.assessments} players={full.players} round={full.round}/>);

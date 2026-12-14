@@ -52,15 +52,20 @@ export function VoteFlow({
 }) {
   const ballot = openBallot(events, god);
   const host = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [size, setSize] = useState({ w: 0, h: 0, radius: 0 });
   const visible = !!ballot?.cast.length;
   useLayoutEffect(() => {
     const el = host.current;
     if (!el) return;
-    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    const portrait = el.parentElement?.querySelector(".player-portrait");
+    const read = () => setSize({
+      w: el.clientWidth, h: el.clientHeight,
+      radius: (portrait?.getBoundingClientRect().width ?? 56) / 2,
+    });
     read();
     const observer = new ResizeObserver(read);
     observer.observe(el);
+    if (portrait) observer.observe(portrait);
     return () => observer.disconnect();
   }, [visible]);
   if (!ballot?.cast.length) return null;
@@ -84,7 +89,7 @@ export function VoteFlow({
         );
         const from: Point = { x: (voter.x / 100) * size.w, y: (voter.y / 100) * size.h };
         const to: Point = { x: (target.x / 100) * size.w, y: (target.y / 100) * size.h };
-        const shape = curvedArrow(from, to, center, lane, lanes, mutual);
+        const shape = curvedArrow(from, to, center, lane, lanes, mutual, size.radius);
         if (!shape) return [];
         const seatNo = String(voter.seat).padStart(2, "0");
         const targetNo = String(target.seat).padStart(2, "0");

@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
-import { Game, view, type Action, type Packet } from "../server/engine";
+import { Game, RULES, view, type Action, type Packet } from "../server/engine";
 import { Session } from "../server/session";
 import { modelProvider, messages, type Provider } from "../server/provider";
 import { validatePool } from "../server/catalog";
-import { BRANDS, type AgentSpec } from "../shared/agents";
+import { BRANDS, DEMO_AGENTS, type AgentSpec } from "../shared/agents";
 import pool from "../models.json";
 const agents = pool.agents as AgentSpec[];
 function legal(p: Packet): Action {
@@ -14,7 +14,7 @@ function legal(p: Packet): Action {
     type: p.task.type,
     strategySummary: "依据当前可见信息",
     assessment: {suspects: [], trusted: [], intent: "核对后续公开发言"},
-    ...(p.task.type === "speak" || p.task.type === "wolfDiscuss"
+    ...(p.task.type === "speak" || p.task.type === "wolfDiscuss" || p.task.type === "lastWords"
       ? { text: "请说明你公开判断的依据。" }
       : p.task.type === "potion"
         ? { potion: "none" as const, targetId: null }
@@ -67,9 +67,30 @@ test("every model game samples six distinct agents with unique version labels, e
   assert.ok(names.size > 1);
   assert.ok([...roles.values()].every((set) => set.size > 1));
 });
-test("real pool rejects missing model, duplicate model and too few agents, but allows duplicate brands", () => {
-  assert.equal(validatePool(agents).length, 12);
-  assert.throws(() => validatePool(agents.slice(0, 5)));
+test("新局不再分配混元，模型不足时均衡补位并保持独立席位", () => {
+  for (const agent of [...agents, ...DEMO_AGENTS]) {
+    assert.notEqual(agent.brand, "hunyuan");
+    assert.notEqual(agent.modelId, "tencent/Hy4-preview");
+  }
+  assert.equal(new Game("model", undefined, agents, 9).s.players.length, 9);
+  for (const board of ["standard", "wolfKing"] as const) {
+    for (const count of [1, 5, 8, 11]) {
+      const game = new Game("model", undefined, agents.slice(0, count), 12, board);
+      const seats = game.s.players;
+      assert.equal(new Set(seats.map(p => p.id)).size, 12);
+      assert.equal(new Set(seats.map(p => p.name)).size, 12);
+      assert.equal(new Set(seats.map(p => p.agent)).size, 12);
+      const counts = agents.slice(0, count).map(a => seats.filter(p => p.agent?.id === a.id).length);
+      assert.equal(Math.min(...counts), Math.floor(12 / count));
+      assert.equal(Math.max(...counts), Math.ceil(12 / count));
+    }
+    assert.equal(new Game("demo", undefined, undefined, 12, board).s.players.length, 12);
+  }
+});
+test("real pool rejects missing model, duplicate model and empty pools, but allows duplicate brands", () => {
+  assert.equal(validatePool(agents).length, agents.length);
+  assert.throws(() => validatePool([]));
+  assert.equal(validatePool(agents.slice(0, 1)).length, 1);
   assert.throws(() =>
     validatePool([
       ...agents.slice(0, 6),
@@ -100,10 +121,11 @@ test("all actual model brands have a local SVG; avatar is derived from assignmen
     assert.ok(existsSync(path));
     assert.ok(readFileSync(path, "utf8").includes("<svg"));
   }
-  const source = readFileSync("client/src/main.tsx", "utf8");
-  assert.ok(source.includes("agent={p.agent}"));
-  assert.ok(source.includes("agent={selectedPlayer.agent}"));
-  assert.ok(!source.includes("AGENT_BRANDS[i]"));
+  const source = readFileSync("client/src/PlayerProfile.tsx", "utf8");
+  const seats = readFileSync("client/src/TableSeats.tsx", "utf8");
+  assert.ok(seats.includes("agent={p.agent}"));
+  assert.ok(source.includes("agent={player.agent}"));
+  assert.ok(!(source + seats).includes("AGENT_BRANDS[i]"));
 });
 test("the provider routes to assigned model and uses its own JSON capabilities", async () => {
   const previous = { ...process.env };
@@ -191,7 +213,10 @@ test("a full multi-agent match preserves routing, legal visibility, usage and re
     agent: { ...p.agent! },
     name: p.name,
   }));
-  for (let i = 0; i < 250 && !s.game.s.result; i++) await s.step();
+  for (let i = 0; i < 250 && !s.game.s.result; i++) {
+    await s.step();
+    assert.equal(s.error, null, `unexpected error on ${s.game.task()?.kind}`);
+  }
   assert.ok(s.game.s.result);
   assert.ok(calls.length > 6);
   for (const c of calls)
@@ -395,11 +420,43 @@ test("wolf requests distinguish public daylight speech from private night discus
   assert.ok(seerDay.includes("没有新的公开事实就沿用 mind"));
   const goodVote = messages(g.packet({kind: "vote", playerId: villager.id}))[0].content;
   assert.ok(goodVote.includes("不要沿用 mind"));
-  assert.ok(goodVote.includes("咱们三狼商量着要刀"));
-  assert.ok(goodVote.includes("不要投他在那段话里指控的对象"));
+  assert.match(goodVote, /假设、反问、否认和转述/);
+  assert.match(goodVote, /自主决定投给哪位合法目标或弃票/);
+  assert.doesNotMatch(goodVote, /这一票就投这个发言的人|必须投其中一人/);
   assert.ok(!goodVote.includes("没有新的公开事实就沿用 mind"));
   const wolfVote = messages(g.packet({kind: "vote", playerId: wolf.id}))[0].content;
   assert.ok(wolfVote.includes("先读当夜狼队约定，再读本轮全部公开发言"));
   assert.ok(wolfVote.includes("不锁死这一票"));
   assert.ok(!wolfVote.includes("这一票就投这个发言的人"));
+});
+
+test("the rules list both 12-seat boards but each model sees only its own composition", () => {
+  const boards = RULES.find(([title]) => title === "身份配置")![1];
+  assert.match(boards, /12 人标准局：狼人×4、预言家×1、女巫×1、猎人×1、白痴×1、村民×4/);
+  assert.match(boards, /12 人白狼王局：狼人×3、白狼王×1、预言家×1、女巫×1、猎人×1、守卫×1、村民×4/);
+  for (const board of ["standard", "wolfKing"] as const) {
+    const g = new Game("demo", undefined, undefined, 12, board);
+    g.s.round = 1;
+    g.s.stage = "day";
+    g.s.tasks = g.exileSpeeches();
+    const packet = g.packet();
+    const prompt = messages(packet)[0].content;
+    assert.ok(prompt.includes(packet.composition));
+    assert.equal(packet.board, board);
+    assert.doesNotMatch(prompt, /十二人局：4 狼人/);
+    if (board === "wolfKing") {
+      assert.equal(packet.task.type, "wolfBomb");
+      assert.match(prompt, /12 人白狼王局/);
+      assert.match(prompt, /白狼王×1/);
+      assert.match(prompt, /守卫×1/);
+      assert.doesNotMatch(prompt, /白痴×1/);
+      assert.match(prompt, /平票补充发言和出局时均不能自爆/);
+      assert.match(prompt, /填 null 只放弃这一次机会/);
+    } else {
+      assert.match(prompt, /12 人标准局/);
+      assert.doesNotMatch(prompt, /只有存活的白狼王可以自爆/);
+      assert.match(prompt, /白痴×1/);
+      assert.doesNotMatch(prompt, /白狼王×1|守卫×1/);
+    }
+  }
 });

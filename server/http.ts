@@ -1,10 +1,19 @@
+import { DataCenter } from "./data-center";
+import type { Change, Section } from "../shared/data-center";
+import { parseAI } from "../shared/ai-settings";
+import { parsePace } from "../shared/pace";
+import { recoveryPlan, resolveChanges, validateArchive } from "./recovery";
+import type { AgentSpec } from "../shared/agents";
+import { checkSeats } from "../shared/lineup";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { createCharacterEngine, openingMemories, werewolfExperience } from "./werewolf-characters";
+import { CharacterBook } from "./characters";
 import { Session } from "./session";
-import { RULES, replayChapters, view, type GameSize, type State } from "./engine";
-import { config } from "./provider";
-import { modelPool } from "./catalog";
+import { Game, RULES, replayChapters, view, type GameSize, type State } from "./engine";
+import { config, modelProvider } from "./provider";
+import { ModelCatalog, modelPool } from "./catalog";
 import { createArchiveStore, validId, type ArchiveStore } from "./archive-store";
 import { buildPostgameAnalysis } from "./analysis";
 import { beginVoiceReview, voiceSnapshot } from "./review-voices";
@@ -12,6 +21,7 @@ export function createApi(
   dataDir: string,
   store: ArchiveStore = createArchiveStore(dataDir),
 ) {
+  const recorded = new WeakSet<Session>();
   function persist(s: Session) {
     if (s.closed) return;
     const last = s.frames.at(-1)!;
@@ -26,10 +36,23 @@ export function createApi(
         frameCount: s.frames.length,
       },
     );
-    if (last.result && last.mode === "model") void beginVoiceReview(last, dataDir);
+    if (last.result && last.mode === "model") {
+      if (!recorded.has(s)) {
+        try {
+          const experience = werewolfExperience(last);
+          if (experience) people.recordExperience(experience);
+          recorded.add(s);
+        } catch { console.warn("人物经历写入失败，可从本机存档补录。"); }
+      }
+      const review = catalog.pin(catalog.active().map(a => a.id));
+      void review(() => beginVoiceReview(last, dataDir));
+    }
   }
-  const defaultMode =
-    config().ready && modelPool().length >= 6 ? "model" : "demo";
+  const characters = new CharacterBook(dataDir);
+  const people = createCharacterEngine(dataDir, characters);
+  const catalog = new ModelCatalog(dataDir);
+  const settings = () => ({ ...config(), ...catalog.info(), rules: RULES });
+  const defaultMode = catalog.active().length ? "model" : "demo";
   const restoreId = process.env.WEREWOLF_RESTORE_ID;
   let restoredFrames: State[] | undefined;
   if (restoreId) {
@@ -47,14 +70,19 @@ export function createApi(
       { rounds: 8, calls: 120 },
       undefined,
       persist,
-      defaultMode === "model" ? modelPool() : undefined,
+      defaultMode === "model" ? catalog.active() : undefined,
       undefined,
       restoredFrames,
     );
   }
+  const bindSession = (s: Session) => catalog.pin(s.game.s.players.flatMap(p => p.agent ? [p.agent.id] : []));
+  let withSeats = session ? bindSession(session) : catalog.run.bind(catalog);
   const draftListeners = new Set<() => void>();
   const broadcastDraft = () => { for (const notify of draftListeners) notify(); };
   if (session) session.onDraftChange = broadcastDraft;
+  const center = new DataCenter(dataDir, characters, catalog,
+    () => ({ id: session?.game.s.id ?? null, busy: !!(session?.running || session?.inFlight) }),
+    () => { session?.close(); session = null; withSeats = catalog.run.bind(catalog); broadcastDraft(); });
   const send = (res: ServerResponse, status: number, data: unknown) => {
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
@@ -72,15 +100,29 @@ export function createApi(
     if (!id) throw new Error("尚未入席");
     return record(id);
   }
-  async function body(req: IncomingMessage) {
-    let result = "";
+  async function body(req: IncomingMessage, limit: number) {
+    const chunks: Buffer[] = [];
+    let total = 0;
     for await (const chunk of req) {
-      result += chunk;
-      if (Buffer.byteLength(result) > 8192) throw new Error("请求内容过大");
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += bytes.length;
+      if (total > limit) throw new Error("请求内容过大");
+      chunks.push(bytes);
     }
-    return JSON.parse(result || "{}") as Record<string, unknown>;
+    return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as Record<string, unknown>;
   }
-  return async (
+  async function checkConnection(agent: AgentSpec) {
+    const demo = new Game();
+    const player = demo.s.players[0];
+    player.agent = agent;
+    demo.begin();
+    const task = { kind: "speak" as const, playerId: player.id };
+    const reply = await modelProvider(demo.packet(task), new AbortController().signal, undefined, agent);
+    if (reply.outputError) throw new Error(reply.outputError);
+    try { demo.validate(reply.action, task); }
+    catch { throw new Error("连接成功，但模型返回的发言不符合游戏格式"); }
+  }
+  const handle = async (
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<boolean> => {
@@ -113,8 +155,27 @@ export function createApi(
         res.on("close", () => { clearInterval(heartbeat); draftListeners.delete(notify); });
         return true;
       }
+      if (req.method === "GET" && url.pathname === "/api/character-history") {
+        const history = people.history(url.searchParams.get("id") ?? "");
+        send(res, 200, { ...history, memories: url.searchParams.get("all") === "true" ? history.memories : history.memories.slice(0, 50) });
+        return true;
+      }
+      if (req.method === "GET" && url.pathname === "/api/characters") {
+        send(res, 200, characters.read());
+        return true;
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/api/portraits/")) {
+        const image = characters.image(url.pathname.slice("/api/portraits/".length));
+        if (!image) send(res, 404, { error: "未找到立绘" });
+        else {
+          res.writeHead(200, { "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, max-age=31536000, immutable", "Cross-Origin-Resource-Policy": "same-origin" });
+          res.end(image);
+        }
+        return true;
+      }
       if (req.method === "GET" && url.pathname === "/api/config") {
-        send(res, 200, { ...config(), rules: RULES });
+        send(res, 200, settings());
         return true;
       }
       if (req.method === "GET" && url.pathname === "/api/state") {
@@ -161,7 +222,7 @@ export function createApi(
         return true;
       }
       if (req.method === "GET" && url.pathname === "/api/records") {
-        const records = (await store.list()).sort((a, b) =>
+        const records = (await store.list(url.searchParams.get("scope") === "local")).sort((a, b) =>
           b.createdAt.localeCompare(a.createdAt),
         );
         send(res, 200, records);
@@ -184,12 +245,87 @@ export function createApi(
       }
       if (!req.headers["content-type"]?.startsWith("application/json"))
         throw new Error("需要 JSON 请求");
-      const b = await body(req);
+      if (url.pathname === "/api/data") {
+        const b = await body(req, 192 * 1024 * 1024);
+        if (b.kind === "summary") send(res,200,center.summary(b.force === true));
+        else if (b.kind === "export") send(res,200,center.export(b.sections as Section[],b.ids as string[],b.person as string));
+        else if (b.kind === "preview" || b.kind === "apply") {
+          if (b.kind === "apply" && typeof b.token !== "string") throw new Error("请先确认操作");
+          send(res,200,center.change(b.op as Change,String(b.revision),b.kind === "apply" ? String(b.token) : undefined));
+        } else throw new Error("未知数据操作");
+        return true;
+      }
+      const b = await body(req, url.pathname === "/api/characters" ? 3 * 1024 * 1024 : 8192);
+      if (url.pathname === "/api/characters") {
+        send(res, 200, characters.save(b));
+        return true;
+      }
+      if (url.pathname === "/api/models/test") {
+        send(res, 200, await catalog.test(b, checkConnection));
+        return true;
+      }
+      if (url.pathname === "/api/models/probe") {
+        send(res, 200, await catalog.probe(b.id, checkConnection));
+        return true;
+      }
+      if (url.pathname.startsWith("/api/models/")) {
+        switch (url.pathname) {
+          case "/api/models/window": catalog.setWindow(b.id, b.contextWindow); break;
+          case "/api/models/add": catalog.add(b.token); break;
+          case "/api/models/toggle": catalog.toggle(b.id, b.enabled); break;
+          case "/api/models/remove": catalog.remove(b.id); break;
+          case "/api/models/restore": catalog.restore(b.id); break;
+          default: throw new Error("未知的模型操作");
+        }
+        send(res, 200, settings());
+        return true;
+      }
+      if (url.pathname === "/api/resume") {
+        const id = b.id;
+        if (typeof id !== "string" || !validId(id)) throw new Error("存档编号无效");
+        const previous = session;
+        const liveId = previous?.game.s.id ?? null;
+        const same = liveId === id;
+        const history = await frames(id);
+        if (session !== previous) throw new Error("现场已切换，请重新打开存档");
+        const last = validateArchive(history, id);
+        const preview = () => recoveryPlan(last, history.length, liveId, catalog, b.god === true);
+        const plan = same ? withSeats(preview) : preview();
+        if (b.confirm !== true) {
+          send(res, 200, plan);
+          return true;
+        }
+        if (b.liveId !== liveId || b.frameCount !== history.length)
+          throw new Error("现场或存档进度已变化，请重新选择续局");
+        if (previous?.inFlight || previous?.running)
+          throw new Error("请先暂停现场并等待当前请求结束");
+        const changes = resolveChanges(plan, b.replacements ?? {}, catalog);
+        // Build and validate first. The current session stays intact on failure.
+        if (!same || changes.size) {
+          const next = new Session("demo", undefined, undefined, persist, undefined, undefined, history);
+          for (const player of next.game.s.players) {
+            const agent = changes.get(player.id);
+            if (agent) player.agent = { ...agent };
+          }
+          if (changes.size) {
+            next.error = null;
+            next.commit();
+          } else persist(next);
+          withSeats = same ? withSeats(() => bindSession(next)) : bindSession(next);
+          session = next;
+          next.onDraftChange = broadcastDraft;
+          previous?.close();
+          if (previous && !same) void store.flush(previous.game.s.id);
+          broadcastDraft();
+        }
+        send(res, 200, { id });
+        return true;
+      }
       if (url.pathname === "/api/new") {
         if (b.mode !== "demo" && b.mode !== "model")
           throw new Error("请选择演示或真实模型模式");
         if (b.mode === "model" && !config().ready)
-          throw new Error("真实模型未配置，请先填写本机 .env 并重启");
+          throw new Error("请先在模型接入中启用至少一个模型");
         const rounds = Number(b.rounds ?? 8),
           calls = Number(b.calls ?? 120),
           size = Number(b.size ?? 6);
@@ -204,22 +340,26 @@ export function createApi(
           throw new Error("轮数范围 1—12，请求预算范围 1—200");
         if (![6, 9, 12].includes(size))
           throw new Error("仅支持六人、九人、十二人局");
+        if (b.seats !== undefined) checkSeats(b.seats, size, b.mode === "demo");
         const pool = b.mode === "model" ? modelPool() : undefined;
-        if (b.mode === "model" && (!pool || pool.length < size))
-          throw new Error(
-            `真实模式需要至少 ${size} 个不同模型，请检查 models.json`,
-          );
         const next = new Session(
           b.mode,
-          { rounds, calls },
+          { rounds, calls, ...(b.ai === undefined ? {} : { ai: parseAI(b.ai) }) },
           undefined,
           persist,
           pool,
           size as GameSize,
           undefined,
           b.board === "wolfKing" ? "wolfKing" : "standard",
+          characters.read().people,
+          b.seats,
+          state => {
+            try { return openingMemories(people, state); }
+            catch { console.warn("人物经历不可用，本局仅使用原始人物设定。"); }
+          },
         );
         const previous = session;
+        withSeats = bindSession(next);
         session = next;
         session.onDraftChange = broadcastDraft;
         previous?.close();
@@ -237,14 +377,22 @@ export function createApi(
         send(res, 200, { ok: true });
         return true;
       }
+      if (url.pathname === "/api/pace") {
+        session.pace = parsePace(b.pace);
+        send(res, 200, { ok: true });
+        return true;
+      }
       if (url.pathname === "/api/run") {
-        session.run();
+        if (b.pace !== undefined) session.pace = parsePace(b.pace);
+        const active = session;
+        withSeats(() => active.run());
         send(res, 200, { ok: true });
         return true;
       }
       if (url.pathname === "/api/step") {
+        if (b.pace !== undefined) session.pace = parsePace(b.pace);
         const active = session;
-        void active.step().catch((e) => {
+        void withSeats(() => active.step()).catch((e) => {
           active.error = e.message;
         });
         send(res, 200, { ok: true });
@@ -257,4 +405,5 @@ export function createApi(
       return true;
     }
   };
+  return (req: IncomingMessage, res: ServerResponse) => catalog.run(() => handle(req, res));
 }

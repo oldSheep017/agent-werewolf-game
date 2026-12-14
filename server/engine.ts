@@ -1,8 +1,20 @@
+import type { AISettings } from "../shared/ai-settings";
+import { checkSeats, resizeSeats, type SeatChoice } from "../shared/lineup";
+import { seatEmotion } from "./werewolf-emotion";
+import type { Emotion } from "./character-engine/emotion";
+import { coordination } from "./coordination";
+import { initialSoul, soulReference } from "./souls";
+import { memorySource, packetCognition, publicDeclarations, seatReview, type Source } from "./cognition";
 import { randomInt, randomUUID } from "node:crypto";
 import { DEMO_AGENTS, BRANDS, type AgentSpec } from "../shared/agents";
+import {
+  ROLE_NAMES, SIZES, rolesFor, rosterFor, WOLF_KING_RULE,
+  type Role, type GameSize, type Board,
+} from "../shared/boards";
+export { ROLE_NAMES, SIZES, BOARDS, rolesFor, type Role, type GameSize, type Board } from "../shared/boards";
 
 export const MAX_SPEECH_CHARS = 500;
-export type Role = "wolf" | "seer" | "witch" | "villager" | "guard" | "hunter" | "fool" | "wolfKing";
+export const MAX_MONOLOGUE_CHARS = 48;
 export type Mode = "demo" | "model";
 export type Kind =
   | "wolfDiscuss"
@@ -20,32 +32,7 @@ export type Kind =
   | "sheriffVote"
   | "sheriffDirection";
 export type Stage = "ready" | "night" | "day" | "tie" | "finished";
-export const ROLE_NAMES: Record<Role, string> = {
-  wolf: "狼人",
-  seer: "预言家",
-  witch: "女巫",
-  villager: "村民",
-  guard: "守卫",
-  hunter: "猎人",
-  fool: "白痴",
-  wolfKing: "白狼王",
-};
 const isWolf = (role: Role) => role === "wolf" || role === "wolfKing";
-// 第一人称认狼。转述（他说、8号说）不算。
-const WOLF_ADMISSION =
-  /我是(?:一?[只头])?狼(?!人杀)(?:人(?!杀))?(?:阵营)?|(?:咱们|我们)(?:这)?[0-9一二两俩三四五六七八九十]*个?狼(?!人杀)|(?:咱们|我们)[^。！？!?\n]{0,12}商量着要刀/g;
-const QUOTED_ADMISSION =
-  /(?:他说|她说|他们说|人家说|\d+\s*号(?:玩家)?(?:说|讲|称|道)|玩家说|原话)/;
-export function admitsWolf(text: string): boolean {
-  WOLF_ADMISSION.lastIndex = 0;
-  for (const match of text.matchAll(WOLF_ADMISSION)) {
-    const at = match.index ?? 0;
-    const before = text.slice(Math.max(0, at - 18), at);
-    if (QUOTED_ADMISSION.test(before)) continue;
-    return true;
-  }
-  return false;
-}
 export const CAST = [
   {
     id: "p1",
@@ -132,10 +119,16 @@ export const CAST = [
     color: "#a6887a",
   },
 ];
-export const RULES = [
+// 模型从本局信息包获取身份配置，规则面板另列全部可选板型。
+const SHERIFF_RULE = [
+  "警长竞选",
+  "十二人局首日白天开始前进行警长竞选：每位存活玩家表态是否上警，上警者依次发表警上发言，随后表态是否退水；仅一人坚持竞选时直接当选，多人坚持时由非候选玩家投票。无人参选、全员退水、无人得票或最高票平票时无警长。警长的放逐票计 1.5 票，并决定之后每轮发言从警左或警右开始；警长死亡或被放逐后不再产生新警长。",
+];
+const WOLF_KING_SECTION = ["白狼王自爆", WOLF_KING_RULE];
+const GAME_RULES = [
   [
-    "身份与目标",
-    "六人局：2 狼人、1 预言家、1 女巫、2 村民；九人局：3 狼人、1 预言家、1 女巫、1 猎人、3 村民；十二人局：4 狼人、1 预言家、1 女巫、1 猎人、1 白痴、4 村民。身份由程序随机分配。无狼人存活时好人胜；狼人数量达到或超过其他存活人数时狼人胜；双方同时全灭为平局。",
+    "阵营与胜负",
+    "身份由程序随机分配。双方同时全灭为平局，否则狼人阵营全部出局则好人胜，存活狼人阵营人数不少于好人则狼人胜。",
   ],
   [
     "夜间行动",
@@ -147,15 +140,13 @@ export const RULES = [
   ],
   [
     "统一结算",
-    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。守卫守护的袭击目标不会死亡。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天被投票放逐者先检查胜负：已分胜负则直接结束；未分胜负时，猎人被放逐即开枪（先开枪，结算后再次检查胜负，若已分胜负则直接结束、不再有遗言），仍未分胜负才发表一次公开遗言。猎人被狼人夜杀、且当夜没有吃毒时立即开枪；当夜吃了女巫的毒则不开枪，只被毒杀也不开枪。白狼王被投票放逐、被夜杀、被女巫毒杀或被猎人开枪带走时都不能发动技能，只按普通出局处理。白痴被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。夜间死亡没有遗言。没有情侣等扩展机制。",
+    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。守卫只能挡下狼人袭击，不能抵消毒药。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天被投票放逐者先检查胜负：已分胜负则直接结束；未分胜负时，猎人被放逐即开枪（先开枪，结算后再次检查胜负，若已分胜负则直接结束、不再有遗言），仍未分胜负才发表一次公开遗言。猎人被狼人夜杀、且当夜没有吃毒时立即开枪；当夜吃了女巫的毒则不开枪，只被毒杀也不开枪。白痴被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。夜间死亡没有遗言。没有情侣等扩展机制。",
   ],
-  [
-    "警长竞选",
-    "十二人局首日白天开始前进行警长竞选：每位存活玩家表态是否上警，上警者依次发表警上发言，随后表态是否退水；至少一人坚持竞选时，警下玩家投票选出警长，平票或全员退水则本局无警长。警长选票计 1.5 票，并决定之后每轮发言从警左或警右开始；警长死亡或被放逐后不再产生新警长。",
-  ],
+  SHERIFF_RULE,
+  WOLF_KING_SECTION,
   [
     "发言与投票",
-    `每天从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。放逐发言阶段，若白狼王仍存活，则每位玩家发言前都可以选择自爆：带走任意一名其他存活玩家（好人、狼同伴均可），自己与目标立即出局，取消剩余发言和本轮投票，直接进入黑夜，双方都没有遗言。不自爆则该玩家照常发言。警上竞选和平票补充发言不能自爆。每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。存活玩家同时投票，可以弃票，不可自投；所有选票提交后一次公开。全员弃票则无人放逐。`,
+    `首日从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。有投票权的玩家同时投票，可以弃票，不可自投。公开发言不限制投票目标，所有放逐票收齐后统一公开。全员弃票则无人放逐。`,
   ],
   [
     "平票处理",
@@ -163,14 +154,34 @@ export const RULES = [
   ],
   [
     "控制与预算",
-    "默认最多 8 轮、请求预算 120 次（含重试）。请求预算只作查看用量的参考，超出后仍会继续，不会因此中止或改判胜负。单次请求 45 秒超时，非法输出最多重试 2 次；接口异常或连续非法输出会暂停，不代替玩家选择。达到轮数上限时中止，已有结算胜负优先。",
+    "默认最多 8 轮、请求预算 120 次（含重试）。请求预算只作查看用量的参考，超出后仍会继续，不会因此中止或改判胜负。单次请求默认 45 秒超时，非法输出默认最多重试 2 次，可在全局设置中调整新局参数；接口异常或连续非法输出会暂停，不代替玩家选择。达到轮数上限时中止，已有结算胜负优先。",
   ],
   [
     "视角与记录",
     "普通观战只显示公开事件；上帝视角可看身份、私有情报、夜间行动和策略摘要（模型自述，不代表事实）。死亡玩家停止接收新情报。回放严格按当时事件展示，结束后的身份揭晓不会提前出现。演示模式是规则机器人，不是真实 AI。",
   ],
 ];
-export type Player = (typeof CAST)[number] & {
+export function gameRulesFor({ size, board }: Pick<Packet, "size" | "board">) {
+  return GAME_RULES.filter((rule) =>
+    (rule !== WOLF_KING_SECTION || board === "wolfKing") &&
+    (rule !== SHERIFF_RULE || size === 12),
+  );
+}
+
+function describeBoard(size: GameSize, board: Board = "standard") {
+  return rosterFor(size, board).map(({ name, count }) => `${name}×${count}`).join("、");
+}
+export const RULES = [
+  ["身份配置", [
+    ...SIZES.map((size) => `${size} 人标准局：${describeBoard(size)}。`),
+    `12 人白狼王局：${describeBoard(12, "wolfKing")}。`,
+  ].join("")],
+  ...GAME_RULES,
+];
+
+export type Persona = (typeof CAST)[number] & { portrait?: string; soul?: string; quote?: string };
+export type Player = Persona & {
+  personaId?: string;
   role: Role;
   alive: boolean;
   seat?: number;
@@ -203,6 +214,7 @@ export type Action = {
   agree?: boolean;
   direction?: "left" | "right";
   strategySummary: string;
+  monologue?: string;
   assessment?: Assessment;
 };
 export type Event = {
@@ -235,6 +247,7 @@ export type Usage = {
   costAvailable: boolean;
 };
 export type Audit = {
+  context?: import("./context-window").ContextStats;
   modelId?: string;
   agentId?: string;
   atEvent: number;
@@ -247,7 +260,18 @@ export type Audit = {
   inputTokens?: number;
   outputTokens?: number;
 };
+type Acquaintance = { name: string; shared: number; recollection?: string };
+export type Monologue = {
+  emotion?: Emotion;
+  eventId: number;
+  playerId: string;
+  round: number;
+  stage: Stage;
+  kind: Kind;
+  text: string;
+};
 export type State = {
+  openingMemories?: Record<string, Acquaintance[]>;
   id: string;
   createdAt: string;
   nightStartedAt?: string;
@@ -256,6 +280,7 @@ export type State = {
   stage: Stage;
   players: Player[];
   events: Event[];
+  monologues?: Monologue[];
   tasks: Task[];
   night: {
     victim: string | null;
@@ -266,8 +291,6 @@ export type State = {
   };
   potions: { antidote: boolean; poison: boolean };
   votes: Record<string, string | null>;
-  // 公开发言里以第一人称认狼的座位。出局后不再限制别人的票。
-  exposed?: string[];
   candidates: string[];
   runoff: boolean;
   firstSeat: number;
@@ -284,27 +307,37 @@ export type State = {
   result: null | "good" | "wolves" | "draw" | "aborted";
   /** 缺省视为标准板，兼容没有该字段的旧存档。 */
   board?: Board;
-  limits: { rounds: number; calls: number };
+  limits: { rounds: number; calls: number; ai?: AISettings };
   usage: Usage;
   audits: Audit[];
 };
 export type Packet = {
+  history?: { claims: Omit<import("./cognition").Declaration, "quote">[] };
+  emotion?: Emotion;
+  acquaintances?: Acquaintance[];
   player: {
     id: string;
     name: string;
     role: Role;
     style: string;
+    soulVersion?: string;
+    personality?: string;
+    quote?: string;
     agentId?: string;
     modelId?: string;
   };
   teammates?: { id: string; name: string }[];
   size: number;
+  board?: Board;
   composition: string;
   absent: string;
   round: number;
   stage: Stage;
   roster: { id: string; name: string; alive: boolean }[];
-  memory: Event[];
+  memory: (Event & { source?: Source })[];
+  // 老存档、外部探针可能只提供原始事件。
+  coordination?: ReturnType<typeof coordination>;
+  cognition?: ReturnType<typeof packetCognition>;
   // 只属于该玩家的当前心思。第一拍为 null，之后是他上一拍交回的 assessment。
   // 投票请求不带上一拍的 intent，避免模型抄旧票口。
   mind: Mind | null;
@@ -349,57 +382,6 @@ function shuffle<T>(items: readonly T[]): T[] {
   }
   return list;
 }
-export const SIZES = [6, 9, 12] as const;
-export type GameSize = (typeof SIZES)[number];
-export const BOARDS = ["standard", "wolfKing"] as const;
-export type Board = (typeof BOARDS)[number];
-export function rolesFor(size: GameSize, board: Board = "standard"): Role[] {
-  if (board === "wolfKing") {
-    if (size !== 12) throw new Error("白狼王板子仅支持十二人局");
-    return [
-      "wolf",
-      "wolf",
-      "wolf",
-      "wolfKing",
-      "seer",
-      "witch",
-      "hunter",
-      "guard",
-      "villager",
-      "villager",
-      "villager",
-      "villager",
-    ];
-  }
-  if (size === 9)
-    return [
-      "wolf",
-      "wolf",
-      "wolf",
-      "seer",
-      "witch",
-      "hunter",
-      "villager",
-      "villager",
-      "villager",
-    ];
-  if (size === 12)
-    return [
-      "wolf",
-      "wolf",
-      "wolf",
-      "wolf",
-      "seer",
-      "witch",
-      "hunter",
-      "fool",
-      "villager",
-      "villager",
-      "villager",
-      "villager",
-    ];
-  return ["wolf", "wolf", "seer", "witch", "villager", "villager"];
-}
 export class Game {
   s: State;
   constructor(
@@ -408,15 +390,18 @@ export class Game {
     pool: readonly AgentSpec[] = DEMO_AGENTS,
     size: GameSize = 6,
     board: Board = "standard",
+    cast: readonly Persona[] = CAST,
+    seats: SeatChoice[] = resizeSeats([], size),
   ) {
     if (!SIZES.includes(size)) throw new Error("仅支持六人、九人、十二人局");
     if (board === "wolfKing" && size !== 12) throw new Error("白狼王板子仅支持十二人局");
+    if (!pool.length) throw new Error("请先启用至少一个模型");
     if (
-      pool.length < size ||
+      (mode === "demo" && pool.length < size) ||
       new Set(pool.map((a) => a.id)).size !== pool.length ||
       pool.some((a) => !(a.brand in BRANDS))
     )
-      throw new Error(`Agent 池不足 ${size} 个或有重复 / 无对应头像`);
+      throw new Error(`Agent 池配置无效，请检查标识和头像`);
     if (
       mode === "model" &&
       pool !== DEMO_AGENTS &&
@@ -424,8 +409,33 @@ export class Game {
         new Set(pool.map((a) => a.modelId)).size !== pool.length)
     )
       throw new Error("真实模型池必须具有不同模型 ID");
-    const picked = shuffle(pool).slice(0, size);
-    const personas = shuffle(CAST).slice(0, size);
+    checkSeats(seats, size, mode === "demo");
+    const people = new Map(cast.map(p => [p.id, p]));
+    if (cast.length < size || people.size !== cast.length) throw new Error("人物数量不足或编号重复");
+    const locked = new Set(seats.map(s => s.person).filter(Boolean));
+    const free = shuffle(cast.filter(p => !locked.has(p.id)));
+    const personas = seats.map((seat, i) => {
+      const person = seat.person ? people.get(seat.person) : free.pop();
+      if (!person) throw new Error(`第 ${i + 1} 席的人物不存在，请重新配置`);
+      return person;
+    });
+
+    // Count manual picks first. Random seats draw from the least used models.
+    const counts = new Map(pool.map(a => [a, 0]));
+    const picked = seats.map((seat, i) => {
+      if (!seat.model) return undefined;
+      const agent = pool.find(a => a.modelId === seat.model);
+      if (!agent) throw new Error(`第 ${i + 1} 席的模型未启用，请重新配置`);
+      counts.set(agent, counts.get(agent)! + 1);
+      return agent;
+    });
+    for (const i of shuffle(seats.map((_, i) => i).filter(i => !picked[i]))) {
+      const min = Math.min(...counts.values());
+      const candidates = pool.filter(a => counts.get(a) === min);
+      const agent = candidates[randomInt(candidates.length)];
+      picked[i] = agent;
+      counts.set(agent, min + 1);
+    }
     const roles = shuffle(rolesFor(size, board));
     this.s = {
       id: randomUUID(),
@@ -435,10 +445,12 @@ export class Game {
       round: 0,
       stage: "ready",
       players: personas.map((p, i) => ({
-        ...p,
+        personaId: p.id,
+        soul: p.soul ?? initialSoul(p.id), quote: p.quote,
+        name: p.name, tag: p.tag, color: p.color, style: p.style, portrait: p.portrait,
         id: `p${i + 1}`,
         seat: i + 1,
-        agent: { ...picked[i] },
+        agent: { ...picked[i]! },
         role: roles[i],
         alive: true,
       })),
@@ -453,7 +465,6 @@ export class Game {
       },
       potions: { antidote: true, poison: true },
       votes: {},
-      exposed: [],
       candidates: [],
       runoff: false,
       firstSeat: randomInt(size),
@@ -599,17 +610,7 @@ export class Game {
       targets = s.candidates.filter((id) => id !== p.id);
     if (task.kind === "sheriffVote")
       targets = s.sheriffCandidates.filter((id) => id !== p.id);
-    let abstain = task.kind === "vote" || task.kind === "sheriffVote" || task.kind === "wolfBomb";
-    // 好人放逐票必须打在仍在场、且第一人称认狼的人身上。平票再投时，认狼者不在候选人里则仍投平票的人。
-    if (task.kind === "vote" && !isWolf(p.role)) {
-      const living = new Set(alive(s).map((x) => x.id));
-      const marked = (s.exposed ?? []).filter((id) => id !== p.id && living.has(id));
-      const forced = task.runoff ? marked.filter((id) => targets.includes(id)) : marked;
-      if (forced.length) {
-        targets = forced;
-        abstain = false;
-      }
-    }
+    const abstain = task.kind === "vote" || task.kind === "sheriffVote" || task.kind === "wolfBomb";
     if (
       task.kind === "speak" ||
       task.kind === "lastWords" ||
@@ -636,19 +637,23 @@ export class Game {
         name: displayName(p),
         role: p.role,
         style: p.style,
+        ...soulReference(p.personaId, p.soul),
+        ...((task.kind === "speak" || task.kind === "lastWords") && p.quote ? { quote: p.quote } : {}),
         agentId: p.agent?.id,
         modelId: p.agent?.modelId ?? undefined,
       },
       size: s.players.length,
+      board: s.board ?? "standard",
       composition,
       absent,
       round: s.round,
       stage: s.stage,
       roster: s.players.map((x) => ({ id: x.id, name: displayName(x), alive: x.alive })),
       memory: s.events
-        .filter((e) => visible(e, p.id))
+        // 旧存档的自动认狼标记仅保留在回放中，玩家只收到原始发言。
+        .filter((e) => e.type !== "exposure" && visible(e, p.id))
         .map((e) => {
-          const copy = structuredClone(e);
+          const copy = { ...structuredClone(e), source: memorySource(e) };
           if (task.kind !== "vote" && task.kind !== "sheriffVote") return copy;
           const data = copy.data as { assessment?: Assessment } | undefined;
           if (copy.type === "assessment" && data?.assessment)
@@ -665,10 +670,18 @@ export class Game {
         allowAbstain: abstain,
       },
     };
+    if (p.personaId && (task.kind === "speak" || task.kind === "lastWords")) {
+      const notes = s.openingMemories?.[p.personaId];
+      if (notes?.length) packet.acquaintances = structuredClone(notes);
+    }
+    packet.cognition = packetCognition(packet.player, packet.memory, packet.roster, packet.board);
     if (isWolf(p.role))
       packet.teammates = s.players
         .filter((x) => isWolf(x.role) && x.id !== p.id)
         .map((x) => ({ id: x.id, name: displayName(x) }));
+    const context = coordination(packet);
+    if (context) packet.coordination = context;
+    packet.emotion = seatEmotion(packet);
     if (task.kind === "potion")
       packet.task.potions = {
         ...s.potions,
@@ -680,12 +693,12 @@ export class Game {
       };
     return packet;
   }
-  validate(action: unknown, task: Task = this.task()!): void {
+  validate(action: unknown, task: Task = this.task()!): Packet {
     if (!action || typeof action !== "object" || Array.isArray(action))
       throw new Error("行动必须是 JSON 对象");
     const a = action as Action,
       p = this.packet(task);
-    const allowed = ["type", "targetId", "text", "potion", "agree", "direction", "strategySummary", "assessment"];
+    const allowed = ["type", "targetId", "text", "potion", "agree", "direction", "strategySummary", "assessment", "monologue"];
     const extra = Object.keys(a).filter((k) => !allowed.includes(k));
     if (extra.length) {
       const fields =
@@ -704,7 +717,7 @@ export class Game {
           .map((k) => k.slice(0, 24))
           .join(
             "、",
-          )}。本次只允许 ${fields}、assessment（可省略），返回行动值，不要返回 schema 或包装对象`,
+          )}。本次只允许 ${fields}、assessment 和 monologue（可省略），返回行动值，不要返回 schema 或包装对象`,
       );
     }
     if (a.type !== task.kind) throw new Error("行动类型不属于当前阶段");
@@ -799,12 +812,13 @@ export class Game {
           );
       }
     }
+    return p;
   }
   apply(a: Action) {
     const s = this.s,
       t = this.task();
     if (!t) throw new Error("当前没有待执行行动");
-    this.validate(a, t);
+    const { emotion } = this.validate(a, t);
     const p = s.players.find((x) => x.id === t.playerId)!;
     this.add("strategy", a.strategySummary, [p.id], p.id, { kind: t.kind });
     if (a.assessment) this.add("assessment", "局势判断快照（模型自述）", [p.id], p.id,
@@ -862,12 +876,10 @@ export class Game {
         );
         break;
       case "speak":
-        this.add("speech", a.text!, "public", p.id);
-        this.noteExposure(p.id, a.text!);
+        this.add("speech", a.text!, "public", p.id, t.sheriff ? { sheriff: true } : undefined);
         break;
       case "lastWords":
         this.add("lastWords", a.text!, "public", p.id);
-        this.noteExposure(p.id, a.text!);
         break;
       case "vote":
         s.votes[p.id] = a.targetId ?? null;
@@ -903,7 +915,7 @@ export class Game {
       }
       case "wolfBomb": {
         if (!a.targetId) {
-          this.add("wolfBomb", "这一轮不自爆。", [p.id], p.id, { declined: true });
+          this.add("wolfBomb", "本次不自爆。", [p.id], p.id, { declined: true });
           break;
         }
         const victim = s.players.find((x) => x.id === a.targetId)!;
@@ -911,7 +923,7 @@ export class Game {
         victim.alive = false;
         this.add(
           "wolfBomb",
-          `${this.name(p.id)} 自爆出局，带走 ${this.name(a.targetId)}。今日剩余发言和投票取消，直接进入黑夜。`,
+          `${this.name(p.id)} 自爆出局，带走 ${this.name(a.targetId)}。今日剩余发言和投票取消。`,
           "public",
           p.id,
           { targetId: a.targetId },
@@ -959,6 +971,14 @@ export class Game {
           { direction: a.direction },
         );
         break;
+    }
+    // 独白仅随已提交的行动存档。独立于 events，连本人后续的模型请求也不会收到。
+    const line = typeof a.monologue === "string" ? a.monologue.trim() : "";
+    if (line || (emotion?.intensity && t.kind !== "wolfBomb")) {
+      (s.monologues ??= []).push({
+        eventId: s.events.at(-1)!.id, playerId: p.id, round: s.round, stage: s.stage, kind: t.kind,
+        emotion, text: [...line].slice(0, MAX_MONOLOGUE_CHARS).join(""),
+      });
     }
     const bombed = t.kind === "wolfBomb" && !!a.targetId;
     s.tasks.shift();
@@ -1158,6 +1178,8 @@ export class Game {
           "guardSaved",
           `守卫守护了 ${this.name(s.night.guard!)}，挡下了狼人的袭击。`,
           "god",
+          alive(s).find((p) => p.role === "guard")?.id,
+          { targetId: s.night.guard },
         );
       s.lastGuard = s.night.guard;
       for (const p of s.players) if (dead.has(p.id)) p.alive = false;
@@ -1243,19 +1265,6 @@ export class Game {
         );
     }
   }
-  noteExposure(playerId: string, text: string) {
-    if (!admitsWolf(text)) return;
-    const s = this.s;
-    const list = (s.exposed ??= []);
-    if (list.includes(playerId)) return;
-    list.push(playerId);
-    this.add(
-      "exposure",
-      `${this.name(playerId)} 在公开发言里以第一人称认狼，标记保留到其出局。`,
-      "public",
-      playerId,
-    );
-  }
   order() {
     const s = this.s;
     const n = s.players.length;
@@ -1333,7 +1342,8 @@ export class Game {
   }
 }
 
-export function displayName(player: { name: string; style: string }) {
+export function displayName(player: { name: string; style: string; personaId?: string }) {
+  if (player.personaId) return player.name;
   return CAST.find((item) => item.style === player.style)?.name ?? player.name;
 }
 export type ReplayChapter = { key: string; label: string; cursor: number };
@@ -1377,6 +1387,7 @@ function chapterOf(frame: ChapterFrame): { key: string; label: string } {
 
 export function view(s: State, god = false) {
   const reveal = s.stage === "finished";
+  const declarations = publicDeclarations(s.events, s.players);
   const events = s.events
     .filter((e) => god || e.audience === "public")
     .map((e) => ({
@@ -1399,12 +1410,13 @@ export function view(s: State, god = false) {
     result: s.result,
     limits: s.limits,
     usage: { ...s.usage, byModel: god || reveal ? s.usage.byModel : undefined },
-    players: s.players.map(({ role, ...p }) => ({
+    players: s.players.map(({ role, soul, quote, ...p }) => ({
       ...p,
       name: displayName(p),
       ...(god || reveal ? { role } : {}),
     })),
     events,
+    declarations,
     assessments: (god || reveal ? s.events.filter(e => e.type === "assessment") : []).map(e => {
       const data = e.data as {kind: Kind; assessment: Assessment};
       return {eventId: e.id, round: e.round, stage: e.stage, playerId: e.playerId!,
@@ -1434,6 +1446,8 @@ export function view(s: State, god = false) {
           hunter: s.hunter,
           fool: s.fool,
           audits: s.audits,
+          monologues: s.monologues ?? [],
+          reviews: Object.fromEntries(s.players.map(p => [p.id, seatReview(p, s.events, declarations)])),
         }
       : null,
   };

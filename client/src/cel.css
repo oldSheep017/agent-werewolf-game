@@ -1,0 +1,237 @@
+/* Keep the menu in the open sky, away from the three faces. */
+.app:has(> .lobby) {
+  width: 100%; max-width: none; min-height: 100dvh; padding: 0;
+  background: #101c38; color: #fff4df;
+}
+.app > .lobby {
+  width: 100%; min-height: 100dvh; display: flex; flex-direction: column;
+  justify-content: center; align-items: flex-start; gap: 18px;
+  padding: 32px 20px 36px clamp(24px, 6vw, 160px);
+  text-align:center; font-family:var(--font-ui); position:relative; isolation:isolate; overflow:clip;
+}
+.app > .lobby > .lobby-art {
+  width:100%; pointer-events:none; position:absolute; inset:0; z-index:-1; filter:brightness(var(--art-light,1));
+  background:
+    linear-gradient(105deg,#0c0b19a8 0%,#100e2094 28%,#120e2033 49%,transparent 65%),
+    linear-gradient(180deg,#100b1b26,transparent 42%,#100b191f),
+    url("/stage/lobby-roles.webp") 79% 18% / cover no-repeat #17182b;
+}
+.lobby > * { width:min(446px,40vw); }
+.lobby-title { text-shadow:0 1px 5px #112248; }
+.moon-mark { display: flex; align-items: center; gap: 16px; justify-content: center; }
+.moon-mark::before,.moon-mark::after { content:""; width: 66px; height: 1px; background: #efc88e99; }
+.moon-mark i { width: 25px; height: 25px; border-radius: 50%; box-shadow: inset 7px -4px #ffda99; }
+.moon-mark i::after { content:"✦"; color:#ffda99; position: relative; left: 6px; top:-3px; font-size: 15px; }
+.app .lobby-title h1 {
+  font: 400 clamp(48px,5.2vw,78px)/1.25 var(--stage-dialogue);
+  letter-spacing: .15em; text-indent: .15em; margin: 8px 0 0;
+  color: #fff1cf; text-shadow: 0 3px #18213d,0 5px 14px #080f23;
+}
+.lobby-lead { color:#ffdfa6; font: 500 15px/1.7 var(--stage-heading); letter-spacing:.22em; }
+.lobby-setup {
+  order: 1; padding: 20px 24px 16px; background:#142442ef; border: 1px solid #aebfd666;
+  border-radius: 14px; box-shadow: 0 4px #09142d, inset 0 1px #ffffff14;
+}
+.lobby-nav { order:2; display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
+.lobby-nav button,.connections button,#theatre-tools nav button {
+  background:#223556; color:#fff0d1; border:1px solid #8191ac;
+  box-shadow:0 3px #0c172b; border-radius:8px; padding:10px 6px;
+  font:600 14px/1.5 var(--font-ui); cursor:pointer;
+}
+.lobby-nav button.is-primary {
+  grid-column:1/-1; background:#f6ce86; color:#16233c; border:1px solid #ffedbc;
+  box-shadow:0 4px #a16a39; font:600 23px/1.5 var(--stage-heading);
+  letter-spacing:.18em; text-indent:.18em; margin-bottom:4px;
+}
+.lobby-nav button.is-primary::before,.lobby-nav button.is-primary::after {
+  content:""; width:6px; height:6px; transform:rotate(45deg); background:#996537; margin:0 10px;
+}
+.lobby .lobby-nav button.is-primary:hover:not(:disabled) { color:#16233c; }
+:is(.lobby-nav,.connections,#theatre-tools nav) button:hover:not(:disabled) { filter:brightness(1.13); }
+:is(.lobby-nav,.connections,#theatre-tools nav) button:active:not(:disabled) { transform:translateY(2px); box-shadow:none; }
+.lobby :focus-visible,.connections :focus-visible { outline:2px solid #f2bf6b; outline-offset:3px; }
+
+.theatre-dialog:not(.profile-dialog) .dialog-body { border-top:3px solid #edc98e; }
+.theatre-dialog .dialog-body > h2,.connections h2 { font:600 26px/1.5 var(--stage-heading); letter-spacing:.08em; }
+.theatre-dialog .dialog-close.MuiIconButton-root { border:1px solid var(--edge); border-radius:9px; }
+.theatre-dialog .MuiButton-root.MuiButton-containedPrimary,
+.cinema .control-bar button.MuiButton-containedPrimary:not(:disabled) {
+  border-radius:8px; box-shadow:0 3px #0c182c; font-weight:700;
+}
+.theatre-dialog.is-night .MuiButton-root.MuiButton-containedPrimary,
+.cinema .control-bar button.MuiButton-containedPrimary:not(:disabled) { background:#f6ce86; color:#16233c; }
+.theatre-dialog .MuiButton-root.MuiButton-containedPrimary:hover:not(:disabled) { color:#ffedca; background:#324a70; }
+.theatre-dialog .MuiToggleButtonGroup-root button.MuiToggleButton-root.Mui-selected {
+  border-color:var(--accent); box-shadow:inset 0 -2px var(--accent);
+}
+.cinema #theatre-tools { background:#162641; border:1px solid #d6b782; border-radius:12px; }
+.cinema #theatre-tools nav button { font-size:13px; padding:8px 12px; }
+.cinema .film-actions .view-toggle .MuiToggleButton-root.Mui-selected { color:#ffda99; background:#33496c; }
+.connections { color:var(--ink); }
+.pool-kicker { font-size:12px; letter-spacing:.1em; color:var(--accent); }
+.connections fieldset { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:0; margin:18px 0 0; border:0; min-width:0; }
+.connections label,.connection-address { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:6px; font:600 13px/1.6 var(--font-ui); }
+.connections label > input:not([type=checkbox]) {
+  width:100%; min-width:0; max-width:100%; padding:11px 13px; border:1px solid var(--edge);
+  background:var(--room); border-radius:7px; color:var(--ink); font:400 14px/1.5 var(--font-ui);
+}
+.connections input::placeholder { color:var(--soft-ink); }
+.connections .pool-check { display:flex; align-items:center; font-weight:400; }
+.pool-check input { accent-color:#c49451; width:16px; height:16px; }
+.connections p,.pool-row small { font-size:12px; line-height:1.65; color:var(--soft-ink); }
+.pool-actions { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.connections button { border-color:#627694; }
+.connections button:disabled { cursor:not-allowed; opacity:.48; }
+.connections .pool-actions button:last-child { color:#16233c; background:#f6ce86; border-color:#f6ce86; }
+.connections [role=status] { margin:10px 0; font-size:13px; line-height:1.6; }
+.connections .pool-error { color:#a03238; }
+.is-night .pool-error { color:#ffb1a9; }
+.pool-feedback { color:var(--accent); }
+.connections h3 { display:flex; justify-content:space-between; border-top:1px solid var(--edge); padding:16px 0 6px; font:600 18px/1.5 var(--stage-heading); }
+.connections h3 small { font:500 13px/2 var(--font-ui); color:var(--accent); }
+.pool-row { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; border-bottom:1px solid var(--edge); padding:12px 0; overflow-wrap:anywhere; font-size:14px; }
+.pool-row small { display:block; }
+.pool-row img { background:#f2f4ff; border-radius:50%; padding:3px; }
+.pool-row button[role=switch] { font-size:12px; padding:6px 10px; background:var(--room); color:var(--soft-ink); box-shadow:none; border-color:var(--edge); }
+.pool-row button[aria-checked=true] { background:#23484a; border-color:#487875; color:#b4f2dc; }
+@media(max-width:1100px) {
+  .app > .lobby { padding-left:3vw; }
+  .lobby > * { width:min(420px,44vw); }
+}
+@media(max-width:940px), (max-aspect-ratio:6/5) {
+  .app > .lobby {
+    --poster-height:clamp(56.3vw,89vw,640px);
+    align-items:center; justify-content:flex-start; gap:14px;
+    padding:calc(var(--poster-height) * .65) 14px 32px;
+  }
+  .app > .lobby > .lobby-art {
+    background:
+      linear-gradient(#100c1c30,transparent 42%,#14132670 65%,#16172a 100%) center top / 100% var(--poster-height) no-repeat,
+      linear-gradient(105deg,#0c0b1966,transparent 49%),
+      url("/stage/lobby-roles.webp") right top / auto var(--poster-height) no-repeat #16172a;
+  }
+  .lobby > * { width:min(446px,100%); }
+  .lobby-title { text-shadow:0 2px 5px #0f1d3b,0 0 14px #0f1d3b; }
+}
+@media(max-width:760px) {
+  .moon-mark { display:none; }
+  .lobby-setup { padding:14px; }
+  .lobby-nav { gap:8px; grid-template-columns:repeat(2,1fr); }
+  .lobby-nav button { font-size:13px; gap:4px; }
+  .connections label > input:not([type=checkbox]) { font-size:16px; }
+  .theatre-dialog.MuiDialog-paper { margin:14px; max-height:calc(100dvh - 28px); }
+}
+
+/* Shared full-bleed role artwork. Seat badges omit the caption. */
+.theatre-dialog .identity-card {
+  border: 1px solid #d4b17c;
+  border-radius: 10px;
+  background: #162641;
+  box-shadow: 0 3px #0c172b55;
+}
+.identity-gallery .identity-card figcaption {
+  background: #162641;
+  border-top: 2px solid var(--role-color, #e6c588);
+  gap: 3px;
+  text-align: center;
+  padding: 9px 4px 10px;
+}
+.identity-gallery .identity-card-name {
+  color: #ffe0a7;
+  font: 600 17px/1.45 var(--stage-heading);
+  letter-spacing: .12em;
+}
+.identity-gallery .identity-card figcaption > span:last-child {
+  color: #d0daef;
+  font: 400 12px/1.6 var(--font-ui);
+}
+.identity-card-hidden .identity-card-back {
+  background: #192b4c;
+  border: 4px double #dbb980;
+}
+.identity-card-hidden .identity-card-back :is(span,b,small) { color: #f6d7a0; }
+@media (max-width: 480px) {
+  .identity-gallery { gap: 10px; }
+  .identity-gallery .identity-card figcaption > span:last-child { font-size: 11px; }
+}
+
+.theatre-dialog .MuiButton-root.MuiButton-containedPrimary.Mui-disabled {
+  color: var(--soft-ink);
+  background: var(--room);
+  box-shadow: none;
+}
+.theatre-dialog .MuiButton-root.MuiButton-outlinedPrimary:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--edge);
+}
+.theatre-dialog .MuiButton-root.MuiButton-outlinedPrimary:hover:not(:disabled) {
+  background: var(--selection);
+  border-color: var(--accent);
+}
+.theatre-dialog :is(button, input, textarea, select) { font-family: var(--font-ui); }
+
+/* Model management shares the dialog palette in both scenes. */
+.connections form,.connections h3 { scroll-margin-top:92px; }
+.pool-topline,.pool-tools,.pool-defaults > div,.pool-commands,.pool-confirm {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.pool-topline,.pool-defaults > div { justify-content:space-between; margin-top:12px; overflow-wrap:anywhere; }
+.pool-topline strong { color:var(--accent); font-weight:600; }
+.pool-tools { margin:14px 0 8px; }
+.connections :is(.pool-topline,.pool-tools,.pool-defaults,.pool-commands,.pool-confirm) button {
+  font:600 13px/1.5 var(--font-ui); border:1px solid var(--edge); border-radius:7px;
+  color:var(--ink); background:var(--room); padding:6px 11px; box-shadow:none;
+}
+.connections .pool-tools button:first-child {
+  color:#ffe5af; background:#213758; border-color:#b69565; box-shadow:0 2px #0f1d34;
+}
+.connections .pool-row { grid-template-columns:28px minmax(0,1fr) auto; gap:8px 12px; padding:16px 0; }
+.pool-row small { margin-top:3px; }
+.pool-row small span { display:block; }
+.pool-source { margin-left:8px; font-size:11px; font-weight:600; color:var(--accent); }
+.pool-commands,.pool-confirm { grid-column:2/-1; }
+.pool-commands button:last-child { margin-left:auto; }
+.pool-confirm { padding:10px; border:1px solid var(--edge); border-radius:8px; justify-content:flex-end; }
+.pool-confirm p { width:100%; }
+.connections .pool-confirm .pool-danger { color:#fff3dc; background:#903c44; border-color:#b76467; }
+.pool-defaults { margin:18px 0; font-size:13px; }
+.pool-defaults summary { cursor:pointer; font-weight:600; color:var(--accent); }
+.pool-defaults p { margin-top:8px; }
+.pool-row .probe-ok { color:#246040; }
+.is-night .pool-row .probe-ok { color:#9be4c8; }
+.pool-row .probe-pending,.connections .pool-feedback { color:var(--accent); }
+.pool-row .pool-error { color:#a03238; }
+.is-night .pool-row .pool-error { color:#ffb1a9; }
+@media(max-width:520px) {
+  .pool-commands,.pool-confirm { grid-column:1/-1; }
+  .connections .pool-row { gap:8px; }
+  .connections .pool-commands button { padding:6px 8px; }
+}
+
+.cinema .back-to-lobby {
+  min-height:40px; gap:8px; color:inherit; font:inherit; letter-spacing:inherit;
+  white-space:nowrap; cursor:pointer; border-radius:8px; padding:0;
+}
+.cinema .back-to-lobby small {
+  color:var(--soft-ink); font:500 12px/1.5 var(--font-ui); letter-spacing:.04em;
+  border-left:1px solid var(--edge); padding-left:10px; margin-left:3px;
+}
+.cinema .back-to-lobby:hover:not(:disabled),
+.cinema .back-to-lobby:hover small { color:var(--accent); }
+.cinema > .back-to-lobby {
+  position:fixed; top:12px; left:16px; z-index:60; padding:0 12px;
+  color:var(--ink); background:var(--paper); border:1px solid var(--edge);
+}
+.cinema > .back-to-lobby span { display:none; }
+@media(max-width:600px) {
+  .cinema .film-header .back-to-lobby span { display:none; }
+  .cinema .back-to-lobby small { border:none; margin:0; padding:0; color:inherit; font-size:14px; }
+}
+
+.lobby-art > .lobby-atmosphere {
+  position:absolute; inset:0; width:100%; height:var(--poster-height,100%);
+  pointer-events:none;
+}
+@media(max-width:940px), (max-aspect-ratio:6/5) {
+  .lobby-atmosphere { mask-image:linear-gradient(black 54%, transparent 99%); }
+}

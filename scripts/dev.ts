@@ -41,8 +41,10 @@ const server = createServer(async (req, res) => {
           ".css": "text/css",
           ".svg": "image/svg+xml",
           ".png": "image/png",
+          ".webp": "image/webp",
           ".wav": "audio/wav",
           ".flac": "audio/flac",
+          ".mp3": "audio/mpeg",
           ".m4a": "audio/mp4",
         } as Record<string, string>
       )[extname(file)] ?? "application/octet-stream",

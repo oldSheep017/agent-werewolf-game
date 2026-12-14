@@ -1,4 +1,4 @@
-// 真实连通性测试：对本机 .env 中配置的 SiliconFlow 逐一请求 models.json 的 12 个候选模型，
+// 真实连通性测试：对本机 .env 中配置的 SiliconFlow 逐一请求 models.json 的全部候选模型，
 // 验证每个模型能否返回合法的结构化发言（JSON 协议与 jsonMode 配置一致）。
 // 用法：npm run verify:models（需要先配置 .env 的 MODEL_API_KEY，会消耗少量额度）。
 import { loadEnvFile } from "node:process";

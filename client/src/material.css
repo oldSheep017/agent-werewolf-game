@@ -1,29 +1,5 @@
 /* Material UI integration: keep the theatre art, let MUI drive the controls. */
 
-/* Dialog renders in a portal outside .app, so it carries its own tokens. */
-.theatre-dialog {
-  --paper: #fffcf5;
-  --room: #eee5d2;
-  --ink: #1c2822;
-  --soft-ink: #5e6a60;
-  --edge: #d9d3c6;
-  --accent: #1f4d3a;
-  --signal: #1f4d3a;
-  --gold: #95622e;
-  color: var(--ink);
-  background: var(--paper) !important;
-}
-.theatre-dialog.is-night {
-  --paper: #303d60;
-  --room: #394b70;
-  --ink: #e3e7f4;
-  --soft-ink: #b2bdd6;
-  --edge: #5c6d92;
-  --accent: #d5ebe0;
-  --signal: #1f4d3a;
-  --gold: #e2c995;
-}
-
 .theatre-dialog .MuiDialogContent-root {
   padding: 32px 36px 30px;
 }
@@ -32,18 +8,6 @@
   font-size: 26px;
   font-weight: 600;
   letter-spacing: 1.5px;
-  color: var(--ink);
-}
-.theatre-dialog h2.analysis-title {
-  margin-top: 0;
-  color: #f0c14e !important;
-  text-shadow: 0 1px 0 #1a120880;
-}
-.theatre-dialog.diary-dialog h2 {
-  margin-top: 0;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0;
   color: var(--ink);
 }
 .theatre-dialog .modal-intro {

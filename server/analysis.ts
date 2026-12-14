@@ -1,9 +1,12 @@
+import { publicDeclarations, seatReview, type SeatReview } from "./cognition";
+import { seatQuality, sumQuality, type Quality } from "./quality";
 import { displayName, ROLE_NAMES, type Event, type Player, type Role, type State } from "./engine";
 
 export type AnalysisPlayer = {
   id: string;
   seat: number;
   name: string;
+  portrait?: string;
   color: string;
   brand: string | null;
   role: Role;
@@ -17,6 +20,8 @@ export type AnalysisPlayer = {
   summary: string;
   highlights: string[];
   diary: AnalysisDiaryDay[];
+  review: SeatReview;
+  quality: Quality;
   stats: {
     speeches: number;
     votes: number;
@@ -59,6 +64,7 @@ export type PostgameAnalysis = {
   rounds: number;
   summary: string;
   scoringNote: string;
+  quality: Quality;
   days: AnalysisDay[];
   players: AnalysisPlayer[];
 };
@@ -316,17 +322,22 @@ export function buildPostgameAnalysis(state: State): PostgameAnalysis {
   }
 
   for (const event of state.events.filter((item) => item.type === "guardSaved")) {
-    const guard = state.events.find((item) =>
+    // 旧存档只记录挡刀结果，同一夜只有一次守护行动。无法唯一匹配时不推测。
+    const target = eventData<{ targetId?: string }>(event)?.targetId;
+    const actions = state.events.filter((item) =>
       item.round === event.round && item.type === "guard" && item.playerId &&
-      eventData<{ targetId?: string | null }>(item)?.targetId ===
-        eventData<{ targetId?: string | null }>(event)?.targetId,
+      (!event.playerId || item.playerId === event.playerId) &&
+      (!target || eventData<{ targetId?: string }>(item)?.targetId === target),
     );
-    const actor = guard?.playerId ? players.get(guard.playerId) : undefined;
-    if (actor) stats.get(actor.id)!.guardSaves++;
+    if (actions.length !== 1) continue;
+    const id = actions[0].playerId!;
+    if (players.get(id)?.role === "guard") stats.get(id)!.guardSaves++;
   }
 
+  const declarations = publicDeclarations(state.events, state.players);
   const analyses: AnalysisPlayer[] = state.players.map((player, index) => {
     const stat = stats.get(player.id)!;
+    const review = seatReview(player, state.events, declarations);
     const death = deaths.get(player.id);
     const won = campOf(player.role) === "狼人阵营" ? state.result === "wolves" : state.result === "good";
     let score = 5;
@@ -373,6 +384,7 @@ export function buildPostgameAnalysis(state: State): PostgameAnalysis {
       id: player.id,
       seat: player.seat ?? index + 1,
       name: displayName(player),
+      portrait: player.portrait,
       color: player.color,
       brand: player.agent?.brand ?? null,
       role: player.role,
@@ -386,14 +398,16 @@ export function buildPostgameAnalysis(state: State): PostgameAnalysis {
       summary,
       highlights: highlights.slice(0, 5),
       diary: buildDiary(state, player.id),
+      review,
+      quality: seatQuality(state, player.id, review, stat),
       stats: stat,
     };
   }).sort((a, b) => b.score - a.score || a.seat - b.seat);
 
   const totalSpeeches = state.events.filter((event) => event.type === "speech").length;
-  const totalVotes = state.events.filter((event) => event.type === "sealedVote").length;
+  const quality = sumQuality(analyses.map(p => p.quality));
   const resultLabel = RESULT_LABELS[state.result];
-  const summary = `${state.players.length} 位玩家共同完成 ${state.round} 轮赛程，产生 ${totalSpeeches} 人次公开发言与 ${totalVotes} 张有效选票。${resultLabel}。${state.result === "aborted" ? "本局未产生阵营胜负，评分仅用于复盘已发生的决策。" : "下列评分依据完整身份、夜间行动和投票结果事后计算，不等于模型自评。"}`;
+  const summary = `${state.players.length} 位玩家共同完成 ${state.round} 轮赛程，产生 ${totalSpeeches} 人次公开发言与 ${quality.votes} 张非弃权放逐票。${resultLabel}。${state.result === "aborted" ? "本局未产生阵营胜负，评分仅用于复盘已发生的决策。" : "下列评分依据完整身份、夜间行动和投票结果事后计算，不等于模型自评。"}`;
 
   return {
     gameId: state.id,
@@ -403,6 +417,7 @@ export function buildPostgameAnalysis(state: State): PostgameAnalysis {
     resultLabel,
     rounds: state.round,
     summary,
+    quality,
     scoringNote: "评分口径：好人投票命中狼人、狼人投票命中好人、技能命中与阵营获胜会加分；误投会扣分。称号按分数分档。所有判断均使用终局身份与完整记录。",
     days: buildDays(state),
     players: analyses,

@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   Game,
-  admitsWolf,
   rolesFor,
   view,
   MAX_SPEECH_CHARS,
@@ -359,13 +358,13 @@ const twelveWolfKing: Role[] = [
   "witch",
   "guard",
   "hunter",
-  "fool",
+  "villager",
   "villager",
   "villager",
   "villager",
 ];
 function gameAt(size: 9 | 12, roles: Role[]) {
-  const g = new Game("demo", undefined, DEMO_AGENTS, size);
+  const g = new Game("demo", undefined, DEMO_AGENTS, size, roles.includes("wolfKing") ? "wolfKing" : "standard");
   g.s.players.forEach((p, i) => (p.role = roles[i]));
   return g;
 }
@@ -444,7 +443,10 @@ test("guard saves the wolf's target; victim survives and guardSaved is emitted",
   assert.equal(g.s.players[6].alive, true);
   assert.equal(g.s.lastGuard, "p7");
   assert.equal(g.s.stage, "day");
-  assert.ok(g.s.events.some((e) => e.type === "guardSaved"));
+  const saved = g.s.events.find((e) => e.type === "guardSaved")!;
+  assert.equal(saved.playerId, "p6");
+  assert.deepEqual(saved.data, { targetId: "p7" });
+  assert.ok(!view(g.s).events.some((e) => e.type === "guardSaved"));
 });
 test("guard cannot protect the same player two nights in a row", () => {
   const g = gameAt(9, nine);
@@ -578,6 +580,24 @@ test("wolf king can bomb before another player's speech and skip the rest of the
   assert.ok(!g.s.tasks.some((t) => t.kind === "speak" || t.kind === "vote" || t.kind === "wolfBomb"));
   assert.ok(g.s.events.some((e) => e.type === "wolfBomb" && e.audience === "public" && e.text.includes("带走")));
 });
+test("wolf king gets no bomb window during sheriff speeches or runoff speeches", () => {
+  const g = gameAt(12, twelveWolfKing);
+  g.s.round = 1;
+  g.s.stage = "day";
+  g.s.sheriffStage = "signup";
+  g.s.sheriffSignups = ["p4", "p5"];
+  g.settle();
+  assert.equal(g.s.sheriffStage, "speak");
+  assert.ok(g.s.tasks.every(t => t.kind === "speak" && t.sheriff));
+  g.s.sheriffStage = null;
+  g.s.tasks = [];
+  g.s.votes = { p1: "p4", p2: "p5" };
+  g.settle();
+  assert.equal(g.s.stage, "tie");
+  assert.equal(g.s.tasks.length, 2);
+  assert.ok(g.s.tasks.every(t => t.kind === "speak" && t.runoff));
+});
+
 test("dead wolf king is not offered a bomb during exile speeches", () => {
   const g = gameAt(12, twelveWolfKing);
   g.s.players[3].alive = false;
@@ -586,47 +606,49 @@ test("dead wolf king is not offered a bomb during exile speeches", () => {
   g.s.tasks = g.exileSpeeches();
   assert.ok(g.s.tasks.every((t) => t.kind === "speak"));
 });
-test("first-person wolf admission is marked and locks good exile votes", () => {
-  assert.equal(admitsWolf("咱们三狼商量着要刀"), true);
-  assert.equal(admitsWolf("我是狼人"), true);
-  assert.equal(admitsWolf("8号说咱们三狼商量着要刀"), false);
-  assert.equal(admitsWolf("他说我们商量着要刀"), false);
-  assert.equal(admitsWolf("我怀疑他是狼"), false);
+test("public statements never mark a player or restrict votes, even after an explicit admission", () => {
   const g = game();
   g.s.round = 1;
   g.s.stage = "day";
-  g.s.tasks = [
-    { kind: "speak", playerId: "p5" },
-    { kind: "speak", playerId: "p1" },
+  const speeches = [
+    "如果我是狼，昨晚女巫救的难道是我同伴？",
+    "他遗言咬死我是狼，说我带风向。",
+    "我没说过我是狼。",
+    "你凭什么说我是狼人？",
+    "我是狼人。",
+    "咱们三狼商量着要刀。",
   ];
-  act(g, null, { text: "8号说咱们三狼商量着要刀，我先听听。" });
-  assert.ok(!g.s.events.some((e) => e.type === "exposure"));
-  act(g, null, { text: "咱们三狼商量着要刀，今天就出预言家。" });
-  assert.ok(g.s.events.some((e) => e.type === "exposure" && e.playerId === "p1"));
+  g.s.tasks = g.s.players.map((p) => ({ kind: "speak", playerId: p.id }));
+  for (const text of speeches) act(g, null, { text });
   g.settle();
-  const good = g.packet(g.s.tasks.find((t) => t.playerId === "p3")!);
-  assert.deepEqual(good.task.legalTargets, ["p1"]);
-  assert.equal(good.task.allowAbstain, false);
-  assert.throws(
-    () =>
-      g.validate(
-        { type: "vote", targetId: "p4", strategySummary: "" },
-        g.s.tasks.find((t) => t.playerId === "p3")!,
-      ),
-    /目标非法/,
-  );
-  const wolf = g.packet(g.s.tasks.find((t) => t.playerId === "p2")!);
-  assert.ok(wolf.task.legalTargets.includes("p4"));
-  assert.equal(wolf.task.allowAbstain, true);
+  assert.ok(!g.s.events.some((e) => e.type === "exposure"));
+  for (const task of g.s.tasks) {
+    const packet = g.packet(task);
+    assert.deepEqual(packet.memory.filter((e) => e.type === "speech").map((e) => e.text), speeches);
+    assert.deepEqual(packet.task.legalTargets, g.s.players.map((p) => p.id).filter((id) => id !== task.playerId));
+    assert.ok(packet.task.allowAbstain);
+    g.validate({ type: "vote", targetId: null, strategySummary: "" }, task);
+    assert.throws(() => g.validate({ type: "vote", targetId: task.playerId, strategySummary: "" }, task));
+  }
+});
+
+test("legacy exposure events stay in replay but cannot direct a resumed ballot or runoff", () => {
+  const g = game();
+  g.s.stage = "day";
+  Object.assign(g.s, { exposed: ["p1"] });
+  g.add("speech", "如果我是狼呢？", "public", "p1");
+  g.add("exposure", "旧版自动认狼标记", "public", "p1");
+  const voter: Task = { kind: "vote", playerId: "p3" };
+  assert.ok(view(g.s).events.some((e) => e.type === "exposure"));
+  assert.ok(!g.packet(voter).memory.some((e) => e.type === "exposure"));
+  assert.ok(g.packet(voter).task.legalTargets.includes("p4"));
   g.s.stage = "tie";
-  g.s.runoff = true;
-  g.s.candidates = ["p4", "p5"];
-  const runoff = g.packet({ kind: "vote", playerId: "p3", runoff: true });
-  assert.deepEqual(runoff.task.legalTargets.sort(), ["p4", "p5"]);
   g.s.candidates = ["p1", "p4"];
-  const forced = g.packet({ kind: "vote", playerId: "p3", runoff: true });
-  assert.deepEqual(forced.task.legalTargets, ["p1"]);
-  assert.equal(forced.task.allowAbstain, false);
+  const runoff = { ...voter, runoff: true };
+  assert.deepEqual(g.packet(runoff).task.legalTargets, ["p1", "p4"]);
+  for (const targetId of ["p4", null])
+    g.validate({ type: "vote", targetId, strategySummary: "" }, runoff);
+  assert.throws(() => g.validate({ type: "vote", targetId: "p2", strategySummary: "" }, runoff));
 });
 test("vote phase does not spotlight one seat and drops the previous intent", () => {
   const g = game();

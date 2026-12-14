@@ -1,34 +1,15 @@
+import IconButton from "@mui/material/IconButton";
+import { useTheme } from "@mui/material/styles";
+import { stageStyle } from "./stage-theme";
+import { portraitUrl } from "./portraits";
 import { useState, type CSSProperties } from "react";
 import Dialog from "@mui/material/Dialog";
 import DialogContent from "@mui/material/DialogContent";
 import type { PostgameAnalysis, AnalysisPlayer, AnalysisDay } from "../../server/analysis";
-import type { Role } from "../../server/engine";
 import type { VoiceReview } from "../../server/review-voices";
 import { BRANDS, type BrandId } from "../../shared/agents";
+import { CognitionPanel, QualityMetrics } from "./Cognition";
 import { Emphasized } from "./speech-mark";
-
-// 深底配浅字；守卫用亮金配深字，白痴用青色，白狼王用比狼人更深的酒红，猎人用铜色。
-const ROLE_THEME: Record<Role, { bg: string; fg: string; soft: string; ink: string; mark: string }> = {
-  wolf: { bg: "#9c3030", fg: "#fff5f3", soft: "#f8e4e2", ink: "#6d2424", mark: "#9c3030" },
-  wolfKing: { bg: "#4c1d2a", fg: "#f8ecef", soft: "#f4e4e8", ink: "#4c1d2a", mark: "#4c1d2a" },
-  seer: { bg: "#24548f", fg: "#f3f7ff", soft: "#e3eefb", ink: "#1c4474", mark: "#24548f" },
-  witch: { bg: "#6b3a86", fg: "#faf4ff", soft: "#f3e7f8", ink: "#572f70", mark: "#6b3a86" },
-  villager: { bg: "#2d6b46", fg: "#f3faf4", soft: "#e4f3e9", ink: "#235638", mark: "#2d6b46" },
-  guard: { bg: "#e0b45a", fg: "#3a2a10", soft: "#f8efd4", ink: "#5c4314", mark: "#6a3a08" },
-  fool: { bg: "#1d6e78", fg: "#f2fbfb", soft: "#e2f4f5", ink: "#155860", mark: "#1d6e78" },
-  hunter: { bg: "#8a4b2a", fg: "#fff6f0", soft: "#f8ebe3", ink: "#6e3b20", mark: "#8a4b2a" },
-};
-
-function roleVars(role: Role): CSSProperties {
-  const theme = ROLE_THEME[role];
-  return {
-    "--role-bg": theme.bg,
-    "--role-fg": theme.fg,
-    "--role-soft": theme.soft,
-    "--role-ink": theme.ink,
-    "--role-mark": theme.mark,
-  } as CSSProperties;
-}
 
 function SpeechIcon() {
   return (
@@ -59,10 +40,12 @@ function SpeechBlock({ label, text }: { label: string; text: string }) {
   );
 }
 function SeatFace({ player }: { player: AnalysisPlayer }) {
+  const face = portraitUrl(player.portrait ?? player.name);
   const brand = player.brand && player.brand in BRANDS ? BRANDS[player.brand as BrandId] : null;
   return (
-    <span className="analysis-speaker-face" style={{ background: brand?.background ?? "#efe6d4", boxShadow: `inset 0 0 0 2px ${player.color}` }}>
-      {brand && <img src={`/icons/brands/${brand.icon}.svg`} alt="" draggable={false} />}
+    <span className="analysis-speaker-face" style={{ background: brand?.background ?? "#efe6d4" }}>
+      {face ? <img className="cast-face" src={face} alt="" draggable={false} />
+        : brand && <img src={`/icons/brands/${brand.icon}.svg`} alt="" draggable={false} />}
     </span>
   );
 }
@@ -85,10 +68,8 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
               type="button"
               key={player.id}
               className={"analysis-speaker" + (openId === player.id ? " is-open" : "")}
-              style={{
-                ...roleVars(player.role),
-                boxShadow: openId === player.id ? "0 0 0 2px #fff, 0 0 0 4px var(--role-bg)" : undefined,
-              }}
+              title={player.roleName}
+              aria-label={player.seat + " 号 " + player.name + (spoken ? " 发言" : "") + (farewell ? " 遗言" : "")}
               aria-expanded={openId === player.id}
               onClick={() => setOpenId(openId === player.id ? null : player.id)}
             >
@@ -101,7 +82,7 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
         })}
       </div>
       {open && (
-        <div className="analysis-speaker-lines" style={roleVars(open.player.role)}>
+        <div className="analysis-speaker-lines">
           <b>{open.player.name} · 第 {day.round} 日</b>
           {open.entries.map((entry, index) => (
             <SpeechBlock key={index} label={entry.label} text={entry.text} />
@@ -113,6 +94,7 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
 }
 
 export function PostgameAnalysisReport({ report, voices }: { report: PostgameAnalysis; voices: VoiceReview | null }) {
+  const night = useTheme().palette.mode === "dark";
   const [diaryId, setDiaryId] = useState<string | null>(null);
   const diaryPlayer = report.players.find((player) => player.id === diaryId) ?? null;
   const date = new Date(report.createdAt);
@@ -122,10 +104,10 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
   return (
     <div className="postgame-analysis">
       <header className={`analysis-hero result-${report.result}`}>
-        <span className="eyebrow">POSTGAME · GOD'S REVIEW</span>
+        <span className="review-kicker">月下疑局　／　终局档案</span>
         <div className="analysis-hero-title">
           <div>
-            <h2 className="analysis-title" style={{ color: "#f0c14e" }}>上帝赛后复盘</h2>
+            <h2 className="analysis-title">上帝赛后复盘</h2>
             <p>{formattedDate} · {report.mode === "demo" ? "规则机器人对局" : "真实模型对局"}</p>
           </div>
           <span className="analysis-result">{report.resultLabel}</span>
@@ -140,7 +122,7 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
       </header>
 
       <div className="analysis-god-note">
-        <strong>赛后复盘</strong>
+        <strong>复盘说明</strong>
         <span>
           {voices?.status === "pending"
             ? "本地记录已经备好。模型正在写逐日点评和玩家评分，各位玩家也在写赛后想说的话。"
@@ -151,9 +133,23 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
         </span>
       </div>
 
-      <section className="analysis-section">
+      <section className="analysis-section" aria-label="本局决策质量">
         <div className="analysis-section-heading">
           <span>01</span>
+          <div>
+            <h3>本局决策质量</h3>
+            <p>共记录 {report.quality.changes} 次信任与怀疑之间的转变，{report.quality.flags} 条线索值得核对。展开各席的判断与发言可查看依据。</p>
+          </div>
+        </div>
+        <QualityMetrics value={report.quality} />
+        <p className="analysis-scoring-note">
+          阵营命中按非弃权放逐票计算。好人判断按每个对象的末次表态统计，怀疑狼人或信任好人算吻合。承诺只核对有对应公开票型的明确表态。请求统计包含重试，不含赛后点评。策略性改票和伪装不扣分。
+        </p>
+      </section>
+
+      <section className="analysis-section">
+        <div className="analysis-section-heading">
+          <span>02</span>
           <div>
             <h3>逐日赛程</h3>
             <p>按昼夜还原死亡、技能、发言、投票与放逐的关键节点。</p>
@@ -196,10 +192,10 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
 
       <section className="analysis-section">
         <div className="analysis-section-heading">
-          <span>02</span>
+          <span>03</span>
           <div>
             <h3>玩家评分簿</h3>
-            <p>按得分从高到低排列；评分用于赛后复盘，不代表模型自我评价。</p>
+            <p>按本局得分从高到低排列。点击卡片下方的按钮，可核对每位玩家的判断与发言。</p>
           </div>
         </div>
         <div className="analysis-player-grid">
@@ -210,7 +206,10 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
             >
               <div className="analysis-player-head">
                 <div className="analysis-player-identity">
-                  <span className="analysis-seat">{String(player.seat).padStart(2, "0")}</span>
+                  <div className="analysis-portrait">
+                    <SeatFace player={player} />
+                    <span className="analysis-seat">{String(player.seat).padStart(2, "0")}</span>
+                  </div>
                   <div>
                     <h4>{player.name}</h4>
                     <p>{player.camp} · {player.roleName}</p>
@@ -239,8 +238,8 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
                   ? player.highlights.map((item) => <span key={item}>{item}</span>)
                   : <span>没有额外高光记录</span>}
               </div>
-              <button type="button" className="analysis-diary-open" onClick={() => setDiaryId(player.id)}>
-                查看每日发言
+              <button type="button" className="analysis-diary-open" aria-label={player.name + "的判断与发言"} aria-haspopup="dialog" onClick={() => setDiaryId(player.id)}>
+                查看判断与发言
               </button>
             </article>
           ))}
@@ -250,7 +249,7 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
 
       <section className="analysis-section">
         <div className="analysis-section-heading">
-          <span>03</span>
+          <span>04</span>
           <div>
             <h3>玩家有话说</h3>
             <p>对局结束后，每位入席模型各自留一句话。分数和称号仍以本地评分为准。</p>
@@ -267,7 +266,7 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
             {[...report.players].sort((a, b) => a.seat - b.seat).map((player) => {
               const remark = voices.remarks.find((item) => item.playerId === player.id);
               return (
-                <li className="analysis-voice" key={player.id} style={roleVars(player.role)}>
+                <li className="analysis-voice" key={player.id}>
                   <SeatFace player={player} />
                   <div>
                     <h4>{player.name}<span>{String(player.seat).padStart(2, "0")} 号</span></h4>
@@ -287,20 +286,30 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
         onClose={() => setDiaryId(null)}
         fullWidth
         maxWidth={false}
-        aria-label="每日发言"
+        aria-label="判断与发言"
         slotProps={{
           paper: {
-            className: "theatre-dialog diary-dialog",
+            style: stageStyle,
+            className: "theatre-dialog diary-dialog" + (night ? " is-night" : ""),
             sx: { width: 640, maxWidth: "calc(100% - 32px)" },
           },
         }}
       >
         {diaryPlayer && (
-          <DialogContent style={roleVars(diaryPlayer.role)}>
-            <button type="button" className="diary-close" onClick={() => setDiaryId(null)}>关闭</button>
-            <h2>每日发言</h2>
-            <p className="diary-intro">{diaryPlayer.name} · {String(diaryPlayer.seat).padStart(2, "0")} 号</p>
-            <span className="diary-role">{diaryPlayer.roleName}</span>
+          <DialogContent className="dialog-body">
+            <IconButton className="dialog-close" aria-label="关闭判断与发言" onClick={() => setDiaryId(null)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+            </IconButton>
+            <header className="diary-banner">
+              <SeatFace player={diaryPlayer} />
+              <div>
+                <h2>判断与发言</h2>
+                <p>{String(diaryPlayer.seat).padStart(2, "0")} 号 · {diaryPlayer.name} · {diaryPlayer.roleName}</p>
+              </div>
+            </header>
+            <QualityMetrics value={diaryPlayer.quality} />
+            <CognitionPanel declarations={diaryPlayer.review.declarations} review={diaryPlayer.review} />
+            <h3>每日发言</h3>
             <div className="diary-days">
               {diaryPlayer.diary.map((day) => (
                 <section className="diary-day" key={day.round}>

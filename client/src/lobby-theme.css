@@ -1,0 +1,135 @@
+.lobby > .lobby-tools {
+  position:absolute; top:18px; right:22px; width:auto; display:flex; gap:10px;
+}
+.lobby-tools button {
+  display:inline-flex; justify-content:center; align-items:center; gap:7px; min-height:40px;
+  border:1px solid #e6c48d; border-radius:9px; padding:8px 15px; cursor:pointer;
+  background:#152743ed; color:#ffdfaa; box-shadow:0 3px #0b1833;
+  font:600 14px/1.5 var(--font-ui);
+}
+.lobby-tools button:hover { background:#30476c; color:white; }
+.app.is-day:has(> .lobby) { background:#fff2d8; color:#203454; }
+.is-day > .lobby > .lobby-art {
+  background:linear-gradient(103deg,#fffae9c9,#fffaec73 30%,transparent 53%),
+    url("/stage/lobby-day.webp") 79% 18% / cover no-repeat #ffefd2;
+}
+.is-day .lobby-title { text-shadow:0 1px 3px #fff9de; }
+.is-day .lobby-title h1 { color:#172f49; text-shadow:0 2px #fff5d7,0 3px 14px #fff7d5; }
+.is-day .lobby-lead { color:#273c50; text-shadow:0 0 6px #fff,0 1px 2px #fffbda; }
+.is-day .moon-mark::before,.is-day .moon-mark::after { background:#985418; }
+.is-day .moon-mark i { box-shadow:none; display:grid; place-items:center; }
+.is-day .moon-mark i::after {
+  content:"☀︎"; position:static; color:#a35612; font:30px/25px serif; text-shadow:0 1px 2px #fff8c4;
+}
+.is-day .lobby-tools button,.is-day .lobby-nav button {
+  color:#392f28; background:#fff4da; border-color:#ad7338; box-shadow:0 3px #81502d;
+}
+.is-day .lobby :is(.lobby-tools button,.lobby-nav button):hover:not(:disabled) {
+  color:#5a3514; background:#ffe6af; filter:none;
+}
+.is-day .lobby .lobby-nav button.is-primary {
+  background:#a43e24; color:#fff7dc; border-color:#ffdf93; box-shadow:0 4px #652a1e, inset 0 0 0 3px #bb5431;
+}
+.is-day .lobby .lobby-nav button.is-primary:hover:not(:disabled) { color:white; background:#bd4d2c; }
+.is-day .lobby-nav button.is-primary::before,.is-day .lobby-nav button.is-primary::after { background:#ffda86; }
+.is-day .lobby :focus-visible { outline-color:#174859; }
+@media(max-width:940px), (max-aspect-ratio:6/5) {
+  .lobby > .lobby-tools { top:10px; right:10px; gap:6px; }
+  .lobby-tools button { padding:5px 9px; font-size:12px; min-height:34px; gap:4px; }
+  .is-day > .lobby > .lobby-art {
+    background:linear-gradient(transparent 45%,#fff2d8b3 72%,#fff2d8 99%) center top / 100% var(--poster-height) no-repeat,
+      url("/stage/lobby-day.webp") right top / auto var(--poster-height) no-repeat #fff2d8;
+  }
+}
+@media(max-width:540px) {
+  .app > .lobby { padding-top:calc(var(--poster-height) * .65 + 50px); }
+  .app > .lobby > .lobby-art { top:50px; }
+  .lobby > .lobby-tools { right:0; width:100%; justify-content:center; }
+}
+
+/* The illustrated stub and the perforation share a cut line. */
+.lobby {
+  --ticket-ink:#ffe8bd;
+  --ticket-metal:#e7bc79;
+  --ticket-line:#b68d57;
+  --ticket-paper:linear-gradient(115deg,#263955,#172541 74%,#213456);
+  --ticket-shadow:#080f24;
+}
+.is-day .lobby {
+  --ticket-ink:#533820;
+  --ticket-metal:#a46229;
+  --ticket-line:#c99754;
+  --ticket-paper:linear-gradient(115deg,#ffedc6,#fff9e7 74%,#ffeec9);
+  --ticket-shadow:#81451f;
+}
+.app .lobby .lobby-opening {
+  --cut:31%;
+  display:grid;
+  position:relative;
+  grid-template-columns:var(--cut) 1fr;
+  padding:0;
+  color:var(--ticket-ink);
+  background:var(--ticket-paper);
+  border:2px solid var(--ticket-metal);
+  border-radius:13px;
+  box-shadow:inset 0 0 0 4px #ffffff09,inset 0 0 0 5px var(--ticket-line);
+  mask:radial-gradient(circle at var(--cut) 0,transparent 7px,black 8px),
+       radial-gradient(circle at var(--cut) 100%,transparent 7px,black 8px);
+  mask-composite:intersect;
+}
+.lobby-opening::after {
+  content:""; position:absolute; left:var(--cut); inset-block:10px;
+  border-left:2px dashed var(--ticket-line); opacity:.72;
+}
+.ticket-stub {
+  position:relative; overflow:hidden; margin:9px; border-radius:6px 2px 2px 6px;
+  border:1px solid var(--ticket-line); background:#15243c;
+}
+.ticket-stub img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:58% 25%; }
+.ticket-stub span {
+  position:absolute; inset:auto 0 0; display:flex; justify-content:center; align-items:center;
+  gap:6px; padding:5px 0; color:#ffe1a6; background:#101a32ed; border-top:1px solid #e4b578;
+  font:600 13px/1.3 var(--stage-heading); letter-spacing:.14em; text-indent:.14em;
+}
+.is-day .ticket-stub span { background:#6f311bed; color:#fff1c7; }
+.ticket-stub span::before,.ticket-stub span::after { content:""; width:4px; height:4px; transform:rotate(45deg); background:currentColor; }
+.lobby .lobby-opening-actions {
+  padding:22px 20px 15px;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:center; gap:12px 4px;
+}
+.lobby-opening-actions p {
+  grid-column:1/-1; display:flex; align-items:center; gap:9px; margin:0;
+  font:600 15px/1.5 var(--stage-heading); letter-spacing:.06em;
+}
+.lobby-opening-actions p::before,.lobby-opening-actions p::after {
+  content:""; flex:1; height:1px; background:var(--ticket-line);
+}
+.lobby .lobby-nav button { display:flex; align-items:center; justify-content:center; gap:6px; }
+.lobby .lobby-opening-actions button.is-primary {
+  padding:9px 0; border-radius:7px; box-shadow:0 4px #976035,inset 0 0 0 2px #efb968,inset 0 0 0 3px #ffedbd;
+  background:linear-gradient(#ffe1a0,#f3bd6b);
+}
+.lobby .lobby-opening-actions button:not(.is-primary) {
+  padding:6px 0; min-height:36px; background:transparent; border:none;
+  box-shadow:none; color:var(--ticket-ink); font-size:14px;
+}
+.lobby-opening-actions button:last-child:nth-child(3) { grid-column:1/-1; }
+.lobby .lobby-links { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.lobby .lobby-links button {
+  border-color:var(--ticket-metal); color:var(--ticket-ink); background:var(--ticket-paper);
+  box-shadow:0 3px var(--ticket-shadow),inset 0 0 0 2px #ffffff18;
+  font:600 15px/1.5 var(--stage-heading);
+}
+.lobby-links svg,.lobby-opening-actions svg { color:var(--ticket-metal); }
+@media(max-width:420px) {
+  .lobby .lobby-opening-actions { padding:17px 12px 12px; gap:9px 2px; }
+  .lobby .lobby-opening-actions button.is-primary { font-size:19px; }
+  .lobby .lobby-opening-actions button:not(.is-primary),.lobby-opening-actions p,.lobby .lobby-links button { font-size:13px; }
+  .lobby .lobby-nav button { gap:3px; }
+  .ticket-stub { margin:7px; }
+  .ticket-stub span { font-size:12px; gap:3px; }
+}
+@media(max-width:360px) {
+  .lobby-opening-actions button svg,.lobby .lobby-nav button.is-primary::before,.lobby .lobby-nav button.is-primary::after { display:none; }
+}

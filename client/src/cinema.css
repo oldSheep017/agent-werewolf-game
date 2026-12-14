@@ -1,0 +1,271 @@
+/* The stage is one scene. HUD and paper surfaces never tint the artwork. */
+.app.cinema[data-scene] {
+  --ink: #fff3dc;
+  --soft-ink: #c9cdd4;
+  --paper: #354152;
+  --room: #273343;
+  --edge: #ffffff29;
+  --accent: #f2cf96;
+  --backdrop: url("/stage/day.webp");
+  --caption-height: clamp(112px, 15dvh, 156px);
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: #1e2836;
+  color: var(--ink);
+}
+.app.cinema[data-scene="night"] { --backdrop: url("/stage/night.webp"); }
+.app.cinema[data-scene="dusk"] { --backdrop: url("/stage/dusk.webp"); }
+.cinema .film-header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 0 2vw;
+  min-height: 60px;
+  border-bottom: 1px solid var(--edge);
+}
+.cinema .film-header h1, .cinema .film-header h2 { color: inherit; margin: 0; letter-spacing: .08em; }
+.cinema .film-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 400 clamp(22px, 2vw, 34px) var(--stage-dialogue);
+}
+.cinema .film-header h2, .cinema .chronicle-heading h2, .theatre-dialog h2 {
+  font: 600 clamp(18px, 1.55vw, 26px) var(--stage-heading, "Songti SC"), serif;
+}
+.cinema .film-actions { display: flex; align-items: center; justify-self: end; gap: 14px; font-size: 14px; white-space: nowrap; }
+.film-actions small { color: var(--soft-ink); }
+.film-actions .film-options { display: grid; place-items: center; color: var(--ink); width: 36px; height: 36px; background: transparent; border: none; cursor: pointer; }
+.cinema .film-actions .view-toggle .MuiToggleButton-root { padding: 5px 9px; color: var(--soft-ink); font-size: 12px; }
+.cinema .film-actions .view-toggle .Mui-selected { color: var(--ink); background: #ffffff17; }
+#theatre-tools {
+  position: fixed; inset: 54px 1rem auto auto; margin: 0;
+  width: min(360px, 94vw); max-height: 80dvh; overflow: auto;
+  padding: 18px; border-radius: 15px; color: var(--ink);
+  background: #202c3d; border: 1px solid var(--edge); box-shadow: 0 14px 56px #05091266;
+}
+#theatre-tools nav, #theatre-tools .music-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+#theatre-tools button { color: var(--ink); }
+#theatre-tools .nav-label { display: inline; }
+#theatre-tools small, #theatre-tools .usage-line { display: block; text-align: left; color: var(--soft-ink); margin-top: 8px; font-size: 12px; }
+.app.cinema > .theatre-layout {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(288px, 23vw, 430px);
+  gap: 0;
+  align-items: stretch;
+  margin: 0;
+  width: 100%;
+}
+.app.cinema > .theatre-layout.log-collapsed,
+.app.cinema.is-immersive > .theatre-layout { grid-template-columns: minmax(0,1fr); }
+.app.cinema .theatre-layout .stage-panel {
+  background: transparent; padding: 0; border: 0; border-radius: 0; min-width: 0;
+}
+.app.cinema .stage-panel .arena[data-seats] {
+  position: relative;
+  width: 100%; max-width: none; margin: 0; padding: 0;
+  height: clamp(390px, calc(100dvh - 136px - var(--caption-height)), 48vw);
+  isolation:isolate; background:transparent;
+  border-radius: 0; border: none;
+  container-type: size;
+}
+.app.cinema .stage-panel .arena::after { content:none; }
+.app.cinema .stage-panel .arena[data-seats]::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:#354252 var(--backdrop) center / 100% 100% no-repeat;
+  filter:brightness(var(--art-light,1));
+}
+.app.cinema.is-immersive .film-header { display: none; }
+.app.cinema:is(.is-immersive, :has(.log-collapsed)) .stage-panel .arena[data-seats] {
+  height: clamp(410px, calc(100dvh - var(--caption-height) - 136px), 58vw);
+}
+.app.cinema.is-immersive .stage-panel .arena[data-seats] { height: max(390px, calc(100dvh - var(--caption-height))); }
+.cinema .arena[data-seats] .player {
+  --face: clamp(46px, min(11cqw, 19cqh), 152px);
+  width: var(--face); height: var(--face);
+  z-index: 9;
+  cursor: pointer;
+}
+.cinema .arena[data-seats] .player .player-portrait {
+  width: 100%; height: 100%; flex-shrink: 0;
+  box-shadow: 0 3px 9px #10182455;
+}
+.cinema .arena[data-seats] .player.identity-hidden:not(.is-speaking,.active,.is-voted,.is-bombed) .player-portrait {
+  border: 1.5px solid #e8d7b6b0;
+}
+.cinema .arena[data-seats] .player .model-badge {
+  width: 23%; height: 23%; bottom: 13%; left: -4%; padding: 2.5%;
+  opacity: .92;
+}
+.cinema .arena[data-seats] .player .sheriff-badge { bottom: 12%; }
+.cinema .arena[data-seats] .player:is(:hover,:focus-visible) { z-index: 22; }
+.cinema .arena[data-seats] .player.is-speaking .player-portrait {
+  border-color: #fff3d0; outline: 2px solid #ffcf81;
+  outline-offset: 1px; box-shadow: 0 0 18px 5px #ffbc59a8;
+}
+.cinema .arena[data-seats] .player.is-named:not(.is-speaking) .player-portrait { outline: 1px dashed #fff4ca; outline-offset: 3px; }
+.cast-label {
+  position: absolute; z-index: 6; top: 87%; left: 50%; transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 2px; white-space: nowrap;
+}
+.seat-plaque {
+  display: flex; align-items: center; justify-content: center; gap: .55em;
+  font: 500 clamp(11px, min(1.5cqw, 3cqh), 19px)/1.45 var(--font-ui);
+  color: #fff3da; background: #19212ef5;
+  padding: .08em .8em; border: 1px solid #e3d5bc80; border-radius: 30px;
+  box-shadow: 0 2px 5px #101a2a38;
+}
+.seat-plaque b { font: 600 .92em var(--font-num); font-variant-numeric: tabular-nums; }
+.is-speaking .seat-plaque { border-color: #ffdc9b; color: #ffdda1; }
+.cinema .cast-label .seat-action { position: absolute; bottom: 110%; }
+.cinema .arena .player .cast-label .public-viewpoint { display: none; }
+.cinema .player[data-half="bottom"] .viewpoint-history { bottom: 102%; top: auto; }
+.cinema .player.label-e .viewpoint-history { left: auto; right: 0; transform: none; }
+.cinema .player.label-w .viewpoint-history { left: 0; transform: none; }
+.cinema .arena .player.eliminated .seat-plaque { color: #ddd; background: #383c45; text-decoration: line-through; }
+/* Keep a fixed reading area between lines so the seats do not jump. */
+.cinema .stage-panel :is(.speech-caption,.scene-caption,.night-ritual) {
+  position: relative; inset: auto; transform: none; animation: none;
+  display: flex; flex-direction: row; gap: clamp(12px,2vw,30px);
+  align-items: center; margin: 0; width: 100%; min-height: var(--caption-height); max-height: none;
+  padding: 12px 3%; background: #202b3b; color: #fff2dc;
+  border: 0; border-radius: 0; box-shadow: none;
+}
+.cinema .speech-caption > div { border: none; padding: 0; min-width: 0; }
+.cinema .speech-caption header, .scene-caption strong { color: #ebc78e; font-size: clamp(14px,1.25vw,20px); font-weight: 500; }
+.cinema .speech-caption header span { color: inherit; background: none; font-size: inherit; padding: 0; }
+.cinema .speech-caption header span::before { content: "· "; }
+.cinema .speech-caption header small { font-size: 12px; color: #b7c0cf; }
+.cinema .speech-caption p, .scene-caption p {
+  font: 400 clamp(19px,1.95vw,32px)/1.5 var(--stage-dialogue);
+  margin: 5px 0 0;
+  max-height: 3em;
+}
+.cinema .speech-caption .cast-avatar { width: clamp(72px,7vw,120px); height: auto; aspect-ratio: 1; }
+.cinema .speech-caption > button { flex-shrink: 0; padding: 0; border: 1px solid #d2b784; }
+.cinema .stage-panel .speech-caption.has-bust {
+  padding-left: 0;
+  gap: clamp(10px, 1.5vw, 24px);
+}
+.cinema .speech-caption.has-bust > button {
+  --rise: clamp(28px, 5vh, 54px);
+  flex: 0 0 min(19%, var(--caption-height) + var(--rise));
+  position: relative;
+  align-self: flex-end;
+  height: calc(var(--caption-height) + var(--rise));
+  margin: calc(-12px - var(--rise)) 0 -12px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  outline-offset: -3px;
+}
+.cinema .speech-caption.has-bust img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(3px 2px 5px #0b132844);
+}
+.cinema .speech-caption.has-bust img.face-right { transform: scaleX(-1); }
+.cinema .speech-caption.has-bust button:hover img { filter: brightness(1.08); }
+@media (max-width: 600px) {
+  .cinema .speech-caption.has-bust > button {
+    flex-basis: min(22%, 100px);
+    height: 100px;
+    margin-top: -12px;
+  }
+}
+.cinema .night-ritual { --soft-ink: #c5ccda; }
+.cinema .night-ritual .ritual-mascot { position: static; height: 64px; animation: none; }
+.cinema .ritual-title strong, .cinema .ritual-foot > span { color: #ffe7bf; font-size: 15px; }
+.cinema .ritual-foot { padding: 0; border: 0; }
+.night-order { order: 3; margin-left: auto; }
+.night-order summary { cursor: pointer; font-size: 13px; white-space: nowrap; }
+.night-order .ritual-steps {
+  position: absolute; right: 12px; bottom: 80%; width: min(330px,92%); padding: 12px;
+  border-radius: 12px; background: #f4e7cf; color: #2a241c; --soft-ink: #6d5e4c;
+}
+.app.cinema .theatre-layout .chronicle {
+  height: auto; contain: size; min-height: 0; min-width: 0;
+  position: relative; top: auto; align-self: stretch;
+  margin: 8px; padding: 0; background: #f5ecdd;
+  border: 0; border-radius: 16px; color: #382e26;
+  --paper: #fff9ef; --edge: #dbcdb8; --soft-ink: #756653; --ink: #382e26;
+  --accent: #88501b; --room: #eee2cf;
+}
+.cinema .chronicle::before, .app.cinema > .control-bar::before { content: none; }
+.cinema .chronicle .chronicle-heading h2 { font-family: var(--stage-heading); font-weight: 600; font-size: 21px; }
+.cinema .chronicle .referee { background: #eee3d3; color: var(--ink); }
+.cinema .chronicle .event .speech-em { color: #813615; }
+.app.cinema[data-scene] > .control-bar {
+  position: static; display: flex; flex-wrap: wrap; align-items: center;
+  padding: 12px 2vw; gap: 12px; margin: 0; border: 0; border-top: 1px solid var(--edge);
+  background: #1b2533; color: var(--ink); border-radius: 0;
+  --ink: #fff2dc; --room: #263343; --soft-ink: #dad8d4; --edge: #ffffff24;
+}
+.app.cinema.is-immersive[data-scene] > .control-bar { display: none; }
+.cinema .control-bar .timeline-scrub { flex: 1 1 350px; width: auto; min-width: 0; }
+.cinema .control-bar .MuiButton-containedPrimary:not(:disabled) { background: #f0d3a1; color: #1b2533; box-shadow: none; }
+.cinema .control-bar .MuiButtonBase-root:disabled { color: #8993a0; background: transparent; }
+.cinema .control-bar button.MuiButtonBase-root:focus-visible { outline: 2px solid #f2cf96; }
+.cinema .timeline-scrub .MuiSlider-root { color: #ecd6b5; }
+.cinema .timeline-scrub > span:not(.MuiSlider-root) { min-width: max-content; }
+.cinema .timeline:empty { display: none; }
+.cinema .chapter-rail button.is-current { background: #405067; }
+.cinema .page-footer { margin: 0 2vw; }
+@media (max-width: 1160px) {
+  .film-actions .view-toggle .MuiToggleButton-root { padding: 4px; }
+  .film-actions .view-toggle svg { display: none; }
+  .cinema .film-actions { gap: 7px; font-size: 12px; }
+  .cinema .film-header { grid-template-columns: auto 1fr auto; }
+  .cinema .film-header h2 { text-align: center; }
+}
+@media (max-width: 960px) {
+  .app.cinema > .theatre-layout { grid-template-columns: minmax(0,1fr); }
+  .app.cinema .theatre-layout .chronicle { height: 360px; }
+  .app.cinema .stage-panel .arena[data-seats] { height: clamp(360px, 54vw, 520px); }
+  .app.cinema .film-header { grid-template-columns: 1fr auto; padding: 10px 14px; gap: 8px; }
+  .cinema .film-actions { grid-column: 1 / -1; width: 100%; justify-content: space-between; }
+  .cinema .film-actions .view-toggle .MuiToggleButton-root { padding: 4px 6px; font-size: 11px; }
+  .app.cinema .theatre-layout .chronicle { order: 2; }
+  .app.cinema[data-scene] > .control-bar { order: 3; }
+}
+@media (max-width: 600px) {
+  .cinema .film-header h1 { font-size: 18px; gap: 5px; }
+  .cinema .film-header h2 { font-size: 15px; }
+  .cinema .film-actions small { font-size: 10px; }
+  .cinema .film-actions .film-options { width: 26px; }
+  .app.cinema .stage-panel .arena[data-seats] { height:400px; }
+  .app.cinema .stage-panel .arena[data-seats]::before { background-size:136% 100%; }
+  .cinema .seat-plaque { padding: 2px 4px; gap: 3px; font-size: 10px; }
+  .cinema .player .viewpoint-history { display: none; }
+  .cinema .stage-panel .night-ritual { flex-wrap: wrap; gap: 8px; }
+  .cinema .ritual-foot { flex-basis: 100%; order: 4; }
+  .cinema .speech-caption .cast-avatar { width: 46px; }
+  .cinema .speech-caption p { font-size: 17px; max-height: 6em; }
+  .cinema .speech-caption header small { display: none; }
+  .cinema .timeline-scrub { gap: 5px; }
+  .cinema .timeline-scrub .MuiButton-root { padding: 5px; min-width: 36px; font-size: 11px; }
+}
+.cinema .arena .player .player-role-name { color: #fff6e3; background: #222d3f; }
+.cinema.is-finished .arena[data-seats] .player { --face: clamp(42px, min(10cqw, 15cqh), 132px); }
+.cinema .film-actions { flex-wrap: wrap; justify-content: flex-end; }
+.cinema .film-actions .log-toggle { color: var(--ink); }
+.cinema .film-actions .film-options:focus-visible,
+.cinema .arena .player:focus-visible { outline: 2px solid var(--stage-gold); }
+@media (max-width: 600px) {
+  .cinema .film-actions { justify-content: space-between; }
+  .cinema .film-header h2 { letter-spacing: 0; }
+  .cinema .arena[data-seats] .player .player-role-card { width: 15px; height: 22px; right: -3px; }
+}
+.cast-directory { margin: 14px 0; }
+.cast-directory summary { cursor: pointer; }
+.cast-directory > div { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; margin-top: 10px; }
+.cast-directory button { padding: 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--room); font-size: 12px; }
+.cast-directory button small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cinema .record-live { border-left: 3px solid #d29854; margin: 10px 18px 0; padding-left: 10px; font-size: 14px; color: #69441e; }
+.app .lobby h2 { font-family: var(--stage-heading); }

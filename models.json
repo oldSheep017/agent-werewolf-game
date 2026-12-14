@@ -110,19 +110,13 @@
       "provider": "siliconflow",
       "enableThinking": false,
       "verifiedAt": "2026-10-26T18:59:59.956Z"
-    },
-    {
-      "id": "hunyuan",
-      "brand": "hunyuan",
-      "label": "混元 Hy4",
-      "modelId": "tencent/Hy4-preview",
-      "jsonMode": true,
-      "provider": "siliconflow",
-      "enableThinking": false,
-      "verifiedAt": "2026-10-27T20:05:00.000Z"
     }
   ],
   "excluded": [
+    {
+      "modelId": "tencent/Hy4-preview",
+      "reason": "SiliconFlow 已停止提供该模型，移出新局候选池。"
+    },
     {
       "modelId": "stepfun-ai/Step-3.5-Flash",
       "reason": "复杂技能请求在 500 输出 Token 内未返回行动正文，已从新局默认池移除。"

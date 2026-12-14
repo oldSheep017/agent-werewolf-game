@@ -1066,31 +1066,6 @@ button svg {
   line-height: 1.9;
   margin-top: 14px;
 }
-.config-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin: 24px 0;
-  padding: 16px;
-  background: #8ea9890a;
-  border: 1px solid #8ea98922;
-  border-radius: 7px;
-  color: #a2b494;
-}
-.config-card p {
-  font-size: 11px;
-  line-height: 1.9;
-}
-.config-steps {
-  padding-left: 18px;
-  font-size: 11px;
-  line-height: 2.1;
-  color: #a1ada1;
-}
-.config-steps li {
-  margin-bottom: 12px;
-  padding-left: 5px;
-}
 code {
   font:
     10px ui-monospace,
@@ -1739,49 +1714,6 @@ code {
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.5;
-}
-.model-pool-list {
-  margin-top: 20px;
-  border: 1px solid #ffffff12;
-  border-radius: 8px;
-  overflow: hidden;
-}
-.model-pool-list > div {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-bottom: 1px solid #ffffff0a;
-}
-.model-pool-list > div:last-child {
-  border: 0;
-}
-.model-pool-list img {
-  width: 30px;
-  height: 30px;
-  padding: 5px;
-  background: #eef1f6;
-  border-radius: 6px;
-}
-.model-pool-list b {
-  display: block;
-  font-size: 11px;
-  color: #c5d0c2;
-  font-weight: 500;
-}
-.model-pool-list code {
-  display: block;
-  background: none;
-  padding: 0;
-  margin-top: 4px;
-  font-size: 9px;
-  overflow-wrap: anywhere;
-}
-.model-pool-list span {
-  margin-left: auto;
-  color: #93b69c;
-  font-size: 9px;
-  white-space: nowrap;
 }
 .agent-model-id {
   overflow-wrap: anywhere;

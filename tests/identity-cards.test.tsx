@@ -1,29 +1,32 @@
 import React from "react";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CAST, Game, view } from "../server/engine";
 import {
   RoleCard,
+  RoleGallery,
   RoleBadge,
   cardImage,
   IDENTITY_ORDER,
   IDENTITY_CARDS,
 } from "../client/src/IdentityCards";
 
-test("all generated identity images are real portrait PNGs, with both variants available", () => {
-  for (const role of IDENTITY_ORDER)
-    for (const variant of ["flat", "anime"] as const) {
-      const data = readFileSync("client/public" + cardImage(role, variant));
-      assert.equal(data.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
-      assert.ok(data.readUInt32BE(16) < data.readUInt32BE(20));
-      const html = renderToStaticMarkup(
-        <RoleCard role={role} variant={variant} />,
-      );
-      assert.ok(html.includes(cardImage(role, variant)));
-      assert.ok(html.includes(IDENTITY_CARDS[role].name));
-    }
+test("八种身份共用一套 2:3 赛璐璐牌面，图鉴按本局显示席位", () => {
+  const html = renderToStaticMarkup(<RoleGallery counts={{ wolf: 2, villager: 2, witch: 1, seer: 1 }} />);
+  assert.equal(IDENTITY_ORDER.length, 8);
+  assert.equal(html.match(/本局未启用/g)?.length, 4);
+  assert.deepEqual(readdirSync("client/public/cards").filter(f => /\.(png|jpg|webp)$/.test(f)).sort(),
+    IDENTITY_ORDER.map(role => role + ".webp").sort());
+  for (const role of IDENTITY_ORDER) {
+    const data = readFileSync("client/public" + cardImage(role));
+    assert.equal(data.toString("ascii", 8, 16), "WEBPVP8 ");
+    assert.equal(data.readUInt16LE(26), 504);
+    assert.equal(data.readUInt16LE(28), 756);
+    assert.ok(html.includes(cardImage(role)));
+    assert.ok(html.includes(IDENTITY_CARDS[role].name));
+  }
 });
 test("ordinary player identity cards have no role image or role colour before reveal", () => {
   const g = new Game();

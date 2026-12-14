@@ -1,5 +1,5 @@
 import React from "react";
-import type { Role } from "../../server/engine";
+import { WOLF_KING_RULE, type Role } from "../../shared/boards";
 export const IDENTITY_CARDS: Record<
   Role,
   { name: string; camp: string; summary: string; count: number }
@@ -49,15 +49,12 @@ export const IDENTITY_CARDS: Record<
   wolfKing: {
     name: "白狼王",
     camp: "狼人阵营",
-    summary: "放逐发言时，可在任意一位玩家开口前自爆，带走场上任意一名其他存活玩家，并跳过剩余发言和投票，直接进入黑夜。被票出局、被毒或被猎人开枪都不能发动。",
+    summary: WOLF_KING_RULE,
     count: 1,
   },
 };
-export type CardVariant = "anime" | "flat" | "storybook";
-export function cardImage(role: Role, variant: CardVariant = "flat") {
-  if (variant === "storybook") return `/cards/${role}-storybook.jpg`;
-  const version = role === "wolf" || role === "witch" || role === "seer" || role === "villager" ? "v1" : "v2";
-  return `/cards/${role}-${variant}-${version}.png`;
+export function cardImage(role: Role) {
+  return `/cards/${role}.webp`;
 }
 export const IDENTITY_ORDER: Role[] = [
   "wolf",
@@ -72,12 +69,10 @@ export const IDENTITY_ORDER: Role[] = [
 export function RoleCard({
   role,
   detail = false,
-  variant = "flat",
   count,
 }: {
   role?: Role;
   detail?: boolean;
-  variant?: CardVariant;
   /** Seats this role occupies in the current line-up; 0 means not dealt. */
   count?: number;
 }) {
@@ -88,7 +83,7 @@ export function RoleCard({
         aria-label="身份未公开"
       >
         <div className="identity-card-back">
-          <span aria-hidden="true">?</span>
+          <span aria-hidden="true">✦</span>
           <b>身份未公开</b>
           <small>终局揭晓</small>
         </div>
@@ -102,8 +97,8 @@ export function RoleCard({
       aria-label={`${card.name}身份卡`}
     >
       <img
-        src={cardImage(role, variant)}
-        alt={`${card.name}${variant === "storybook" ? "绘本" : variant === "anime" ? "动画" : "扁平插画"}身份卡`}
+        src={cardImage(role)}
+        alt=""
         loading="lazy"
       />
       <figcaption>
@@ -128,10 +123,8 @@ export function RoleBadge({ role }: { role?: Role }) {
   );
 }
 export function RoleGallery({
-  variant = "flat",
   counts,
 }: {
-  variant?: CardVariant;
   counts?: Partial<Record<Role, number>>;
 }) {
   return (
@@ -140,7 +133,6 @@ export function RoleGallery({
         <RoleCard
           key={role}
           role={role}
-          variant={variant}
           count={counts ? (counts[role] ?? 0) : undefined}
         />
       ))}

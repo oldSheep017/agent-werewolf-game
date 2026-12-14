@@ -1,8 +1,8 @@
 let audio: AudioContext | null = null;
 
 // 一声短促的低响：正弦下落加一小段噪声，不依赖音频文件。
-export function playBombSting() {
-  if (typeof window === "undefined" || document.hidden) return;
+export function playBombSting(level = 1, muteAway = true) {
+  if (typeof window === "undefined" || !level || (muteAway && (document.hidden || !document.hasFocus()))) return;
   if (!window.AudioContext) return;
   if (!audio) audio = new AudioContext();
   const ctx = audio;
@@ -10,7 +10,7 @@ export function playBombSting() {
     const now = ctx.currentTime;
     const master = ctx.createGain();
     master.gain.setValueAtTime(0.0001, now);
-    master.gain.exponentialRampToValueAtTime(0.28, now + 0.02);
+    master.gain.exponentialRampToValueAtTime(0.28 * level, now + 0.02);
     master.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
     master.connect(ctx.destination);
 
@@ -33,7 +33,7 @@ export function playBombSting() {
     filter.frequency.setValueAtTime(720, now);
     filter.frequency.exponentialRampToValueAtTime(140, now + 0.2);
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.22, now);
+    noiseGain.gain.setValueAtTime(0.22 * level, now);
     noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
     noise.connect(filter);
     filter.connect(noiseGain);

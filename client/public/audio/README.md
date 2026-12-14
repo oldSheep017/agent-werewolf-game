@@ -1,4 +1,8 @@
-# 本地原创配乐
+# 当前配乐（MP3）
+
+背景音乐默认关闭，可在全局设置开启。大厅循环播放《Moonlit Village Secret》。对局默认随昼夜切换，白天讨论、投票及结算播放《Morning in the Willow Village》，夜晚播放《The Breathing Void》，昼夜切换时交叉淡化约 0.6 秒。手动选曲仅影响对局。浏览器可能需要先点击页面才能播放。
+
+## 历史合成配乐
 
 `day-woodland-v1.wav`（林间小调）：96 BPM，约20秒，暖色和弦与拨弦旋律。
 `night-moonlight-v1.wav`（月下低语）：72 BPM，约26.67秒，低音铺底与稀疏旋律。

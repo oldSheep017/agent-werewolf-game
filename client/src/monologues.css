@@ -1,0 +1,43 @@
+.inner-lines { display:grid; gap:12px; padding:12px 14px 16px; }
+.inner-lines small,.inner-lines details { color:var(--soft-ink); font: 12px/1.6 var(--font-ui); }
+.inner-lines article {
+  background:var(--room); border:1px solid var(--edge); border-radius:10px; padding:12px 14px;
+  box-shadow:inset 3px 0 var(--gold);
+}
+.inner-lines header { display:flex; align-items:center; gap:10px; }
+.inner-lines header .cast-avatar { width:38px; height:38px; flex:none; }
+.inner-lines header small { display:block; }
+.inner-lines header strong { color:var(--ink); font:600 14px/1.5 var(--stage-heading); }
+.inner-quote { display:flex; align-items:baseline; gap:4px; font:400 16px/1.65 var(--stage-dialogue); color:var(--ink); overflow-wrap:anywhere; }
+.inner-quote > span:first-child { color:var(--accent); font:20px/1 serif; }
+.inner-lines .inner-quote { margin-top:8px; }
+.inner-lines details { border-top:1px dashed var(--edge); padding-top:7px; margin-top:8px; }
+.inner-lines summary { cursor:pointer; color:var(--accent); }
+.inner-lines details p { margin:6px 0 0; font-size:14px; overflow-wrap:anywhere; }
+.cinema .chronicle-tabs .MuiTab-root { min-width:0; padding-inline:3px; font-size:13px; }
+.cinema .speech-caption .inner-quote { color:var(--accent); font-size:clamp(14px,1.1vw,17px); line-height:1.45; margin-top:4px; }
+.inner-lines header > div:not(.cast-avatar) { min-width:0; overflow-wrap:anywhere; }
+.inner-lines .mood-tag {
+  flex:none; margin-left:auto; padding:3px 7px; border:1px solid var(--edge);
+  background:var(--paper); border-radius:6px; font:600 12px/1.4 var(--font-ui); color:var(--soft-ink);
+}
+.inner-lines .mood-tag b { margin-left:4px; font-variant-numeric:tabular-nums; }
+.inner-lines .mood-tag:is([data-mood="恼火"],[data-mood="紧张"]) { background:#852f29; border-color:#b96046; color:#fff1d4; }
+.inner-lines .mood-tag:is([data-mood="委屈"],[data-mood="失落"]) { background:#574877; border-color:#8978aa; color:#fff1e1; }
+.inner-lines .mood-tag:is([data-mood="警觉"],[data-mood="得意"]) { background:#f4d498; border-color:#c59251; color:#553318; }
+.inner-lines .mood-tag:is([data-mood="释然"],[data-mood="笃定"]) { background:#235953; border-color:#518478; color:#fff4da; }
+.inner-lines .mood-cause { margin:6px 0; color:var(--soft-ink); font:12px/1.65 var(--font-ui); overflow-wrap:anywhere; }
+.inner-lines .mood-cause span { color:var(--accent); margin-right:8px; }
+.inner-lines .mood-inline { display:none; }
+.speech-caption .mood-inline { font:600 13px/1.5 var(--font-ui); }
+.inner-lines article { container-type:inline-size; }
+@container (max-width: 224px) {
+  .inner-lines header:has(.cast-avatar) {
+    display:grid; grid-template-columns:30px minmax(0,1fr) auto; gap:2px 6px;
+  }
+  .inner-lines header .cast-avatar { width:30px; height:30px; grid-row:1/3; }
+  .inner-lines header:has(.cast-avatar) > div:not(.cast-avatar) { display:contents; }
+  .inner-lines header:has(.cast-avatar) strong { font-size:13px; }
+  .inner-lines header:has(.cast-avatar) small { grid-column:2/-1; grid-row:2; }
+  .inner-lines .mood-tag { padding:2px 4px; }
+}

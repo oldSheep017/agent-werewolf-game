@@ -1,0 +1,164 @@
+/* MUI portals sit outside .app. Keep the same ink, paper and moonlight across screens. */
+.MuiDialog-paper.theatre-dialog {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  border: 1px solid #e8cc9e66;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #080f1d52;
+  scrollbar-color: var(--edge) transparent;
+  scrollbar-width: thin;
+}
+.theatre-dialog .dialog-body > .eyebrow {
+  display: block;
+  padding-right: 32px;
+  color: var(--accent);
+  font: 600 11px/1.5 var(--font-ui);
+  letter-spacing: .12em;
+}
+.theatre-dialog .dialog-body > h2 { padding-right: 32px; font-family: var(--stage-heading); }
+.theatre-dialog .dialog-body :is(.detail-label,.rules-list h3,.rules-quick-start h3) {
+  font-family: var(--stage-heading);
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.theatre-dialog .MuiButton-root.MuiButton-containedPrimary {
+  color: #fff3dc; background: #29384b; box-shadow: none;
+}
+.theatre-dialog.is-night .MuiButton-root.MuiButton-containedPrimary { color: #202b3b; background: var(--stage-gold); }
+.theatre-dialog .MuiButton-textPrimary, .theatre-dialog .MuiInputLabel-root.Mui-focused { color: var(--accent); }
+.theatre-dialog .MuiOutlinedInput-root { background: var(--room); color: var(--ink); }
+.theatre-dialog .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color: var(--accent); }
+.theatre-dialog .MuiToggleButton-root:not(.Mui-disabled):hover { color: var(--ink); background: var(--selection); }
+.theatre-dialog .MuiToggleButtonGroup-root .MuiToggleButton-root.Mui-selected {
+  color: var(--ink); background: var(--selection); border-color: var(--accent);
+}
+.theatre-dialog .dialog-close.MuiIconButton-root {
+  color: var(--ink); background: var(--room); border-radius: 50%; width: 36px; height: 36px;
+}
+.theatre-dialog .dialog-close.MuiIconButton-root:hover { background: var(--edge); color: var(--ink); }
+.theatre-dialog :is(button,summary,[role="button"],[role="tabpanel"]):focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -3px;
+}
+.theatre-dialog .dialog-body { overscroll-behavior: contain; }
+.theatre-dialog .MuiDialogContent-root.dialog-body .modal-intro { font-size: 14px; line-height: 1.7; }
+.theatre-dialog .MuiListItemButton-root:hover { background: var(--room); }
+.theatre-dialog .archive-meta { color: var(--soft-ink); }
+
+/* Keep the portrait, identity visibility and navigation in view while reading. */
+.theatre-dialog.profile-dialog {
+  --landscape: url("/stage/day.webp");
+  margin: 16px;
+  max-height: calc(100dvh - 32px);
+}
+.profile-dialog.scene-night { --landscape: url("/stage/night.webp"); }
+.profile-dialog.scene-dusk { --landscape: url("/stage/dusk.webp"); }
+.profile-dialog .MuiDialogContent-root.dialog-body { padding: 0; }
+.profile-dialog .dialog-close.MuiIconButton-root {
+  color: #fff4de; background: #101a2abb; border: 1px solid #fff4de33;
+}
+.profile-dialog .dialog-close.MuiIconButton-root:hover { color: white; background: #101a2a; }
+.profile { display: flex; flex-direction: column; max-height: min(76dvh, 760px); }
+.profile-banner {
+  display: flex; align-items: center; gap: 24px;
+  padding: 28px 55px 28px 32px;
+  background: linear-gradient(95deg,#142031f7 4%,#1c2a3ce8 48%,#17253670), var(--landscape) center 14% / cover;
+  color: #fff4df;
+  border-bottom: 1px solid #d6b47580;
+}
+.profile-banner .portrait {
+  flex: 0 0 auto;
+  width: 106px; height: 106px; border-radius: 50%;
+  outline: 1px solid #f4d9a7; outline-offset: 3px;
+  box-shadow: 0 6px 16px #0a111c66;
+}
+.profile-banner .portrait.dead { filter: grayscale(.75); }
+.profile-banner .cast-avatar .model-badge { width: 27%; height: 27%; bottom: 0; left: 0; }
+.profile-meta { display: flex; gap: 6px 0; flex-wrap: wrap; color: #f6d7a3; font-size: 13px; font-weight: 500; }
+.profile-meta span + span::before { content: "·"; padding: 0 .65em; }
+.profile-dialog .profile-banner h2 { margin: 8px 0 6px; font: 600 32px/1.25 var(--stage-heading); letter-spacing: .07em; color: inherit; }
+.profile-banner p { color: #f3f0eb; font: 400 14px/1.65 var(--font-ui); }
+.profile .profile-tabs { flex-shrink: 0; border-bottom: 1px solid var(--edge); }
+.profile-tabs .MuiTab-root { color: var(--soft-ink); font: 500 14px/1.45 var(--font-ui); min-height: 49px; }
+.profile .profile-tabs .MuiTab-root.Mui-selected { color: var(--accent); font-weight: 650; }
+.profile .profile-tabs .MuiTabs-indicator { background: var(--accent); }
+.profile-page {
+  min-height: 0; overflow: auto; padding: 24px 32px 30px;
+  overscroll-behavior: contain; overflow-wrap: anywhere; line-height: 1.7;
+  font-size: 14px; scrollbar-width: thin; scrollbar-color: var(--edge) transparent;
+}
+.profile-line { display: flex; justify-content: space-between; gap: 14px; font-size: 13px; color: var(--soft-ink); }
+.profile-line span:last-child { text-align: right; }
+.profile-lines { list-style: none; margin: 20px 0 0 5px; padding: 0; }
+.profile-lines li { position: relative; border-left: 1px solid var(--edge); padding: 0 0 20px 20px; }
+.profile-lines li:last-child { border-color: transparent; padding-bottom: 0; }
+.profile-lines li::before {
+  content: ""; position: absolute; top: 8px; left: -4px;
+  width: 7px; height: 7px; background: var(--accent); border-radius: 50%;
+}
+.profile-lines small { font-size: 12px; color: var(--accent); }
+.profile-lines p { margin-top: 4px; font: 400 19px/1.75 var(--stage-dialogue); white-space: pre-wrap; }
+.profile-lines .speech-em { color: var(--accent); }
+.profile-empty { margin: 24px 0; padding: 20px 0; text-align: center; color: var(--soft-ink); font: 400 18px/1.7 var(--stage-dialogue); }
+.profile-hidden { color: var(--soft-ink); padding: 14px 18px; background: var(--room); border-radius: 10px; }
+.profile-model { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 8px 22px; margin: 20px 0 0; font-size: 13px; }
+.profile-model dt { color: var(--soft-ink); }
+.profile-model dd { margin: 0; }
+.profile-page h3 { color: var(--ink); margin: 0 0 10px; font: 600 18px/1.4 var(--stage-heading); }
+.profile-page h3:not(:first-child) { margin-top: 24px; }
+.profile-role { display: grid; grid-template-columns: 148px minmax(0,1fr); align-items: center; gap: 22px; }
+.profile-role .identity-card { margin: 0; }
+.profile-role .identity-card figcaption { display: none; }
+.profile-role small { display: block; margin: 8px 0 12px; color: var(--soft-ink); }
+.profile-page .cognition { margin-bottom: 0; }
+.profile-page .audit pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.profile-page .assessment-entry :is(p,strong,summary), .profile-page .assessment-note { font-size: 13px; }
+@media (max-width: 540px) {
+  .profile { max-height: calc(100dvh - 40px); }
+  .profile-banner { padding: 24px 44px 22px 18px; gap: 15px; }
+  .profile-banner .portrait { width: 68px; height: 68px; }
+  .profile-dialog .profile-banner h2 { font-size: 25px; }
+  .profile-meta, .profile-banner p { font-size: 12px; }
+  .profile .profile-tabs .MuiTab-root { font-size: 13px; }
+  .profile-page { padding: 18px; }
+  .profile-role { grid-template-columns: 96px minmax(0,1fr); gap: 12px; }
+  .profile-lines p { font-size: 17px; }
+}
+@media (max-height: 510px) {
+  .profile { max-height: none; }
+  .profile-banner { padding-block: 16px; }
+  .profile-banner .portrait { width: 60px; height: 60px; }
+  .profile-page { overflow: visible; }
+}
+
+/* Anchor the shoulders to the banner edge without cropping the hair or model badge. */
+.profile-banner:has(.profile-bust) {
+  padding: 0 52px 0 10px;
+  gap: clamp(8px, 2vw, 20px);
+  overflow-wrap: anywhere;
+}
+.profile-banner .profile-bust + div { min-width: 0; padding-block: 16px; }
+.profile-banner .portrait.profile-bust {
+  align-self: flex-end;
+  width: clamp(90px, 26vw, 164px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+}
+.profile-banner .profile-bust .cast-face {
+  object-fit: contain;
+  object-position: center bottom;
+  border-radius: 0;
+}
+.profile-banner .profile-bust .model-badge {
+  bottom: 6%;
+  width: 21%;
+  height: 21%;
+  padding: 3%;
+}
+@media (max-height: 560px) {
+  .profile-banner .portrait.profile-bust { width: 88px; }
+  .profile-banner .profile-bust + div { padding-block: 10px; }
+}

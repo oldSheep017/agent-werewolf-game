@@ -1,0 +1,157 @@
+/* The same ink edge, narrow highlight and hard bottom shadow as the lobby. */
+.app.cinema {
+  --key-face:#fff5dd; --key-text:#463526; --key-icon:#944823;
+  --key-line:#946034; --key-base:#704323; --key-shine:#fffefa;
+  --key-tray:#edd9b4; --key-active:#235750; --key-active-ink:#fff4d6;
+  --key-active-line:#163d3a; --key-active-base:#102e31;
+  --key-focus:#146963;
+}
+.app.cinema.is-night {
+  --key-face:#2a4064; --key-text:#fff1d1; --key-icon:#ffda91;
+  --key-line:#8398b7; --key-base:#091426; --key-shine:#627da3;
+  --key-tray:#0f1d35; --key-active:#f5ce87; --key-active-ink:#202942;
+  --key-active-line:#ffe6ad; --key-active-base:#966036;
+  --key-focus:#ffdb98;
+}
+.app.cinema .film-header { min-height:66px; border-bottom:2px solid var(--edge); }
+.app.cinema .film-actions { gap:10px; }
+.app.cinema .film-actions > span { font-weight:650; font-variant-numeric:tabular-nums; }
+.app.cinema .film-actions .view-toggle {
+  display:inline-flex; gap:3px; padding:3px; background:var(--key-tray);
+  border:1px solid var(--key-line); border-radius:10px;
+  box-shadow:inset 0 2px #080e281f,0 1px var(--key-base);
+}
+.app.cinema .film-actions .view-toggle button.MuiToggleButton-root {
+  border:1px solid transparent; margin:0; border-radius:7px; gap:6px; padding:0 12px;
+  height:32px; font:650 13px/1 var(--font-ui); letter-spacing:.03em;
+  color:var(--key-text); background:transparent; white-space:nowrap;
+}
+.app.cinema .view-toggle button svg { display:block; stroke-width:1.95; }
+.app.cinema .film-actions .view-toggle button.Mui-selected,
+.app.cinema .film-actions .view-toggle button.Mui-selected:hover:not(:disabled) {
+  background:var(--key-active); color:var(--key-active-ink); border-color:var(--key-active-line);
+  box-shadow:inset 0 1px #ffffff55,inset 0 -2px #0002,0 1px var(--key-active-base);
+}
+.app.cinema .film-actions .view-toggle button.Mui-selected[value=god] {
+  --key-active:#684374; --key-active-ink:#ffedbf; --key-active-line:#442c55; --key-active-base:#301d40;
+}
+.app.cinema.is-night .film-actions .view-toggle button.Mui-selected[value=god] {
+  --key-active:#ddc4ff; --key-active-ink:#34234d; --key-active-line:#f1deff; --key-active-base:#6c4c86;
+}
+.app.cinema .film-actions .view-toggle button:not(.Mui-selected):hover {
+  background:var(--key-face); border-color:var(--key-line);
+}
+
+.app.cinema .film-actions > button,
+.app.cinema :is(.chronicle-heading,.playback-controls,.timeline-scrub,.chapter-rail) button,
+.app.cinema .replay-banner button,.app.cinema button.immersive-exit,.app.cinema > button.back-to-lobby,
+.app.cinema #theatre-tools :is(nav,.music-controls,.cast-directory) button {
+  --face-color:var(--key-face); --text-color:var(--key-text); --icon-color:var(--key-icon);
+  --outline-color:var(--key-line); --base-color:var(--key-base); --shine:var(--key-shine);
+  display:inline-flex; align-items:center; justify-content:center; flex:none;
+  box-sizing:border-box; height:36px; min-height:0; padding:0 13px; gap:6px;
+  border:1.5px solid var(--outline-color); border-radius:8px;
+  color:var(--text-color); background:var(--face-color);
+  box-shadow:inset 0 2px var(--shine),inset 0 -3px #37271d18,0 3px var(--base-color);
+  font:650 13px/1.25 var(--font-ui); letter-spacing:.025em; white-space:nowrap;
+  cursor:pointer; transition:transform .1s,filter .1s,box-shadow .1s;
+  & .MuiButton-startIcon { margin:0; }
+  & svg { flex:none; color:var(--icon-color); stroke-width:2; }
+  &:hover:not(:disabled) { color:var(--text-color); background:var(--face-color); filter:brightness(1.065); transform:translateY(-1px); }
+  &:active:not(:disabled) { transform:translateY(2px); box-shadow:inset 0 2px #0002,0 1px var(--base-color); }
+  &:focus-visible { outline:2px solid var(--key-focus); outline-offset:2px; }
+}
+.app.cinema .film-actions button.film-options,
+.app.cinema .playback-controls button.MuiIconButton-root { width:36px; padding:0; }
+.app.cinema .film-header:has(#theatre-tools:popover-open) button.film-options,
+.app.cinema .playback-controls button.play-action,
+.app.cinema #theatre-tools button.music-toggle[aria-pressed=true],
+.app.cinema .chapter-rail button.is-current {
+  --face-color:var(--key-active); --text-color:var(--key-active-ink); --icon-color:var(--text-color);
+  --outline-color:var(--key-active-line); --base-color:var(--key-active-base); --shine:#ffffff50;
+}
+.app.cinema .chronicle-heading button.log-toggle { height:29px; padding:0 9px; font-size:12px; gap:4px; }
+.app.cinema .chronicle-heading .log-toggle svg { transform:scaleX(-1); }
+.app.cinema .control-bar .playback-controls button.review-action {
+  --face-color:#8e3443; --text-color:#fff3d5; --icon-color:#ffda8a; --shine:#cb7073;
+  --outline-color:#612235; --base-color:#46192a;
+  font:700 15px/1.25 var(--stage-heading); letter-spacing:.045em; padding-inline:16px;
+}
+.app.cinema.is-night .playback-controls button.review-action { --outline-color:#f2c57e; --base-color:#080f20; }
+.app.cinema .playback-controls button.play-action { padding-inline:19px; }
+.app.cinema .playback-controls .play-action svg { fill:currentColor; }
+.app.cinema .playback-controls button.restart-action { --icon-color:#b5452f; }
+.app.cinema.is-night .playback-controls button.restart-action { --icon-color:#ffb492; }
+.app.cinema .control-bar button.Mui-disabled {
+  color:var(--soft-ink); background:var(--room); border:1px solid var(--edge); box-shadow:none;
+  transform:translateY(1px); opacity:.65; cursor:default;
+  & svg { color:inherit; }
+}
+.app.cinema .control-separator { background:var(--edge); height:22px; margin:0 2px; transform:rotate(15deg); }
+.app.cinema .timeline-scrub button { padding:0 10px; height:32px; font-size:12px; }
+.app.cinema .timeline-scrub .MuiSlider-root { color:var(--key-icon); height:5px; margin-inline:5px; }
+.app.cinema .timeline-scrub .MuiSlider-rail { background:var(--key-tray); opacity:1; border:1px solid var(--edge); }
+.app.cinema .timeline-scrub .MuiSlider-thumb { width:16px; height:16px; background:transparent; }
+.app.cinema .timeline-scrub .MuiSlider-thumb::before {
+  box-sizing:border-box; border:2px solid var(--key-base); background:#ffcf78;
+  border-radius:4px; transform:rotate(45deg); box-shadow:inset 2px 2px #fff1c3;
+}
+.app.cinema .timeline-scrub .MuiSlider-valueLabel {
+  color:var(--key-text); background:var(--key-face); border:1px solid var(--key-line);
+  font:650 12px var(--font-ui); border-radius:6px;
+}
+.app.cinema .chapter-rail { padding:4px 3px 6px; gap:9px; scrollbar-width:thin; }
+.app.cinema .chapter-rail button { height:30px; font-size:12px; padding-inline:12px; }
+.app.cinema .chapter-rail button.is-current::before {
+  content:""; width:6px; height:6px; transform:rotate(45deg); background:currentColor;
+}
+.app.cinema #theatre-tools nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.app.cinema #theatre-tools .cast-directory button { height:auto; min-height:37px; white-space:normal; flex-wrap:wrap; padding:6px; }
+@media(min-width:961px) and (max-width:1300px) {
+  .app.cinema .film-header { grid-template-columns:auto 1fr auto; }
+  .app.cinema .film-header h2 { text-align:center; }
+}
+@media(max-width:1160px) {
+  .app.cinema .film-actions { gap:7px; }
+  .app.cinema .film-actions .view-toggle button.MuiToggleButton-root { padding-inline:8px; }
+}
+@media(max-width:700px) {
+  .app.cinema .film-actions > small { display:none; }
+  .app.cinema .film-actions .view-toggle button.MuiToggleButton-root { padding-inline:6px; gap:4px; font-size:12px; }
+  .app.cinema .film-actions .view-toggle button svg { width:15px; }
+  .app.cinema .film-actions .log-toggle { padding-inline:7px; font-size:12px; }
+  .app.cinema .film-actions:has(.log-toggle) { justify-content:flex-end; gap:5px; }
+  .app.cinema .film-actions:has(.log-toggle) > span { margin-right:auto; }
+  .app.cinema[data-scene] > .control-bar { padding:10px; gap:10px; }
+  .app.cinema .control-bar .playback-controls { padding:3px 2px 6px; flex-wrap:wrap; overflow:visible; gap:8px; }
+  .app.cinema .playback-controls button { padding-inline:9px; font-size:12px; gap:4px; }
+  .app.cinema .control-separator { display:none; }
+  .app.cinema .timeline-scrub button { padding-inline:7px; gap:4px; }
+  .app.cinema .timeline-scrub { gap:6px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .app.cinema :is(.film-actions,.chronicle-heading,.playback-controls,.timeline-scrub,.chapter-rail) button { transition:none; }
+}
+.app.cinema .stage-panel .replay-banner {
+  top:9px; align-items:center; border-radius:8px; padding:5px 10px; gap:6px;
+  background:var(--key-face); color:var(--key-text); border:1px solid var(--key-line);
+  font:600 12px/1.5 var(--font-ui); box-shadow:0 2px var(--key-base);
+}
+.app.cinema .stage-panel .replay-banner button {
+  --face-color:var(--key-active); --text-color:var(--key-active-ink); --icon-color:var(--text-color);
+  --base-color:var(--key-active-base); --outline-color:var(--key-active-line); --shine:#ffffff50;
+  height:26px; padding:0 7px; margin:0; font-size:12px;
+}
+.app.cinema.is-immersive .stage-panel .replay-banner { top:62px; }
+@media(max-width:450px) {
+  .app.cinema .film-actions:has(.log-toggle) .live-count span { display:none; }
+  .app.cinema .film-actions:has(.log-toggle) .live-count { font-size:11px; }
+  .app.cinema .film-actions .log-toggle { padding-inline:6px; gap:3px; }
+}
+@media(max-width:385px) {
+  .app.cinema .film-actions .log-toggle svg { display:none; }
+  .app.cinema .film-actions .view-toggle button.MuiToggleButton-root { padding-inline:4px; font-size:11px; }
+}
+@media(max-width:350px) {
+  .app.cinema .film-actions:has(.log-toggle) .view-toggle svg { display:none; }
+}
