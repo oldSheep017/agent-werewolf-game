@@ -1,3 +1,4 @@
+import { voiceDefaults } from "../shared/voices";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { characterFields, type Character, type CharacterField } from "../shared/characters";
@@ -16,7 +17,7 @@ export function profile(input: Character) {
     "人物编号、姓名或形象无效");
   const c = { id:input.id, color:input.color, portrait:input.portrait } as Character;
   for (const key of Object.keys(characterFields) as CharacterField[]) {
-    const v = input[key];
+    const v = key==="voice" && input.voice===undefined ? voiceDefaults[input.id]??"" : input[key];
     check(typeof v === "string" && v.length <= characterFields[key][1] && !/[\x00-\x09\x0b-\x1f]/.test(v), "人物字段无效");
     c[key] = v;
   }

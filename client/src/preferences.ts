@@ -7,8 +7,8 @@ export const defaults = {
   ...defaultAI,
   startup: "resume", god: false, log: true, immersive: false, pauseOnExit: true, confirmNew: true,
   theme: "auto", text: "standard", zoom: "100", brightness: 100,
-  names: true, badges: true, bust: true, viewpoints: true, votes: true, motion: "full",
-  master: 100, music: false, volume: 35, effects: 100, track: "auto", muteAway: true,
+  director: true, names: true, badges: true, bust: true, viewpoints: true, votes: true, motion: "full",
+  master: 100, voice: false, voiceVolume: 90, music: false, volume: 35, effects: 100, track: "auto", muteAway: true,
   holdMs: defaultPace.holdMs, actionMs: defaultPace.actionMs, fastNight: defaultPace.fastNight, speed: "1", stream: true, scroll: true, replay: "1", review: false,
 };
 export type Preferences = typeof defaults;
@@ -47,13 +47,15 @@ export const categories: { title: string; fields: Field[] }[] = [
     { key: "brightness", label: "背景亮度", min: 50, max: 130, step: 5, unit: "%" },
     { key: "names", label: "显示观战模型名称" },
     { key: "badges", label: "显示模型品牌角标" },
-    { key: "bust", label: "显示发言立绘", note: "关闭时显示圆形头像。" },
+    { key: "bust", label: "显示发言立绘", note: "常驻人物随情绪变换表情，完整动画下会眨眼、呼吸和配合字幕开口。关闭立绘时显示圆形头像。" },
     { key: "viewpoints", label: "显示玩家观点", note: "悬停或聚焦玩家时展示公开观点时间轴。" },
     { key: "votes", label: "显示投票连线" },
-    { key: "motion", label: "演出动画", options: [["off","关闭"],["simple","简洁"],["full","完整"]] },
+    { key: "motion", label: "演出动画", note: "控制弹窗、发牌、昼夜过场、逐票揭晓和离席演出。简洁模式下弹窗只淡入淡出，关闭后直接显示。", options: [["off","关闭"],["simple","简洁"],["full","完整"]] },
   ] },
   { title: "声音设置", fields: [
     { key: "master", label: "主音量", ...volume },
+    { key: "voice", label: "人物配音", note: "开启后，公开发言和遗言会发送到配音平台，按量计费。回放只读本地缓存。" },
+    { key: "voiceVolume", label: "人声音量", ...volume },
     { key: "music", label: "背景音乐", note: "大厅播放《Moonlit Village Secret》，进入圆桌后按下方设置切换。" },
     { key: "volume", label: "音乐音量", ...volume },
     { key: "effects", label: "游戏音效", note: "控制白狼王自爆音效。", ...volume },
@@ -61,6 +63,7 @@ export const categories: { title: string; fields: Field[] }[] = [
     { key: "muteAway", label: "窗口失焦时静音" },
   ] },
   { title: "观战与演出", fields: [
+    { key: "director", label: "自动导演", note: "完整动画跟随发言、点名与争论切镜。简洁模式只跟随发言，关闭动画后仍可手动选全桌或人物特写。" },
     { key: "holdMs", label: "发言结束停留", note: "最后一个字显示完，再停留这段时间。", min: 0, max: 10000, step: 500, unit: "秒" },
     { key: "actionMs", label: "行动间隔", min: 0, max: 3000, step: 100, unit: "秒" },
     { key: "fastNight", label: "快速夜晚", note: "省去夜间行动间隔，保留所有决策。" },

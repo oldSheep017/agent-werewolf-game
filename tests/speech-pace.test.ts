@@ -44,6 +44,8 @@ test("连续返回的整段文字依序出字，最后一个字之后才停留�
   };
   session.run();
   assert.deepEqual(seen,["先"]);
+  assert.ok(!("emotion" in session.speechDraft()!));
+  assert.deepEqual(Object.keys(session.speechDraft(true)!.emotion!).sort(),["intensity","mood"]);
   assert.equal(session.game.s.events.some(e=>e.type==="speech"),false);
   await until(()=>!!session.speechDraft()?.eventId);
   assert.deepEqual(seen,["先","先听","先听我","先听我说","先听我说。"]);
@@ -79,4 +81,43 @@ test("发言中切换即时显示，不拆分表情字符，不再发出旧片�
   clock.stop();
   clock.update("迟到的内容");
   assert.deepEqual(seen,["😄","😄你好啊"]);
+});
+
+test("现场配音只使用经校验的完整台词，暂停续播不重生成，等播完再落盘",async t=>{
+  const {session,calls}=speaking();
+  t.after(()=>session.close());
+  session.pace.voice=true;
+  let generated=0;
+  session.narrate=async(person,text)=>{
+    generated++;
+    assert.equal(person,session.game.s.players[0].personaId);
+    assert.equal(text,"先听我说。");
+    return {id:"a".repeat(64),seconds:3};
+  };
+  session.run();
+  await until(()=>!!session.speechDraft()?.audio);
+  const cue=session.speechDraft()!.audio!.cue;
+  session.pause();
+  await until(()=>!!session.pending);
+  assert.equal(session.speechDraft()!.audio!.paused,true);
+  session.run();
+  await until(()=>session.speechDraft()?.audio?.paused===false);
+  session.finishVoice(cue);
+  assert.ok(!session.game.s.events.some(e=>e.type==="speech"));
+  session.finishVoice(session.speechDraft()!.audio!.cue);
+  await until(()=>!!session.speechDraft()?.eventId);
+  assert.equal(calls.length,1);
+  assert.equal(generated,1);
+  assert.equal(session.game.s.events.filter(e=>e.type==="speech").length,1);
+  assert.doesNotMatch(JSON.stringify(session.frames),/aaaaaa{30}/);
+});
+test("配音平台故障保留字幕及原决策，不额外请求推理模型",async t=>{
+  const {session,calls}=speaking();
+  t.after(()=>session.close());
+  session.pace.voice=true;
+  session.narrate=async()=>{throw new Error("连接超时");};
+  await session.step();
+  assert.equal(calls.length,1);
+  assert.equal(session.error,null);
+  assert.equal(session.game.s.events.at(-1)?.text,"先听我说。");
 });

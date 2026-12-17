@@ -1,6 +1,7 @@
 import type { view } from "../../server/engine";
 
 export type View = ReturnType<typeof view> & {
+  stageCue?: number;
   cursor: number;
   frameCount: number;
   running: boolean;
@@ -11,4 +12,4 @@ export type View = ReturnType<typeof view> & {
   chapters?: { key: string; label: string; cursor: number }[];
 };
 
-export type DraftUpdate = {liveId: string; draft: {playerId: string; kind: string; text: string; attempt: number; eventId?: number} | null};
+export type DraftUpdate = {liveId: string; draft: import("../../server/session").SpeechDraft | null};

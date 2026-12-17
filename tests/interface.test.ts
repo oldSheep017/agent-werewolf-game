@@ -24,3 +24,17 @@ test("悬浮提示和通知使用当前主题的同一底色与字色", () => {
     }
   }
 });
+
+test("日夜弹窗按偏好使用完整过渡、简短淡入淡出或立即开合", () => {
+  for (const dark of [true, false]) {
+    const full = theatreTheme(dark);
+    const simple = theatreTheme(dark, "simple");
+    const off = theatreTheme(dark, "off");
+    assert.equal(full.motion.reducedMotion, "system");
+    assert.equal(simple.motion.reducedMotion, "system");
+    assert.equal(off.motion.reducedMotion, "always");
+    assert.deepEqual(full.components?.MuiDialog?.defaultProps?.transitionDuration, { enter: 420, exit: 230 });
+    assert.deepEqual(simple.components?.MuiDialog?.defaultProps?.transitionDuration, { enter: 140, exit: 100 });
+    assert.equal(off.components?.MuiDialog?.defaultProps?.transitionDuration, 0);
+  }
+});

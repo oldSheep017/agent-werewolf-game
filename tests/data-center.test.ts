@@ -175,3 +175,18 @@ test("单人迁移保留未同行的旧识姓名，不创建旧识人物", t => 
   assert.equal(b.engine.history("p5").peerNames?.[savedId],"阿风");
   assert.throws(() => b.engine.getCharacter(savedId), /不存在/);
 });
+
+test("迁移人物时带走独立声音设定和映射，导入旧包不清除已设置声音", t=>{
+  const a=fixture(t), b=fixture(t);
+  a.book.save({id:"p5",voice:"安静克制",revision:0});
+  a.book.bindVoice("p5","bailian","Serena",1);
+  a.book.bindVoice("p1","bailian","Kai",2);
+  const file=a.center.export(["people"],undefined,"p5");
+  assert.deepEqual(file.voiceBindings,{p5:{bailian:"Serena"}});
+  b.restore(file,["people"]);
+  delete file.voiceBindings;
+  Reflect.deleteProperty(file.people![0],"voice");
+  b.restore(file,["people"]);
+  assert.equal(b.book.read().people.find(p=>p.id==="p5")?.voice,"安静克制");
+  assert.equal(b.book.read().voiceBindings?.p5.bailian,"Serena");
+});

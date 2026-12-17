@@ -8,14 +8,20 @@ const songs = {
   night: "The Breathing Void",
 };
 
-export function TheatreMusic({ scene, prefs, update }: Pick<SettingProps, "prefs" | "update"> & { scene: keyof typeof songs }) {
+export function TheatreMusic({ scene, prefs, update, speaking, preparing }: Pick<SettingProps, "prefs" | "update"> & { scene: keyof typeof songs; speaking?:boolean; preparing?:boolean }) {
   const [away, setAway] = useState(() => document.hidden || !document.hasFocus());
   const [blocked, setBlocked] = useState(false);
   const tracks = useRef<HTMLAudioElement[]>([]);
   const lobby = scene === "lobby";
   const moon = prefs.track === "auto" ? scene === "night" : prefs.track === "night";
-  const muted = prefs.muteAway && away;
-  const level = prefs.master * prefs.volume / 10000;
+  const [studio, setStudio] = useState(false);
+  useEffect(() => {
+    const onStudio = (e:Event) => setStudio((e as CustomEvent<boolean>).detail);
+    window.addEventListener("theatre-studio",onStudio);
+    return () => window.removeEventListener("theatre-studio",onStudio);
+  }, []);
+  const muted = studio || (prefs.muteAway && away);
+  const level = prefs.master * prefs.volume / 10000 * (speaking ? .32 : 1);
   useEffect(() => {
     const sync = () => setAway(document.hidden || !document.hasFocus());
     window.addEventListener("blur", sync);
@@ -74,6 +80,10 @@ export function TheatreMusic({ scene, prefs, update }: Pick<SettingProps, "prefs
   }, [level, lobby, moon, muted, prefs.music]);
   if (lobby) return null;
   return <div className="music-controls" role="group" aria-label="背景音乐">
+    <button type="button" className="music-toggle" title="公开发言和遗言按量计费，回放只使用本地缓存"
+      aria-pressed={prefs.voice} onClick={()=>update({voice:!prefs.voice})}>
+      {prefs.voice ? (preparing?"配音中…":"关闭配音") : "开启配音"}
+    </button>
     <button className="music-toggle" aria-pressed={prefs.music} onClick={() => update({ music: !prefs.music })}>
       {prefs.music ? "关闭音乐" : "开启音乐"}
     </button>

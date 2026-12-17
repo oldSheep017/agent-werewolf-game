@@ -1,3 +1,5 @@
+import type { SpeechFile } from "../shared/voices";
+import { stageScenes, shotDuration } from "../shared/stage-scenes";
 import { parseAI, type AISettings } from "../shared/ai-settings";
 import { SpeechClock } from "./speech-clock";
 import { defaultPace, type Pace } from "../shared/pace";
@@ -21,7 +23,10 @@ import {
 import type { AgentSpec } from "../shared/agents";
 import { ContextOverflow, estimateTokens, prepareContext } from "./context-window";
 import { messages, config, demoProvider, modelProvider, type Provider } from "./provider";
-export type SpeechDraft = { playerId: string; kind: string; text: string; attempt: number; eventId?: number };
+import type { Emotion } from "../shared/emotion";
+export type SpeechDraft = {
+  audio?: SpeechFile & {cue:number; paused?:boolean};
+  voiceError?:string; preparing?:boolean; emotion?: Pick<Emotion, "mood" | "intensity">; playerId: string; kind: string; text: string; attempt: number; eventId?: number };
 
 const ACTION_KEYS = new Set([
   "type",
@@ -162,25 +167,73 @@ export class Session {
   private draft: SpeechDraft | null = null;
   private draftSequence = 0;
   onDraftChange: () => void = () => {};
-  speechDraft(god = false) {
-    return this.closed || !this.draft || (!["speak", "lastWords"].includes(this.draft.kind) && !god)
-      ? null : {...this.draft};
+  speechDraft(god = false): SpeechDraft | null {
+    if (this.closed || !this.draft || (!["speak", "lastWords"].includes(this.draft.kind) && !god)) return null;
+    const { emotion, ...visible } = this.draft;
+    return god && emotion ? { ...visible, emotion: { ...emotion } } : visible;
   }
   private clock?: SpeechClock;
   private captionSpeed(task: Task) {
     if (task.kind === "wolfDiscuss" && (!this.pace.showWolfChat || this.pace.fastNight)) return 0;
     return this.pace.captionSpeed ?? 0;
   }
-  private startCaption(task: Task, attempt: number, prefix = "") {
+  private startCaption(task: Task, attempt: number, prefix = "", emotion = this.game.packet(task).emotion) {
     this.clock?.stop();
     this.clock = new SpeechClock(() => this.captionSpeed(task), text => {
-      this.draft = { playerId: task.playerId, kind: task.kind, text, attempt };
+      this.draft = { playerId: task.playerId, kind: task.kind, text, attempt,
+        emotion: emotion && { mood: emotion.mood, intensity: emotion.intensity } };
       this.onDraftChange();
     }, prefix);
     return this.clock;
   }
+  // Only a validated public line can reach the speech provider. No game packet leaves here.
+  narrate?: (personaId:string,text:string)=>Promise<SpeechFile|null>;
+  private voiceWait?: {cue:number;finish:()=>void};
+  finishVoice(cue:unknown) {
+    if(this.voiceWait?.cue===cue) this.voiceWait?.finish();
+  }
+  private spoken(task:Task) {
+    return this.pace.voice && this.narrate && (task.kind==="speak" || task.kind==="lastWords");
+  }
+  private async speak(task:Task,text:string) {
+    const prior=this.draft?.audio;
+    const cue=++this.draftSequence;
+    const personaId=this.game.s.players.find(p=>p.id===task.playerId)?.personaId;
+    const base={playerId:task.playerId,kind:task.kind,attempt:cue};
+    let audio:SpeechFile|null;
+    try {
+      if(!personaId) throw new Error("缺少人物编号，已切换为字幕。");
+      if(!prior) {
+        this.draft={...base,text:"",preparing:true};
+        this.onDraftChange();
+      }
+      audio=prior ?? await this.narrate!(personaId,text);
+      if(!audio) return false;
+    } catch(error) {
+      if(!this.closed && !this.hold) {
+        this.draft={...base,text:"",voiceError:error instanceof Error?error.message:"配音失败，已切换为字幕。"};
+        this.onDraftChange();
+      }
+      return false;
+    }
+    if(this.closed || !this.pace.voice) return false;
+    this.draft={...base,text,audio:{cue,id:audio.id,seconds:audio.seconds,paused:this.hold}};
+    if(this.hold){this.onDraftChange();return true;}
+    await new Promise<void>(resolve=>{
+      const finish=()=>{
+        clearTimeout(timer);
+        this.voiceWait=undefined;
+        resolve();
+      };
+      const timer=setTimeout(finish,Math.ceil(audio.seconds*1000)+3500);
+      this.voiceWait={cue,finish};
+      this.onDraftChange();
+    });
+    return true;
+  }
   private async present(task: Task, action: Action) {
-    if (action.text && this.captionSpeed(task) && !this.hold) {
+    const voiced=!!(action.text && this.spoken(task) && !this.hold && await this.speak(task,action.text));
+    if (!voiced && action.text && this.captionSpeed(task) && !this.hold && !this.closed) {
       const clock = this.clock ?? this.startCaption(task, ++this.draftSequence, this.draft?.text);
       await clock.finish(action.text);
     }
@@ -194,7 +247,7 @@ export class Session {
     }
     this.game.apply(action);
     this.commit();
-    if (this.running && this.draft && action.text && this.captionSpeed(task)) {
+    if (this.running && this.draft && action.text && (voiced || this.captionSpeed(task))) {
       this.draft.eventId = this.game.s.events.at(-1)?.id;
       this.onDraftChange();
     } else this.clearDraft();
@@ -298,10 +351,39 @@ export class Session {
                   : "当前玩家请求失败或行动格式不合法，已暂停。可重试，详情见上帝视角。",
       liveId: this.game.s.id,
       chapters: replayChapters(this.frames),
+      ...(cursor === undefined && this.show && {stageCue:this.show.id}),
       speechDraft: cursor === undefined ? this.speechDraft(god) : null,
     };
   }
+  // Never persist presentation state or wait indefinitely for a browser.
+  private show?: { id: number; finish: () => void };
+  finishShow(id: unknown) {
+    if (this.show && this.show.id === id) this.show.finish();
+  }
+  private playEvents(before: number) {
+    if (this.closed || this.hold || !this.pace.scenes || this.pace.scenes === "off") return;
+    const s = this.game.s;
+    const list = stageScenes(s.events.slice(before), s.players.length);
+    if (!list.length) return;
+    const timeout = list.reduce((total, scene) => total + shotDuration(scene, this.pace.scenes === "simple", true, s.sheriff), 1800);
+    return new Promise<void>(resolve => {
+      const finish = () => {
+        clearTimeout(timer);
+        this.show = undefined;
+        resolve();
+      };
+      const timer = setTimeout(finish, timeout);
+      this.show = { id:list[0].id, finish };
+      this.onDraftChange();
+    });
+  }
   pause() {
+    if(this.draft?.audio) {
+      this.draft.audio.paused=true;
+      this.onDraftChange();
+    }
+    this.voiceWait?.finish();
+    this.show?.finish();
     this.clock?.stop();
     this.clock = undefined;
     this.hold = true;
@@ -318,11 +400,14 @@ export class Session {
   async step() {
     if (this.inFlight || this.stepping || this.running)
       throw new Error("请先暂停并等待当前请求完成");
+    this.show?.finish();
+    const before = this.game.s.events.length;
     this.stepping = true;
     this.hold = false;
     this.error = null;
     try {
       await this.advance();
+      void this.playEvents(before);
     } finally {
       this.stepping = false;
       this.persist(this);
@@ -332,6 +417,7 @@ export class Session {
     if (this.closed || this.game.s.result || this.running) return;
     this.error = null;
     this.hold = false;
+    this.show?.finish();
     this.running = true;
     if (this.inFlight || this.pumpActive) {
       this.resumeAfterFlight = true;
@@ -348,6 +434,7 @@ export class Session {
         const before = this.game.s.events.length;
         const night = this.game.s.stage === "night";
         await this.advance();
+        if (this.running) await this.playEvents(before);
         // Reading time is separate from the delay between actions.
         const last = this.game.s.events.at(-1)?.type;
         if (this.running && this.game.s.events.length > before &&
@@ -679,7 +766,7 @@ export class Session {
         this.clearDraft();
         const draftSequence = ++this.draftSequence;
         const caption = ["speak", "lastWords", "wolfDiscuss"].includes(task.kind)
-          ? this.startCaption(task, draftSequence) : undefined;
+          ? this.startCaption(task, draftSequence, "", packet.emotion) : undefined;
         const started = Date.now();
         let action: unknown;
         let outputError: string | undefined;
@@ -688,6 +775,7 @@ export class Session {
             this.provider ?? (s.mode === "demo" ? demoProvider : modelProvider)
           )(audit.packet, this.abort.signal, correction, agent, text => {
             if (this.closed || draftSequence !== this.draftSequence || this.hold) return;
+            if (this.spoken(task)) return;
             caption?.update([...text].slice(0, MAX_SPEECH_CHARS).join(""));
           }, this.ai, audit.context?.reserved);
           if (this.closed) return;
@@ -784,7 +872,7 @@ export class Session {
         }
         audit.response = action as Action;
         s.audits.push(audit);
-        if (caption && this.captionSpeed(task) && !this.hold) {
+        if (caption && (this.captionSpeed(task) || this.spoken(task)) && !this.hold) {
           // Save the validated reply before waiting for the viewer. Restoring it
           // must not charge another request or reveal a duplicate replay frame.
           this.frames.push(s);
@@ -796,7 +884,7 @@ export class Session {
       }
     } finally {
       this.draftSequence++;
-      if (!this.draft?.eventId && !(this.pending && this.captionSpeed(task))) this.clearDraft();
+      if (!this.draft?.eventId && !(this.pending && (this.captionSpeed(task) || this.draft?.audio))) this.clearDraft();
       this.inFlight = false;
       this.persist(this);
       if (this.resumeAfterFlight && this.running && !this.pumpActive) {

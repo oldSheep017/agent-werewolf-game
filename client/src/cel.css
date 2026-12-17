@@ -212,6 +212,15 @@
   min-height:40px; gap:8px; color:inherit; font:inherit; letter-spacing:inherit;
   white-space:nowrap; cursor:pointer; border-radius:8px; padding:0;
 }
+.cinema .theatre-wordmark {
+  display:block; width:clamp(138px,12vw,162px); height:auto;
+}
+.cinema.is-night .theatre-wordmark {
+  --rim:drop-shadow(0 0 .8px #fff0c6) drop-shadow(0 0 .6px #fff0c6);
+  filter:var(--rim);
+}
+.cinema .back-to-lobby:hover:enabled .theatre-wordmark { filter:var(--rim, drop-shadow(0 1px 3px #cc8e483d)) brightness(1.09); }
+.cinema .back-to-lobby:focus-visible { outline:2px solid var(--key-focus); outline-offset:2px; }
 .cinema .back-to-lobby small {
   color:var(--soft-ink); font:500 12px/1.5 var(--font-ui); letter-spacing:.04em;
   border-left:1px solid var(--edge); padding-left:10px; margin-left:3px;
@@ -222,10 +231,10 @@
   position:fixed; top:12px; left:16px; z-index:60; padding:0 12px;
   color:var(--ink); background:var(--paper); border:1px solid var(--edge);
 }
-.cinema > .back-to-lobby span { display:none; }
+.cinema > .back-to-lobby .theatre-wordmark { width:84px; }
 @media(max-width:600px) {
-  .cinema .film-header .back-to-lobby span { display:none; }
-  .cinema .back-to-lobby small { border:none; margin:0; padding:0; color:inherit; font-size:14px; }
+  .cinema .film-header .theatre-wordmark { width:clamp(108px,32vw,132px); }
+  .cinema .back-to-lobby small { display:none; }
 }
 
 .lobby-art > .lobby-atmosphere {

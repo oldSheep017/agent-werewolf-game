@@ -53,6 +53,8 @@ export class DataCenter {
     };
     if (sections.includes("people")) {
       data.people = chosen.map(profile);
+      const map=this.book.read().voiceBindings;
+      data.voiceBindings=Object.fromEntries(chosen.filter(p=>map?.[p.id]).map(p=>[p.id,map![p.id]]));
       for (const c of chosen) { image(c.portrait); addArt(data,c); }
     }
     if (sections.includes("history")) {
@@ -82,6 +84,7 @@ export class DataCenter {
     const cast = new Map(state.people.map(c => [c.id,c]));
     if (sections.includes("people")) {
       check(Array.isArray(data.people));
+      const voiceBindings={...this.book.read().voiceBindings};
       const seen = new Set<string>();
       let replaced = 0;
       for (const raw of data.people) {
@@ -90,12 +93,20 @@ export class DataCenter {
         seen.add(c.id);
         if (cast.has(c.id)) replaced++;
         if (imageKey.test(c.portrait)) placeImage(data,c.portrait,changes);
+        const bindings=data.voiceBindings?.[c.id];
+        if(bindings!==undefined){
+          check(bindings && typeof bindings==="object" && !Array.isArray(bindings) &&
+            Object.keys(bindings).length<=32 && Object.entries(bindings).every(([key,value])=>
+            /^[a-z][a-z0-9_-]{0,39}$/.test(key) && typeof value==="string" && /^[a-zA-Z0-9 _.:-]{1,100}$/.test(value)), "音色映射无效");
+          voiceBindings[c.id]={...voiceBindings[c.id],...bindings};
+        }
+        if(raw.voice===undefined && cast.has(c.id)) c.voice=cast.get(c.id)!.voice;
         cast.set(c.id,c);
       }
       const people = [...cast.values()];
       check(new Set(people.map(p => p.name)).size === people.length &&
         !people.some(p => originalCast.some(c => c.id !== p.id && c.name === p.name)), "存在同名不同人物，请先改名");
-      changes.set(".characters",JSON.stringify({people,revision:this.book.read().revision+1}));
+      changes.set(".characters",JSON.stringify({people,voiceBindings,revision:this.book.read().revision+1}));
       notes.push("人物 " + seen.size + " 位，覆盖同编号 " + replaced + " 位");
     }
     if (sections.includes("history")) {

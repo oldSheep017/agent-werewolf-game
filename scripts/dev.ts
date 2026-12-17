@@ -40,6 +40,7 @@ const server = createServer(async (req, res) => {
           ".js": "text/javascript",
           ".css": "text/css",
           ".svg": "image/svg+xml",
+          ".ico": "image/x-icon",
           ".png": "image/png",
           ".webp": "image/webp",
           ".wav": "audio/wav",

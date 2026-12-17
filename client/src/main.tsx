@@ -4,6 +4,9 @@ import { PlayerProfile } from "./PlayerProfile";
 import { agentLabel, seatMentions } from "./Avatar";
 import { TableSeats, SEAT_POSITIONS } from "./TableSeats";
 import { Monologues } from "./Monologues";
+import { useCharacterSpeech, cachedSpeech, observeMute } from "./useCharacterSpeech";
+import { speechUrl } from "../../shared/voices";
+import { PlaybackClock } from "./playback-clock";
 import { letterDelay } from "../../shared/pace";
 import { SpeechCaption } from "./SpeechCaption";
 import { stageStyle, nightTheme } from "./stage-theme";
@@ -16,12 +19,16 @@ import "@fontsource/zcool-xiaowei/chinese-simplified-400.css";
 import type { Role, Event } from "../../server/engine";
 import { ROLE_NAMES as roles, rosterFor } from "../../shared/boards";
 import { naturalSeats } from "./viewpoint";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { StageShow, useStageShow } from "./StageShow";
+import "./stage-show.css";
+import "./animated-bust.css";
+import { publicAffect } from "./performance";
 import { VoteFlow } from "./VoteFlow";
 import { ThemeProvider } from "@mui/material/styles";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
+import { TheatreDialog, useExitContent } from "./TheatreDialog";
 import IconButton from "@mui/material/IconButton";
 import { ArchivePanel, type RecordItem } from "./Recovery";
 import type { RecoveryPlan } from "../../shared/recovery";
@@ -39,7 +46,7 @@ import { playBombSting } from "./bomb-sting";
 import { TheatreMusic } from "./TheatreMusic";
 import { AssessmentTimeline } from "./Assessments";
 import { PostgameAnalysisReport } from "./PostgameAnalysis";
-import { Emphasized, mentionedIds } from "./speech-mark";
+import { Emphasized, mentionedIds, type MentionProps } from "./speech-mark";
 import type { PostgameAnalysis } from "../../server/analysis";
 import type { VoiceReview } from "../../server/review-voices";
 import "./theatre-theme.css";
@@ -71,6 +78,8 @@ import "./lobby-theme.css";
 import { DataCenter } from "./DataCenter";
 import "./interface.css";
 import "./game-controls.css";
+import "./director.css";
+import { Director } from "./Director";
 import "./monologues.css";
 import { SettingsCenter, type SettingProps } from "./SettingsCenter";
 import { parseAI } from "../../shared/ai-settings";
@@ -375,22 +384,21 @@ function Wolf({ size = 40 }: { size?: number }) {
   );
 }
 function StageNotice({ message, close }: { message: string; close: () => void }) {
+  const content = useExitContent(message);
   return <Snackbar open={!!message} autoHideDuration={6500}
     onClose={(_, reason) => { if (reason !== "clickaway") close(); }}
     anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-    <Alert severity="info" onClose={close}>{message}</Alert>
+    <Alert severity="info" onClose={close}>{content}</Alert>
   </Snackbar>;
 }
 
-function NewGameConfirm({ dark, confirm, cancel }: { dark: boolean; confirm: () => void; cancel: () => void }) {
-  return <Dialog open onClose={cancel} aria-label="确认开启新局"
-    slotProps={{ paper: { style: stageStyle, className: "theatre-dialog" + (dark ? " is-night" : "") } }}>
-    <DialogContent className="dialog-body archive-panel">
+function NewGameConfirm({ open, dark, confirm, cancel }: { open: boolean; dark: boolean; confirm: () => void; cancel: () => void }) {
+  return <TheatreDialog open={open} onDismiss={cancel} night={dark} aria-label="确认开启新局"
+    bodyClass="archive-panel">
       <h2>确认开启新局？</h2>
       <p>当前现场会被替换，尚未返回的请求将取消。已保存的进度可以从本机档案恢复。</p>
       <footer><button onClick={cancel}>取消</button><button className="resume-primary" onClick={confirm}>开启新局</button></footer>
-    </DialogContent>
-  </Dialog>;
+  </TheatreDialog>;
 }
 
 function Lobby({
@@ -402,7 +410,7 @@ function Lobby({
   onSetup,
   busy,
   notice,
-  modal,
+  modal: activeModal,
   records,
   onModal,
   onStart,
@@ -430,11 +438,11 @@ function Lobby({
   onResume: (plan: RecoveryPlan, changes: Record<string, string>) => Promise<void>;
   onNotice: (text: string) => void;
 }) {
+  const modal = useExitContent(activeModal);
   const dark = nightTheme(settings.prefs.theme, "lobby");
   const { size, board } = setup;
   const roster = rosterFor(size, board);
   return (
-    <ThemeProvider theme={theatreTheme(dark)}>
       <div className={dark ? "app is-night" : "app is-day"} style={stageStyle}>
         <main className="lobby">
           <LobbyAtmosphere motion={settings.prefs.motion} daylight={!dark} />
@@ -476,81 +484,71 @@ function Lobby({
           </nav>
         </main>
         <StageNotice message={notice} close={() => onNotice("")} />
-        <Dialog
-          open={modal === "data" || modal === "settings" || modal === "setup" || modal === "characters" || modal === "rules" || modal === "identities" || modal === "config" || modal === "archive"}
-          onClose={() => { if (!busy) onModal(null); }}
+        <TheatreDialog
+          open={!!activeModal && (modal === "data" || modal === "settings" || modal === "setup" || modal === "characters" || modal === "rules" || modal === "identities" || modal === "config" || modal === "archive")}
+          onDismiss={() => onModal(null)} night={dark} busy={busy}
           fullWidth
           maxWidth={false}
           aria-label={modal === "data" ? "数据管理中心" : modal === "settings" ? "全局设置" : modal === "setup" ? "对局配置中心" : modal === "characters" ? "人物志" : modal === "rules" ? "完整游戏规则" : modal === "identities" ? "身份图鉴" : modal === "archive" ? "本机档案" : "模型接入"}
-          slotProps={{
-            paper: {
-              style: stageStyle,
-              className: "theatre-dialog lobby-dialog" + (dark ? " is-night" : "") + (modal === "data" ? " data-dialog" : modal === "settings" ? " settings-dialog" : "") + (modal === "characters" ? " character-dialog" : ""),
-              sx: { width: modal === "data" ? 1040 : modal === "settings" ? 850 : modal === "setup" ? 940 : modal === "characters" ? 970 : modal === "rules" || modal === "identities" ? 820 : 620, maxWidth: "calc(100% - 32px)" },
-            },
-          }}
+          panelClass={"lobby-dialog" + (modal === "data" ? " data-dialog" : modal === "settings" ? " settings-dialog" : "") + (modal === "characters" ? " character-dialog" : "")}
+          width={modal === "data" ? 1040 : modal === "settings" ? 850 : modal === "setup" ? 940 : modal === "characters" ? 970 : modal === "rules" || modal === "identities" ? 820 : 620}
+          pageKey={modal}
         >
-          <IconButton className="dialog-close" disabled={busy} aria-label="关闭" onClick={() => onModal(null)}>
-            <Icon name="close" />
-          </IconButton>
-          <DialogContent className="dialog-body">
-            {modal === "data" && <DataCenter {...settings} onConfig={onConfig} onModels={() => onModal("config")} />}
-            {modal === "settings" && <SettingsCenter {...settings} onArchive={onOpenArchive} onData={() => onModal("data")} onModels={() => onModal("config")} onRules={() => onModal("rules")} />}
-            {modal === "setup" && <MatchSetup initial={setup} config={config} busy={busy} onApply={onSetup} />}
-            {modal === "characters" && <CharacterGallery />}
-            {modal === "rules" && (
-              <>
-                <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
-                <h2>一张圆桌，{size} 个秘密。</h2>
-                <p className="modal-intro">本剧场使用自定义 {size} 人规则，由程序裁判执行。</p>
-                <RulesQuickStart />
-                <div className="role-roster">
-                  {roster.map((r) => (
-                    <span key={r.name}>
-                      {r.name} <b>× {r.count}</b>
-                    </span>
-                  ))}
-                </div>
-                <Button variant="text" onClick={() => onModal("identities")} sx={{ mt: 1, mb: 2 }}>
-                  查看身份图鉴
-                </Button>
-                <div className="rules-list">
-                  {config?.rules.map(([title, text], i) => (
-                    <article key={title}>
-                      <span>{String(i + 1).padStart(2, "0")}</span>
-                      <div>
-                        <h3>{title}</h3>
-                        <p>{text}</p>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-                <Button variant="contained" fullWidth onClick={() => onModal(null)} sx={{ mt: 3, minHeight: 48 }}>
-                  知道了
-                </Button>
-              </>
-            )}
-            {modal === "identities" && (
-              <>
-                <span className="eyebrow">月下疑局　/　角色手册</span>
-                <h2>身份图鉴</h2>
-                <p className="modal-intro">本局启用的身份见下方席位数量；实际玩家身份会在终局揭晓。</p>
-                <RoleGallery
-                  counts={Object.fromEntries(roster.map((r) => [r.role, r.count]))}
-                />
-                <Button variant="text" onClick={() => onModal("rules")} sx={{ mt: 2 }}>
-                  返回游戏规则
-                </Button>
-              </>
-            )}
-            {modal === "config" && !config && <p role="status">正在读取模型配置，请确认本机服务已启动。</p>}
-            {modal === "config" && config && <ModelConnections config={config} onChange={onConfig} />}
-            {modal === "archive" && <ArchivePanel records={records} results={results} busy={busy}
-              onReplay={onOpenRecord} onResume={onResume} onConfig={() => onModal("config")} />}
-          </DialogContent>
-        </Dialog>
+          {modal === "data" && <DataCenter {...settings} onConfig={onConfig} onModels={() => onModal("config")} />}
+          {modal === "settings" && <SettingsCenter {...settings} onArchive={onOpenArchive} onData={() => onModal("data")} onModels={() => onModal("config")} onRules={() => onModal("rules")} />}
+          {modal === "setup" && <MatchSetup initial={setup} config={config} busy={busy} onApply={onSetup} />}
+          {modal === "characters" && <CharacterGallery />}
+          {modal === "rules" && (
+            <>
+              <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
+              <h2>一张圆桌，{size} 个秘密。</h2>
+              <p className="modal-intro">本剧场使用自定义 {size} 人规则，由程序裁判执行。</p>
+              <RulesQuickStart />
+              <div className="role-roster">
+                {roster.map((r) => (
+                  <span key={r.name}>
+                    {r.name} <b>× {r.count}</b>
+                  </span>
+                ))}
+              </div>
+              <Button variant="text" onClick={() => onModal("identities")} sx={{ mt: 1, mb: 2 }}>
+                查看身份图鉴
+              </Button>
+              <div className="rules-list">
+                {config?.rules.map(([title, text], i) => (
+                  <article key={title}>
+                    <span>{String(i + 1).padStart(2, "0")}</span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{text}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <Button variant="contained" fullWidth onClick={() => onModal(null)} sx={{ mt: 3, minHeight: 48 }}>
+                知道了
+              </Button>
+            </>
+          )}
+          {modal === "identities" && (
+            <>
+              <span className="eyebrow">月下疑局　/　角色手册</span>
+              <h2>身份图鉴</h2>
+              <p className="modal-intro">本局启用的身份见下方席位数量；实际玩家身份会在终局揭晓。</p>
+              <RoleGallery
+                counts={Object.fromEntries(roster.map((r) => [r.role, r.count]))}
+              />
+              <Button variant="text" onClick={() => onModal("rules")} sx={{ mt: 2 }}>
+                返回游戏规则
+              </Button>
+            </>
+          )}
+          {modal === "config" && !config && <p role="status">正在读取模型配置，请确认本机服务已启动。</p>}
+          {modal === "config" && config && <ModelConnections config={config} onChange={onConfig} />}
+          {modal === "archive" && <ArchivePanel records={records} results={results} busy={busy}
+            onReplay={onOpenRecord} onResume={onResume} onConfig={() => onModal("config")} />}
+        </TheatreDialog>
       </div>
-    </ThemeProvider>
   );
 }
 function App() {
@@ -630,7 +628,8 @@ function App() {
     bootGen = useRef(0);
   context.current = `${god}:${cursor}:${recordId}`;
   const dark = nightTheme(prefs.theme, entered && v ? v.stage : "lobby");
-  const muiTheme = useMemo(() => theatreTheme(dark), [dark]);
+  const muiTheme = useMemo(() => theatreTheme(dark, prefs.motion), [dark, prefs.motion]);
+  const dialogPage = useExitContent(modal);
   function enterDefaults() {
     setGod(prefs.god);
     setTab("record");
@@ -642,16 +641,19 @@ function App() {
     try { localStorage.setItem(lastGameKey, v.id); } catch { /* Storage is optional. */ }
   }, [v?.id, v?.liveId, recordId]);
   // Joining an existing session must not overwrite its timing with this viewer's defaults.
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
+  const motion = prefs.motion === "off" ? "off" : reduceMotion || prefs.motion === "simple" ? "simple" : "full";
   const pace = useMemo(() => ({
+    scenes: motion, voice:prefs.voice,
     holdMs: prefs.holdMs, actionMs: prefs.actionMs, fastNight: prefs.fastNight,
     captionSpeed: prefs.stream && prefs.motion !== "off" ? Number(prefs.speed) : 0,
     showWolfChat: god && prefs.stream,
-  }), [prefs.holdMs, prefs.actionMs, prefs.fastNight, prefs.stream, prefs.motion, prefs.speed, god]);
+  }), [prefs.voice, prefs.holdMs, prefs.actionMs, prefs.fastNight, prefs.stream, prefs.motion, prefs.speed, god, motion]);
   const previousPace = useRef(pace);
   useEffect(() => {
     const changed = previousPace.current !== pace;
     previousPace.current = pace;
-    if (!changed || !v?.running || recordId || v.id !== v.liveId) return;
+    if (!changed || !v || (!v.running && !v.inFlight) || recordId || v.id !== v.liveId) return;
     const timer = setTimeout(() => {
       void api("pace", { id: v.id, pace }).catch(e => setNotice(e.message));
     }, 180);
@@ -740,7 +742,7 @@ function App() {
   }, []);
   useEffect(() => {
     setLiveDraft(null);
-    if (!prefs.stream || cursor !== null || recordId || !v || v.id !== v.liveId) return;
+    if ((!prefs.stream && !prefs.voice) || !entered || cursor !== null || recordId || !v || v.id !== v.liveId) return;
     const key = context.current, gameId = v.id;
     const source = new EventSource("/api/speech-stream?god=" + god);
     source.onmessage = event => {
@@ -749,11 +751,12 @@ function App() {
         const update = JSON.parse(event.data) as DraftUpdate;
         if (update.liveId !== gameId) { setLiveDraft(null); return; }
         setLiveDraft(update);
+        if(update.draft?.voiceError) setNotice(update.draft.voiceError);
         if (!update.draft || update.draft.eventId) void refresh();
       } catch { /* Ignore malformed transport events, never game actions. */ }
     };
     return () => source.close();
-  }, [god, cursor, recordId, v?.id, prefs.stream]);
+  }, [god, cursor, recordId, v?.id, prefs.stream,prefs.voice,entered]);
   useEffect(() => {
     if (!entered) return;
     void refresh();
@@ -764,24 +767,59 @@ function App() {
     if (prefs.scroll && cursor === null && !recordId && logRef.current)
       logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [v?.events.length, tab, prefs.scroll, logOpen]);
+  const replay = cursor !== null || !!recordId;
+  const voiceDraft=entered && !replay && v?.id===liveDraft?.liveId ? liveDraft?.draft??null : null;
+  const spoken=useCharacterSpeech(v?.id,voiceDraft,prefs,setNotice);
+  const { show, done: endShow } = useStageShow(v, replay, playing, motion, entered);
   const replayEvent = v?.events.at(-1);
+  const replayText = replay && replayEvent && ["speech", "lastWords"].includes(replayEvent.type)
+    ? replayEvent.text : "";
+  const clock = useMemo(() => new PlaybackClock(replayText), [replay, v?.id, v?.cursor, replayEvent?.id, replayText]);
+  const advancing = replay && playing && !modal && !show && cursor !== null && cursor === v?.cursor;
   const lastRead = useRef("");
+  const replayPersona=v?.players.find(p=>p.id===replayEvent?.playerId)?.personaId;
+  const replayAudio=useRef<HTMLAudioElement|null>(null);
+  const [replaySpeaking,setReplaySpeaking]=useState(false);
+  useEffect(()=>{
+    const sound=replayAudio.current??=new Audio();
+    sound.volume=prefs.voiceVolume*prefs.master/10000;
+    return observeMute(sound,prefs.muteAway);
+  },[prefs.voiceVolume,prefs.master,prefs.muteAway]);
   useEffect(() => {
-    if (!playing || !v || cursor === null || cursor !== v.cursor) return;
+    if (!replay || (!playing && cursor !== v?.cursor)) lastRead.current = "";
+    if (!advancing || !v || cursor === null) return;
+
     const marker = v.id + ":" + replayEvent?.id;
-    // Several private frames can share the same last public speech.
-    const reading = replayEvent && marker !== lastRead.current &&
-      ["speech", "lastWords"].includes(replayEvent.type)
-      ? [...replayEvent.text].reduce((time, char) => time + letterDelay(char, 1), prefs.holdMs)
+    // Private frames can repeat the last public speech. Don't animate it twice.
+    const reading = replayText && marker !== lastRead.current
+      ? [...replayText].reduce((time, char) => time + letterDelay(char, 1), prefs.holdMs)
       : 0;
-    const timer = setTimeout(() => {
-      lastRead.current = marker;
-      const next = Math.min(cursor + 1, v.frameCount - 1);
-      if (next >= v.frameCount - 1) setPlaying(false);
-      setCursor(next);
-    }, Math.max(950, reading) / Number(prefs.replay));
-    return () => clearTimeout(timer);
-  }, [playing, cursor, v?.cursor, v?.id, v?.frameCount, replayEvent?.id, replayEvent?.text, prefs.replay, prefs.holdMs]);
+    const next = cursor + 1;
+    const controller=new AbortController();
+    const rate=Number(prefs.replay);
+    let stop:(()=>void)|undefined;
+    const advance=()=>{
+      lastRead.current=marker;
+      if(next>=v.frameCount) setPlaying(false);
+      else setCursor(next);
+    };
+    const sound=replayAudio.current!;
+    async function play() {
+      const take=reading && prefs.voice && replayPersona ?
+        await cachedSpeech(replayPersona,replayText,controller.signal).catch(()=>null):null;
+      if(controller.signal.aborted) return;
+      if(take && clock.time()/1000<take.seconds) {
+        sound.src=speechUrl(take.id);
+        sound.currentTime=clock.time()/1000;
+        sound.playbackRate=rate;
+        sound.onended=()=>setReplaySpeaking(false);
+        void sound.play().then(()=>{if(!controller.signal.aborted)setReplaySpeaking(true);}).catch(()=>{});
+      }
+      stop=clock.play(rate,Math.max(950,reading,take?take.seconds*1000+prefs.holdMs:0),advance);
+    }
+    void play();
+    return ()=>{controller.abort();stop?.();sound.onended=null;sound.pause();setReplaySpeaking(false);};
+  }, [clock, prefs.voice, replayPersona, advancing, replay, playing, cursor, v?.cursor, v?.id, v?.frameCount, replayEvent?.id, replayText, prefs.replay, prefs.holdMs]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(""), 6500);
@@ -790,12 +828,11 @@ function App() {
   useEffect(() => {
     if (!immersive) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setImmersive(false);
+      if (e.key === "Escape" && !modal && !show && !e.defaultPrevented) setImmersive(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [immersive]);
-  const replay = cursor !== null || !!recordId;
+  }, [immersive, modal, show]);
   function changeView(next: boolean) {
     setGod(next);
     if (!next) {
@@ -950,8 +987,8 @@ function App() {
     if (prefs.confirmNew && (entered || hasLive)) setProposed({ setup: next, autoStart });
     else void newGame(next, autoStart);
   }
-  const confirmation = proposed && <NewGameConfirm dark={dark} cancel={() => setProposed(null)}
-    confirm={() => { setProposed(null); void newGame(proposed.setup, proposed.autoStart); }} />;
+  const confirmation = <NewGameConfirm open={!!proposed} dark={dark} cancel={() => setProposed(null)}
+    confirm={() => { if (proposed) { setProposed(null); void newGame(proposed.setup, proposed.autoStart); } }} />;
   async function newGame(next: Setup, autoStart: boolean) {
     if (busy || (next.mode === "model" && !config?.ready)) return;
     bootGen.current++;
@@ -1015,13 +1052,14 @@ function App() {
   }, [modal, analysis?.gameId, analysis?.voices?.status]);
   const priorStage = useRef<{ id: string; finished: boolean } | null>(null);
   useEffect(() => {
+    if (show || v?.stageCue !== undefined) return;
     const previous = priorStage.current;
     priorStage.current = v && !replay ? { id: v.id, finished: v.stage === "finished" } : null;
     if (prefs.review && v && !replay && v.stage === "finished" && previous?.id === v.id && !previous.finished) {
       setImmersive(false);
       void openAnalysis();
     }
-  }, [v?.id, v?.stage, replay]);
+  }, [v?.id, v?.stage, replay, show, v?.stageCue]);
   useEffect(() => {
     setHeldSpeech(null);
     const speech = v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1);
@@ -1057,7 +1095,7 @@ function App() {
         </div>
       );
     return (
-      <>{confirmation}<TheatreMusic scene="lobby" prefs={prefs} update={update} /><Lobby
+      <ThemeProvider theme={muiTheme}>{confirmation}<TheatreMusic scene="lobby" prefs={prefs} update={update} /><Lobby
         settings={settings}
         onConfig={updateConfig}
         config={config}
@@ -1075,7 +1113,7 @@ function App() {
         onOpenRecord={openReplay}
         onResume={resumeGame}
         onNotice={setNotice}
-      /></>
+      /></ThemeProvider>
     );
   }
   if (!v)
@@ -1118,10 +1156,11 @@ function App() {
     });
     return groups;
   }, []);
-  const draft = prefs.stream && !replay && !seeking && liveDraft?.liveId === v.id &&
+  const draft = (prefs.stream || (prefs.voice && voiceDraft?.audio)) && !replay && !seeking && liveDraft?.liveId === v.id &&
     (god || ["speak", "lastWords"].includes(liveDraft.draft?.kind ?? "")) ? liveDraft.draft : null;
-  const replaySpeech = replay && ["speech", "lastWords"].includes(v.events.at(-1)?.type ?? "") ? v.events.at(-1) : null;
-  const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.text, live: !draft.eventId, kind: draft.kind, previous: !!draft.eventId} :
+  const repeated = replay && lastRead.current === v.id + ":" + replayEvent?.id;
+  const replaySpeech = replayText && !repeated ? replayEvent : null;
+  const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.audio ? spoken.text : draft.text, live: !draft.eventId && !draft.audio?.paused, kind: draft.kind, previous: !!draft.eventId} :
     replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false, kind: replaySpeech.type, previous: false} :
     !replay && (v.stage === "day" || v.stage === "tie") && heldSpeech?.gameId === v.id ? {...heldSpeech, live: false, previous: true} : null;
   const lineEventId = replay ? replaySpeech?.id : draft?.eventId ?? heldSpeech?.eventId;
@@ -1135,6 +1174,7 @@ function App() {
     setSelected(id);
     setModal("player");
   }
+  const mentionProps = { seats: mentions, onSelect: openPlayer };
   const selectedPlayer = v.players.find((p) => p.id === selected);
   const runoffIds = runoffVoteIds(v.events, v.stage);
   const status = replay
@@ -1190,8 +1230,8 @@ function App() {
         : "上一段发言"
     : groupVote
       ? v.taskKind === "sheriffVote"
-        ? "警长票一起揭晓"
-        : "全部选票一起揭晓"
+        ? "投票结束后公布竞选结果"
+        : motion === "off" ? "全部选票一起揭晓" : "收齐选票后逐张揭晓"
       : active
         ? (tasks[v.taskKind ?? ""] ?? "等待行动")
         : v.sheriffStage
@@ -1211,7 +1251,9 @@ function App() {
   const lobbyButton = (
     <button type="button" className="back-to-lobby" title="回到大厅" aria-label="回到大厅"
       disabled={busy || analysisLoading} onClick={backToLobby}>
-      <Icon name="moon" size={23} /><span>月下疑局</span><small>回到大厅</small>
+      <img className="theatre-wordmark" src="/icons/moon-wolf-title.webp" width="570" height="199"
+        alt="月下疑局" draggable={false} />
+      <small>回到大厅</small>
     </button>
   );
   const played = cursor ?? v.cursor;
@@ -1229,6 +1271,8 @@ function App() {
     <ThemeProvider theme={muiTheme}>
     {confirmation}
     <div style={stageStyle} data-scene={scene} className={"app cinema " + (dark ? "is-night" : "is-day") + (immersive ? " is-immersive" : "") + (ended ? " is-finished" : "")}>
+      {show && show.game === v.id && <StageShow key={v.id + ":" + show.cursor} show={show}
+        v={v} god={god} directed={prefs.director} simple={motion === "simple"} rate={replay ? Number(prefs.replay) : 1} done={endShow} />}
       {immersive && lobbyButton}
       {immersive && (
         <button className="immersive-exit" onClick={() => setImmersive(false)} aria-label="退出沉浸观战">
@@ -1312,7 +1356,7 @@ function App() {
               <span className="nav-label">全局设置</span>
             </Button>
           </nav>
-          <TheatreMusic scene={night ? "night" : "day"} prefs={prefs} update={update} />
+          <TheatreMusic speaking={spoken.speaking || replaySpeaking} preparing={voiceDraft?.preparing} scene={night ? "night" : "day"} prefs={prefs} update={update} />
           <small>{god ? "上帝视角包含身份和夜间行动" : "观众只能看到公开信息"} · 本机自动保存</small>
           <p className="usage-line">
             {v.mode === "demo"
@@ -1485,6 +1529,12 @@ function App() {
                 <span className="bomb-ring bomb-ring-late" />
               </div>
             )}
+            <Director key={v.id} v={v} seats={mentions} speech={focusPlayer ? focusSpeech : null}
+              turn={replay ? "replay:"+replaySpeech?.id : draft ? "live:"+draft.attempt : "held:"+lineEventId}
+              affect={focusLine?.emotion ?? (god ? draft?.emotion : undefined)}
+              auto={prefs.director && motion !== "off"} onMode={director=>update({director})} onSelect={openPlayer}
+              motion={motion} art={prefs.bust} blocked={!!bombFx || seeking || !!show || (prefs.director && (balloting || ended))}
+              clock={replay ? clock : undefined} playing={advancing}>
             <TableSeats v={v} balloting={balloting} showViews={prefs.viewpoints} showNames={prefs.names}
               speakerId={focusPlayer?.id} previous={!!focusSpeech?.previous}
               namedIds={namedIds} runoffIds={runoffIds} bombFx={bombFx}
@@ -1498,10 +1548,13 @@ function App() {
                 return { id: p.id, name: p.name, color: p.color, seat, x: at[0], y: at[1] };
               })}
             />}
+            </Director>
           </div>
           {focusPlayer && focusSpeech && (
             <SpeechCaption key={focusPlayer.id} player={focusPlayer}
               index={v.players.indexOf(focusPlayer)} speech={focusSpeech} line={focusLine} showArt={prefs.bust}
+              motion={motion} clock={replay ? clock : undefined} playing={advancing}
+              affect={(god && draft?.emotion) || publicAffect(v, focusPlayer)}
               replay={replay} seats={mentions} onSelect={openPlayer} />
           )}
           {night && !focusPlayer && (
@@ -1581,7 +1634,7 @@ function App() {
             {tab !== "assessments" && eventGroups.map((group) => (
               <section className="log-phase" key={group.key} aria-label={group.title}>
                 <h3 className="log-phase-title">{group.title}<span>{group.events.length} 条</span></h3>
-                {group.events.map((e) => <EventCard key={e.id} event={e} players={v.players} />)}
+                {group.events.map((e) => <EventCard key={e.id} event={e} players={v.players} mentions={mentionProps} />)}
               </section>
             ))}
           </div>
@@ -1655,116 +1708,98 @@ function App() {
         </span>
       </footer>
       <StageNotice message={notice} close={() => setNotice("")} />
-      <Dialog
+      <TheatreDialog
         open={!!modal}
-        onClose={() => { if (!busy) setModal(null); }}
+        onDismiss={() => setModal(null)} night={dark} busy={busy}
         fullWidth
         maxWidth={false}
-        aria-label={modal === "data" ? "数据管理中心" : modal === "settings" ? "全局设置" : modal === "archive" ? "本机档案" : modal === "recovery" ? "更换席位模型" : modal === "new" ? "对局配置中心" : modal === "rules" ? "完整游戏规则" : modal === "analysis" ? "上帝赛后复盘" : modal === "config" ? "模型接入" : modal === "player" ? selectedPlayer?.name + "的玩家详情" : "剧场详情"}
-        slotProps={{
-          paper: {
-            style: stageStyle,
-            className: "theatre-dialog" + (modal === "data" ? " data-dialog" : modal === "settings" ? " settings-dialog" : "") + (dark ? " is-night" : "") + (modal === "analysis" ? " review-dialog" : "") + (modal === "player" ? " profile-dialog scene-" + scene : ""),
-            sx: {
-              width:
-                modal === "data" ? 1040 : modal === "settings" ? 850 : modal === "new" ? 940 : modal === "analysis" ? 980 : modal === "player" ? 680 : modal === "rules" || modal === "identities" ? 820 : 620,
-              maxWidth: "calc(100% - 32px)",
-            },
-          },
-        }}
+        aria-label={dialogPage === "data" ? "数据管理中心" : dialogPage === "settings" ? "全局设置" : dialogPage === "archive" ? "本机档案" : dialogPage === "recovery" ? "更换席位模型" : dialogPage === "new" ? "对局配置中心" : dialogPage === "rules" ? "完整游戏规则" : dialogPage === "identities" ? "身份图鉴" : dialogPage === "analysis" ? "上帝赛后复盘" : dialogPage === "config" ? "模型接入" : dialogPage === "player" ? selectedPlayer?.name + "的玩家详情" : "剧场详情"}
+        panelClass={(dialogPage === "data" ? " data-dialog" : dialogPage === "settings" ? " settings-dialog" : "") + (dialogPage === "analysis" ? " review-dialog" : "") + (dialogPage === "player" ? " profile-dialog scene-" + scene : "")}
+        width={dialogPage === "data" ? 1040 : dialogPage === "settings" ? 850 : dialogPage === "new" ? 940 : dialogPage === "analysis" ? 980 : dialogPage === "player" ? 680 : dialogPage === "rules" || dialogPage === "identities" ? 820 : 620}
+        pageKey={dialogPage === "player" ? selected : dialogPage}
       >
-        <IconButton
-          className="dialog-close"
-          disabled={busy}
-          aria-label="关闭"
-          onClick={() => setModal(null)}
-        >
-          <Icon name="close" />
-        </IconButton>
-        <DialogContent className="dialog-body">
-            {modal === "identities" && (
-              <>
-                <span className="eyebrow">月下疑局　/　角色手册</span>
-                <h2>身份图鉴</h2>
-                <p className="modal-intro">
-                  狼人、女巫、预言家、村民、守卫、猎人、白痴、白狼王。实际玩家身份按观战视角展示。
-                </p>
-                <RoleGallery
-                  counts={Object.fromEntries(roster.map((r) => [r.role, r.count]))}
-                />
-                <Button variant="text" onClick={() => setModal("rules")} sx={{ mt: 2 }}>
-                  返回游戏规则
-                </Button>
-              </>
-            )}
-            {modal === "analysis" && (
-              analysis
-                ? <PostgameAnalysisReport report={analysis} voices={analysis.voices} />
-                : <div className="analysis-loading"><span className="ritual-breath" /><p>正在读取完整存档并整理赛程…</p></div>
-            )}
-            {modal === "rules" && (
-              <>
-                <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
-                <h2>一张圆桌，{v.players.length} 个秘密。</h2>
-                <p className="modal-intro">
-                  本剧场使用自定义 {v.players.length} 人规则，由程序裁判执行。
-                </p>
-                <RulesQuickStart />
-                <div className="role-roster">
-                  {roster.map((r) => (
-                    <span key={r.name}>
-                      {r.name} <b>× {r.count}</b>
-                    </span>
-                  ))}
-                </div>
-                <Button variant="text" onClick={() => setModal("identities")} sx={{ mt: 1, mb: 2 }}>
-                  查看身份图鉴
-                </Button>
-                <div className="rules-list">
-                  {config?.rules.map(([title, text], i) => (
-                    <article key={title}>
-                      <span>{String(i + 1).padStart(2, "0")}</span>
-                      <div>
-                        <h3>{title}</h3>
-                        <p>{text}</p>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-                <Button
-                  variant="contained"
-                  fullWidth
-                  endIcon={<Icon name="arrow" size={16} />}
-                  onClick={() => {
-                    localStorage.setItem("theater-rules-v1", "yes");
-                    setModal(null);
-                  }}
-                  sx={{ mt: 3 }}
-                >
-                  已了解，进入剧场
-                </Button>
-              </>
-            )}
-            {modal === "data" && <DataCenter {...settings} onConfig={updateConfig} onModels={() => setModal("config")} />}
-            {modal === "settings" && <SettingsCenter {...settings} onArchive={openArchive} onData={() => setModal("data")} onModels={() => setModal("config")} onRules={() => setModal("rules")} />}
-            {modal === "new" && <MatchSetup restart busy={busy} config={config}
-              initial={prefs.restartFrom === "defaults" ? defaultSetup(prefs, !!config?.ready) : { mode: v.mode, size: v.players.length, board: v.board, rounds: v.limits.rounds,
-                calls: v.limits.calls, seats: resizeSeats([], v.players.length) }}
-              onApply={requestGame} />}
-            {modal === "config" && !config && <p role="status">正在读取模型配置，请确认本机服务已启动。</p>}
-            {modal === "config" && config && <ModelConnections config={config} onChange={updateConfig} />}
-            {(modal === "archive" || modal === "recovery") && <ArchivePanel
-              records={records} results={results} busy={busy} god={god} running={v.running}
-              direct={modal === "recovery" ? v.id : undefined}
-              onReplay={openReplay} onResume={resumeGame} onConfig={() => setModal("config")} />}
-            {modal === "player" && selectedPlayer && (
-              <PlayerProfile key={selectedPlayer.id} view={v} player={selectedPlayer}
-                god={god} replay={replay} seeking={seeking}
-                tasks={tasks}
-                renderEvent={e => <EventCard key={e.id} event={e} players={v.players} />} />
-            )}
-          </DialogContent>
-      </Dialog>
+        {dialogPage === "identities" && (
+          <>
+            <span className="eyebrow">月下疑局　/　角色手册</span>
+            <h2>身份图鉴</h2>
+            <p className="modal-intro">
+              狼人、女巫、预言家、村民、守卫、猎人、白痴、白狼王。实际玩家身份按观战视角展示。
+            </p>
+            <RoleGallery
+              counts={Object.fromEntries(roster.map((r) => [r.role, r.count]))}
+            />
+            <Button variant="text" onClick={() => setModal("rules")} sx={{ mt: 2 }}>
+              返回游戏规则
+            </Button>
+          </>
+        )}
+        {dialogPage === "analysis" && (
+          analysis
+            ? <PostgameAnalysisReport report={analysis} voices={analysis.voices} />
+            : <div className="analysis-loading"><span className="ritual-breath" /><p>正在读取完整存档并整理赛程…</p></div>
+        )}
+        {dialogPage === "rules" && (
+          <>
+            <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
+            <h2>一张圆桌，{v.players.length} 个秘密。</h2>
+            <p className="modal-intro">
+              本剧场使用自定义 {v.players.length} 人规则，由程序裁判执行。
+            </p>
+            <RulesQuickStart />
+            <div className="role-roster">
+              {roster.map((r) => (
+                <span key={r.name}>
+                  {r.name} <b>× {r.count}</b>
+                </span>
+              ))}
+            </div>
+            <Button variant="text" onClick={() => setModal("identities")} sx={{ mt: 1, mb: 2 }}>
+              查看身份图鉴
+            </Button>
+            <div className="rules-list">
+              {config?.rules.map(([title, text], i) => (
+                <article key={title}>
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <Button
+              variant="contained"
+              fullWidth
+              endIcon={<Icon name="arrow" size={16} />}
+              onClick={() => {
+                localStorage.setItem("theater-rules-v1", "yes");
+                setModal(null);
+              }}
+              sx={{ mt: 3 }}
+            >
+              已了解，进入剧场
+            </Button>
+          </>
+        )}
+        {dialogPage === "data" && <DataCenter {...settings} onConfig={updateConfig} onModels={() => setModal("config")} />}
+        {dialogPage === "settings" && <SettingsCenter {...settings} onArchive={openArchive} onData={() => setModal("data")} onModels={() => setModal("config")} onRules={() => setModal("rules")} />}
+        {dialogPage === "new" && <MatchSetup restart busy={busy} config={config}
+          initial={prefs.restartFrom === "defaults" ? defaultSetup(prefs, !!config?.ready) : { mode: v.mode, size: v.players.length, board: v.board, rounds: v.limits.rounds,
+            calls: v.limits.calls, seats: resizeSeats([], v.players.length) }}
+          onApply={requestGame} />}
+        {dialogPage === "config" && !config && <p role="status">正在读取模型配置，请确认本机服务已启动。</p>}
+        {dialogPage === "config" && config && <ModelConnections config={config} onChange={updateConfig} />}
+        {(dialogPage === "archive" || dialogPage === "recovery") && <ArchivePanel
+          records={records} results={results} busy={busy} god={god} running={v.running}
+          direct={dialogPage === "recovery" ? v.id : undefined}
+          onReplay={openReplay} onResume={resumeGame} onConfig={() => setModal("config")} />}
+        {dialogPage === "player" && selectedPlayer && (
+          <PlayerProfile key={selectedPlayer.id} mentions={mentionProps} view={v} player={selectedPlayer}
+            god={god} replay={replay} seeking={seeking}
+            tasks={tasks}
+            renderEvent={e => <EventCard key={e.id} event={e} players={v.players} mentions={mentionProps} />} />
+        )}
+        </TheatreDialog>
     </div>
     </ThemeProvider>
   );
@@ -1772,7 +1807,9 @@ function App() {
 function EventCard({
   event: e,
   players,
+  mentions,
 }: {
+  mentions: MentionProps;
   event: Omit<Event, "audience"> & { audience: string };
   players: { id: string; name: string; color: string; seat?: number; role?: Role; alive?: boolean }[];
 }) {
@@ -1871,7 +1908,7 @@ function EventCard({
           ))}
         </div>
       ) : (
-        <p><Emphasized text={naturalSeats(e.text)} /></p>
+        <p><Emphasized text={naturalSeats(e.text)} mentions={["speech", "lastWords", "wolfDiscuss"].includes(e.type) ? mentions : undefined} /></p>
       )}
     </article>
   );

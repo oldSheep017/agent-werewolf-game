@@ -1,3 +1,4 @@
+import { voiceDefaults } from "../shared/voices";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,7 +23,7 @@ const stories: Record<string, [string, string, string, string, string]> = {
 
 export const originalCast: Character[] = CAST.map(person => {
   const [likes, dislikes, habit, quote, story] = stories[person.name];
-  return { ...person, soul: initialSoul(person.id), portrait: person.name, likes, dislikes, habit, quote, story };
+  return { ...person, voice:voiceDefaults[person.id], soul: initialSoul(person.id), portrait: person.name, likes, dislikes, habit, quote, story };
 });
 
 export class CharacterBook {
@@ -35,7 +36,7 @@ export class CharacterBook {
     this.book = existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8"))
       : { people: originalCast, revision: 0 };
     // Built-in profiles inherit their original personality when left blank.
-    this.book.people = this.book.people.map(p => ({ ...p, soul: p.soul?.trim() ? p.soul : initialSoul(p.id) }));
+    this.book.people = this.book.people.map(p => ({ ...p, voice:p.voice ?? voiceDefaults[p.id] ?? "", soul: p.soul?.trim() ? p.soul : initialSoul(p.id) }));
   }
   read() { return this.book; }
   reload() { this.book = new CharacterBook(this.dir).read(); }
@@ -55,7 +56,22 @@ export class CharacterBook {
     writeFileSync(join(this.portraits, hash), bytes, { mode: 0o600 });
     return hash;
   }
-  save(input: Record<string, unknown>) {
+  private commit(next:CastBook) {
+    mkdirSync(this.dir, { recursive: true });
+    writeFileSync(this.file + ".tmp", JSON.stringify(next), { mode: 0o600 });
+    renameSync(this.file + ".tmp", this.file);
+    this.book = next;
+  }
+  bindVoice(id:string, provider:string, value:string, revision:unknown) {
+    if(revision!==this.book.revision) throw new Error("人物志已更新，请重新打开。");
+    if(id!=="narrator" && !this.book.people.some(p=>p.id===id)) throw new Error("未找到该人物。");
+    this.commit({...this.book,revision:this.book.revision+1,voiceBindings:this.withVoice(id,provider,value)});
+  }
+  private withVoice(id:string,provider:string,value:string) {
+    const map=this.book.voiceBindings;
+    return {...map,[id]:{...map?.[id],[provider]:value}};
+  }
+  save(input: Record<string, unknown>, mapping?:{provider:string;value:string}) {
     if (input.revision !== this.book.revision) throw new Error("人物志已更新，请重新打开后再编辑");
     const old = this.book.people.find(p => p.id === input.id);
     if (input.id && !old) throw new Error("没有找到这位人物");
@@ -79,11 +95,11 @@ export class CharacterBook {
       throw new Error("这个名字已经有人使用了");
     if (input.image && !input.reset) person.portrait = this.upload(input.image);
     const people = old ? this.book.people.map(p => p.id === old.id ? person : p) : [...this.book.people, person];
-    const next = { people, revision: this.book.revision + 1 };
-    mkdirSync(this.dir, { recursive: true });
-    writeFileSync(this.file + ".tmp", JSON.stringify(next), { mode: 0o600 });
-    renameSync(this.file + ".tmp", this.file);
-    this.book = next;
+    const voiceBindings={...this.book.voiceBindings};
+    if(input.reset) delete voiceBindings[person.id];
+    const next = { people, revision: this.book.revision + 1, voiceBindings:
+      mapping && !input.reset ? this.withVoice(person.id,mapping.provider,mapping.value) : voiceBindings };
+    this.commit(next);
     return { ...next, savedId: person.id };
   }
 }

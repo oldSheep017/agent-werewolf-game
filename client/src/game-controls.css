@@ -155,3 +155,30 @@
 @media(max-width:350px) {
   .app.cinema .film-actions:has(.log-toggle) .view-toggle svg { display:none; }
 }
+
+/* Compact menus open toward the table, including the bottom replay controls. */
+.cinema .camera-choices[hidden] { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-motion=full] .cinema :where(#theatre-tools,.camera-choices) {
+    opacity:0; transform:translateY(var(--menu-offset,-6px)) scale(.975);
+    transform-origin:top right;
+    transition:opacity 130ms ease, transform 160ms ease-out;
+    transition-property:opacity, transform, display, overlay;
+    transition-behavior:allow-discrete;
+  }
+  html[data-motion=full] .cinema .camera-tools .camera-choices { transform-origin:top left; }
+  html[data-motion=full] .cinema:is(.is-immersive,:has(.replay-banner)) .camera-choices {
+    --menu-offset:6px; transform-origin:bottom right;
+  }
+  html[data-motion=full] .cinema :is(#theatre-tools:popover-open,.camera-choices:not([hidden])) {
+    opacity:1; transform:none;
+  }
+  html[data-motion=full] .cinema :is(#theatre-tools:not(:popover-open),.camera-choices[hidden]) {
+    pointer-events:none;
+  }
+  @starting-style {
+    html[data-motion=full] .cinema :is(#theatre-tools:popover-open,.camera-choices:not([hidden])) {
+      opacity:0; transform:translateY(var(--menu-offset,-6px)) scale(.975);
+    }
+  }
+}

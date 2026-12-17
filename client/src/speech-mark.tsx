@@ -15,14 +15,14 @@ export function splitMentions(text: string, seats: SeatMention[]): MentionSlice[
     .flatMap((seat) => seat.aliases.filter(Boolean).map((alias) => ({ id: seat.id, alias })))
     .sort((a, b) => b.alias.length - a.alias.length);
   if (!aliases.length || !text) return [{ kind: "text", text }];
-  const pattern = new RegExp(`(?<!\\d)(?:${aliases.map((item) => escapeRegExp(item.alias)).join("|")})`, "g");
+  const pattern = new RegExp(`(?<!\\d)[@＠]?(${aliases.map((item) => escapeRegExp(item.alias)).join("|")})`, "g");
   const byAlias = new Map(aliases.map((item) => [item.alias, item.id]));
   const parts: MentionSlice[] = [];
   let last = 0;
   for (const match of text.matchAll(pattern)) {
     const index = match.index ?? 0;
     if (index > last) parts.push({ kind: "text", text: text.slice(last, index) });
-    parts.push({ kind: "mention", text: match[0], id: byAlias.get(match[0]) });
+    parts.push({ kind: "mention", text: match[1], id: byAlias.get(match[1]) });
     last = index + match[0].length;
   }
   if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
@@ -79,31 +79,37 @@ export function emphasizeParts(raw: string): EmphasisPart[] {
   return parts;
 }
 
-function Mentioned({ text, seats }: { text: string; seats?: SeatMention[] }) {
-  if (!seats?.length) return text;
+export type MentionProps = { seats: SeatMention[]; onSelect: (id: string) => void };
+type SpeechProps = { text: string; mentions?: MentionProps };
+
+function Mentioned({ text, mentions }: SpeechProps) {
+  if (!mentions?.seats.length) return text;
+  const { seats, onSelect } = mentions;
   const faces = new Map(seats.map((seat) => [seat.id, seat]));
   return splitMentions(text, seats).map((part, index) => {
     if (part.kind !== "mention" || !part.id) return <span key={index}>{part.text}</span>;
-    const face = faces.get(part.id);
+    const id = part.id;
+    const face = faces.get(id);
     return (
-      <span key={index} className="seat-mention">
+      <button key={index} type="button" className="seat-mention"
+        aria-label={`查看${part.text}的身份卡与记录`} onClick={() => onSelect(id)}>
         <span className="seat-mention-face" style={{ background: face?.background ?? "#efe6d4" }}>
           {face?.icon && <img src={face.icon} alt="" draggable={false} />}
         </span>
-        <span className="seat-mention-text">{part.text}</span>
-      </span>
+        <span className="seat-mention-text">@{part.text}</span>
+      </button>
     );
   });
 }
 
-export function Emphasized({ text, seats }: { text: string; seats?: SeatMention[] }): ReactNode {
+export function Emphasized({ text, mentions }: SpeechProps): ReactNode {
   return emphasizeParts(text).map((part, index) =>
     part.kind === "em" ? (
       <strong key={index} className="speech-em">
-        <Mentioned text={part.text} seats={seats} />
+        <Mentioned text={part.text} mentions={mentions} />
       </strong>
     ) : (
-      <Mentioned key={index} text={part.text} seats={seats} />
+      <Mentioned key={index} text={part.text} mentions={mentions} />
     ),
   );
 }

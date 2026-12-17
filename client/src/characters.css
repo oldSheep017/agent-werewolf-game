@@ -110,3 +110,6 @@
 .cast-tie strong { display:block; }
 .cast-scores { margin-left:auto; }
 .cast-scores b { color:var(--accent); }
+
+.cast-voice { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.cast-voice small { margin:0; }

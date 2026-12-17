@@ -1,10 +1,7 @@
-import IconButton from "@mui/material/IconButton";
 import { useTheme } from "@mui/material/styles";
-import { stageStyle } from "./stage-theme";
 import { portraitUrl } from "./portraits";
 import { useState, type CSSProperties } from "react";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
+import { TheatreDialog, useExitContent } from "./TheatreDialog";
 import type { PostgameAnalysis, AnalysisPlayer, AnalysisDay } from "../../server/analysis";
 import type { VoiceReview } from "../../server/review-voices";
 import { BRANDS, type BrandId } from "../../shared/agents";
@@ -96,7 +93,8 @@ function DaySpeakers({ day, players }: { day: AnalysisDay; players: AnalysisPlay
 export function PostgameAnalysisReport({ report, voices }: { report: PostgameAnalysis; voices: VoiceReview | null }) {
   const night = useTheme().palette.mode === "dark";
   const [diaryId, setDiaryId] = useState<string | null>(null);
-  const diaryPlayer = report.players.find((player) => player.id === diaryId) ?? null;
+  const visibleId = useExitContent(diaryId);
+  const diaryPlayer = report.players.find((player) => player.id === visibleId) ?? null;
   const date = new Date(report.createdAt);
   const formattedDate = Number.isNaN(date.getTime())
     ? "时间未知"
@@ -281,25 +279,19 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
         )}
       </section>
 
-      <Dialog
-        open={!!diaryPlayer}
-        onClose={() => setDiaryId(null)}
+      <TheatreDialog
+        open={!!diaryId && !!diaryPlayer}
+        onDismiss={() => setDiaryId(null)}
+        night={night}
         fullWidth
         maxWidth={false}
         aria-label="判断与发言"
-        slotProps={{
-          paper: {
-            style: stageStyle,
-            className: "theatre-dialog diary-dialog" + (night ? " is-night" : ""),
-            sx: { width: 640, maxWidth: "calc(100% - 32px)" },
-          },
-        }}
+        closeLabel="关闭判断与发言"
+        panelClass="diary-dialog"
+        width={640}
       >
         {diaryPlayer && (
-          <DialogContent className="dialog-body">
-            <IconButton className="dialog-close" aria-label="关闭判断与发言" onClick={() => setDiaryId(null)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
-            </IconButton>
+          <>
             <header className="diary-banner">
               <SeatFace player={diaryPlayer} />
               <div>
@@ -320,9 +312,9 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
                 </section>
               ))}
             </div>
-          </DialogContent>
+          </>
         )}
-      </Dialog>
+      </TheatreDialog>
     </div>
   );
 }

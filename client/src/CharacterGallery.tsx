@@ -1,11 +1,13 @@
+import { speechUrl, type VoiceCatalog } from "../../shared/voices";
+import { StageSelect } from "./StageSelect";
 import { CharacterHistory } from "./CharacterHistory";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { characterFields, type CastBook, type Character, type CharacterField } from "../../shared/characters";
 import { api } from "./api";
 import { bustFor, portraitUrl } from "./portraits";
 
 const blank: Character = {
-  id: "", soul: "", portrait: "", color: "", name: "", tag: "", style: "", likes: "",
+  id: "", voice:"", soul: "", portrait: "", color: "", name: "", tag: "", style: "", likes: "",
   dislikes: "", habit: "", quote: "", story: "",
 };
 
@@ -37,9 +39,62 @@ export function CharacterGallery() {
   return book ? <CharacterPages initial={book} /> : <p role="status">{error || "正在翻开人物志…"}</p>;
 }
 
+function VoiceSample({person,catalog}:{person:Character; catalog:VoiceCatalog}) {
+  const audio=useRef<HTMLAudioElement>(null);
+  const [status,setStatus]=useState<"idle"|"loading"|"playing">("idle");
+  const [error,setError]=useState("");
+  const job=useRef<AbortController|null>(null);
+  useLayoutEffect(() => {
+    const player = audio.current;
+    return () => {
+      job.current?.abort();
+      if (player?.hasAttribute("src")) {
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+      }
+    };
+  }, []);
+  const selected=catalog.options.find(o=>o.value===catalog.bindings[person.id]);
+  if(!selected) return <small>可在编辑档案中选择对应音色。</small>;
+  async function audition() {
+    if(status==="playing") { audio.current?.pause();setStatus("idle");return; }
+    if(status==="loading") return;
+    setError("");setStatus("loading");
+    const controller=new AbortController();
+    job.current=controller;
+    try {
+      const r=await fetch("/api/studio-tts",{method:"POST",headers:{"Content-Type":"application/json","X-Theatre-TTS":"1"},
+        body:JSON.stringify({personaId:person.id,revision:catalog.revision,text:person.quote||"大家好，我是"+person.name+"。"}),signal:controller.signal});
+      const result=await r.json();
+      if(!r.ok) throw new Error(result.error||"配音失败");
+      if(!audio.current || controller.signal.aborted) return;
+      audio.current.src=speechUrl(result.id);
+      await audio.current.play();
+      if (!controller.signal.aborted) setStatus("playing");
+    }catch(e){
+      if(!controller.signal.aborted){setStatus("idle");setError((e as Error).message);}
+    }
+  }
+  return <div className="cast-voice">
+    <audio ref={audio} onEnded={()=>setStatus("idle")} />
+    <button type="button" disabled={status==="loading"} onClick={()=>void audition()}>
+      {status==="loading"?"正在合成…":status==="playing"?"停止试听":"试听声音"}
+    </button>
+    <small>{error||selected.label+" · 首次合成按量计费"}</small>
+  </div>;
+}
+
 export function CharacterPages({ initial }: { initial: CastBook }) {
   const top = useRef<HTMLElement>(null);
   const [book, setBook] = useState(initial);
+  const [catalog,setCatalog]=useState<VoiceCatalog>();
+  const [choice,setChoice]=useState("");
+  useEffect(()=>{
+    let disposed=false;
+    void api<VoiceCatalog>("studio-tts").then(c=>{if(!disposed)setCatalog(c);}).catch(()=>{});
+    return ()=>{disposed=true;};
+  },[book.revision]);
   const [selected, setSelected] = useState(initial.people[0].id);
   const [page, setPage] = useState("人物资料");
   const [draft, setDraft] = useState<Character>();
@@ -56,14 +111,14 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
   function edit(value?: Character) {
     top.current?.scrollIntoView({ block: "start" });
     setPage("人物资料");
-    setDraft(value); setImage(""); setNotice(""); setError(""); setReset(false);
+    setChoice("");setDraft(value); setImage(""); setNotice(""); setError(""); setReset(false);
   }
   async function save() {
     if (busy || !draft) return;
     setBusy(true);
     try {
       const result = await api<CastBook & { savedId: string }>("characters",
-        { ...draft, image, reset, revision: book.revision });
+        { ...draft, image, reset, voiceChoice:choice,voiceProvider:catalog?.provider,revision: book.revision });
       setBook(result); setSelected(result.savedId); edit();
       setNotice(reset ? "已恢复初始设定" : "已保存，下局起参与随机入席");
     } catch (e) { setError((e as Error).message); }
@@ -102,6 +157,13 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
                 : key === "story" || key === "style" ? <textarea rows={key === "story" ? 3 : 2} {...props} /> : <input {...props} />}
             </label>;
           })}
+          {catalog && <div>
+            <span>{catalog.label} · 对应音色</span>
+            <StageSelect label="对应音色" value={choice||catalog.bindings[draft.id]||""}
+              options={choice||catalog.bindings[draft.id]?catalog.options:[{value:"",label:"尚未选定"},...catalog.options]}
+              onChange={id=>{setChoice(id);setReset(false);}}/>
+            <p>声音设定随人物保存。平台音色用于现场发言和视频配音，切换平台后可另选。</p>
+          </div>}
           <label>立绘 · 可选，推荐透明背景半身像
             <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => {
               const file = e.target.files?.[0];
@@ -123,17 +185,18 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
           {["人物资料", "人际关系", "记忆手札"].map(label =>
             <button key={label} aria-pressed={page === label} onClick={() => setPage(label)}>{label}</button>)}
         </div>
-        {page === "人物资料" ? <>
+        {page === "人物资料" ? <Fragment key={person.id}>
         <strong>{person.tag || "新来的村民"}</strong>
         <p aria-label="性格与发言习惯">{person.style}</p>
-        <dl>{(["likes", "dislikes", "habit"] as const).map(k => person[k] &&
+        <dl>{(["likes", "dislikes", "habit", "voice"] as const).map(k => person[k] &&
           <div key={k}><dt>{characterFields[k][0]}</dt><dd>{person[k]}</dd></div>)}</dl>
+        {catalog && catalog.revision===book.revision && <VoiceSample person={person} catalog={catalog}/>}
         {person.story && <aside><h4>村里的小故事</h4><p>{person.story}</p></aside>}
-        <details className="cast-soul" key={person.id}>
+        <details className="cast-soul">
           <summary>对局人格</summary>
           <p>{person.soul || "沿用性格与发言习惯。可在编辑档案中补充对局人格。"}</p>
         </details>
-        </> : <CharacterHistory key={person.id} id={person.id} people={book.people} journal={page === "记忆手札"} />}
+        </Fragment> : <CharacterHistory key={person.id} id={person.id} people={book.people} journal={page === "记忆手札"} />}
         {notice && <small role="status">{notice}</small>}
       </article>}
     </div>

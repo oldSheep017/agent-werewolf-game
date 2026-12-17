@@ -2,7 +2,7 @@ import { createTheme } from "@mui/material/styles";
 
 import { stage } from "./stage-theme";
 /** Day = warm tabletop club, night = moonlit blue stage. */
-export function theatreTheme(night: boolean) {
+export function theatreTheme(night: boolean, motion = "full") {
   const day = !night;
   const floating = {
     fontFamily: stage.body,
@@ -12,6 +12,7 @@ export function theatreTheme(night: boolean) {
     boxShadow: "0 3px " + (day ? "#946739" : "#09162e") + ", 0 8px 24px #080e2129",
   };
   return createTheme({
+    motion: { reducedMotion: motion === "off" ? "always" : "system" },
     palette: day
       ? {
           mode: "light",
@@ -116,6 +117,14 @@ export function theatreTheme(night: boolean) {
         },
       },
       MuiDialog: {
+        defaultProps: {
+          // Fade the backdrop separately from the panel’s scale transition.
+          slotProps: motion === "full" ? {
+            backdrop: { transitionDuration: { enter: 155, exit: 225 } },
+            transition: { easing: { enter: "cubic-bezier(.08,1,.15,1)", exit: "cubic-bezier(.75,0,.95,.4)" } },
+          } : {},
+          transitionDuration: motion === "off" ? 0 : motion === "simple" ? { enter: 140, exit: 100 } : { enter: 420, exit: 230 },
+        },
         styleOverrides: {
           root: {
             "& .MuiBackdrop-root": {

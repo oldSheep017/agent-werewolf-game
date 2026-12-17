@@ -1,3 +1,4 @@
+import type { VoiceBindings } from "./voices";
 import type { Character } from "./characters";
 import type { Experience } from "./character-history";
 import type { AgentSpec } from "./agents";
@@ -9,7 +10,7 @@ export type LocalGame = {
 export type PortableModel = { agent: AgentSpec; base: string; enabled: boolean; builtin: boolean };
 export type Package = {
   format: "moon-theatre.data"; version: 1; createdAt: string;
-  people?: Character[]; history?: { id: string; entries: Experience[] }[];
+  voiceBindings?:VoiceBindings; people?: Character[]; history?: { id: string; entries: Experience[] }[];
   models?: PortableModel[]; removed?: string[];
   games?: { id: string; br: string; review?: string }[];
   images?: Record<string,string>;
