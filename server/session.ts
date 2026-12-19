@@ -1,3 +1,4 @@
+import { NightHost } from "./night-host";
 import type { SpeechFile } from "../shared/voices";
 import { stageScenes, shotDuration } from "../shared/stage-scenes";
 import { parseAI, type AISettings } from "../shared/ai-settings";
@@ -22,10 +23,12 @@ import {
 } from "./engine";
 import type { AgentSpec } from "../shared/agents";
 import { ContextOverflow, estimateTokens, prepareContext } from "./context-window";
-import { messages, config, demoProvider, modelProvider, type Provider } from "./provider";
+import { messages, config, demoProvider, modelProvider, type Provider, type Reply } from "./provider";
 import type { Emotion } from "../shared/emotion";
+export type HumanSpeech=(packet:ReturnType<Game["packet"]>,signal:AbortSignal)=>Promise<string>;
 export type SpeechDraft = {
-  audio?: SpeechFile & {cue:number; paused?:boolean};
+  waiting?:"thinking"|"human";
+  audio?: SpeechFile & {cue:number; paused?:boolean; streaming?:boolean};
   voiceError?:string; preparing?:boolean; emotion?: Pick<Emotion, "mood" | "intensity">; playerId: string; kind: string; text: string; attempt: number; eventId?: number };
 
 const ACTION_KEYS = new Set([
@@ -56,6 +59,7 @@ const ACTION_KEYS = new Set([
  * - 发言携带 targetId/potion → 剥离回声字段，保留发言本身。
  * 非法目标、缺失决策等玩法问题不代替玩家选择，仍走 validate 拒绝 + 重试。
  */
+import { checkAwareness } from "./awareness";
 const SPEECH_KINDS = new Set(["speak", "lastWords", "wolfDiscuss"]);
 function clipSpeech(text: string, limit: number): string {
   const chars = [...text];
@@ -186,10 +190,67 @@ export class Session {
     }, prefix);
     return this.clock;
   }
+  // An adapter belongs to this match only. It receives a seat-visible packet and
+  // resolves once with final text, never partial microphone transcripts.
+  private humans=new Map<string,HumanSpeech>();
+  private humanWait?:AbortController;
+  setHumanSpeech(playerId:string,input?:HumanSpeech){
+    if(!this.game.s.players.some(p=>p.id===playerId))throw Error("席位不存在");
+    if(this.running||this.inFlight||this.pending)throw Error("请先暂停并等待当前行动完成");
+    this.ahead=undefined;
+    if(input)this.humans.set(playerId,input);
+    else this.humans.delete(playerId);
+  }
+  private async receiveHuman(task:Task,input:HumanSpeech){
+    const signal=(this.humanWait=new AbortController()).signal;
+    this.inFlight=true;
+    this.draft={playerId:task.playerId,kind:task.kind,text:"",attempt:++this.draftSequence,waiting:"human"};
+    this.onDraftChange();
+    try{
+      const text=await Promise.race([input(this.game.packet(task),signal),
+        new Promise<never>((_,reject)=>signal.addEventListener("abort",()=>reject(signal.reason),{once:true}))]);
+      if(signal.aborted||this.closed)return;
+      const action:Action={type:task.kind,text:text.trim(),strategySummary:"真人发言"};
+      this.game.validate(action,task);
+      this.game.apply(action);
+      this.commit();
+    }catch{
+      if(!signal.aborted){this.error="真人发言未提交或格式不合法";this.running=false;}
+    }finally{
+      this.humanWait=undefined;
+      this.inFlight=false;
+      this.clearDraft();
+    }
+  }
+  private ahead?:{key:string;started:number;result:Promise<{reply:Reply}|{error:unknown}>};
+  private anticipate(action:Action){
+    const state=this.game.s;
+    const next=state.tasks[1];
+    if(!this.running||this.hold||!this.pace.pipeline||!this.pace.voice||!this.narrate||
+      this.ahead||action.type!=="speak"||next?.kind!=="speak"||
+      this.humans.has(next.playerId)||state.usage.calls>=state.limits.calls)return;
+    // Only a plain speech is deterministic. Never advance the live replay cursor.
+    const preview=this.game.afterSpeech(action);
+    const packet=preview.packet();
+    const agent=preview.s.players.find(p=>p.id===next.playerId)?.agent;
+    const prepared=state.mode==="model"?prepareContext(packet,agent?.contextWindow,
+      p=>estimateTokens(messages(p,undefined,this.ai))):undefined;
+    if(prepared?.context.blocked)return;
+    const request=prepared?.packet??packet;
+    const reserved=prepared?.context.reserved;
+    const key=JSON.stringify([request,agent,reserved]);
+    const provider=this.provider??(state.mode==="demo"?demoProvider:modelProvider);
+    const started=Date.now();
+    const result=provider(request,this.abort.signal,undefined,agent,undefined,this.ai,reserved)
+      .then(reply=>({reply}),error=>({error}));
+    this.ahead={key,started,result};
+  }
   // Only a validated public line can reach the speech provider. No game packet leaves here.
-  narrate?: (personaId:string,text:string)=>Promise<SpeechFile|null>;
+  narrate?: (personaId:string,text:string,onStart?:(id:string)=>void)=>Promise<SpeechFile|null>;
   private voiceWait?: {cue:number;finish:()=>void};
+  readonly host = new NightHost(() => this.onDraftChange());
   finishVoice(cue:unknown) {
+    this.host.complete(cue);
     if(this.voiceWait?.cue===cue) this.voiceWait?.finish();
   }
   private spoken(task:Task) {
@@ -197,9 +258,17 @@ export class Session {
   }
   private async speak(task:Task,text:string) {
     const prior=this.draft?.audio;
-    const cue=++this.draftSequence;
+    let cue=++this.draftSequence;
     const personaId=this.game.s.players.find(p=>p.id===task.playerId)?.personaId;
     const base={playerId:task.playerId,kind:task.kind,attempt:cue};
+    let streaming=false,earlyEnd=false;
+    const start=(id:string)=>{
+      if(this.closed||this.hold||!this.pace.voice)return;
+      streaming=true;
+      this.voiceWait={cue,finish:()=>{earlyEnd=true;}};
+      this.draft={...base,text,audio:{cue,id,seconds:0,streaming:true}};
+      this.onDraftChange();
+    };
     let audio:SpeechFile|null;
     try {
       if(!personaId) throw new Error("缺少人物编号，已切换为字幕。");
@@ -207,18 +276,26 @@ export class Session {
         this.draft={...base,text:"",preparing:true};
         this.onDraftChange();
       }
-      audio=prior ?? await this.narrate!(personaId,text);
+      audio=prior ?? await this.narrate!(personaId,text,this.pace.pipeline?start:undefined);
       if(!audio) return false;
     } catch(error) {
+      this.voiceWait=undefined;
       if(!this.closed && !this.hold) {
         this.draft={...base,text:"",voiceError:error instanceof Error?error.message:"配音失败，已切换为字幕。"};
         this.onDraftChange();
       }
       return false;
     }
+    this.voiceWait=undefined;
     if(this.closed || !this.pace.voice) return false;
-    this.draft={...base,text,audio:{cue,id:audio.id,seconds:audio.seconds,paused:this.hold}};
-    if(this.hold){this.onDraftChange();return true;}
+    if(streaming && this.draft?.audio?.paused && !this.hold){
+      // Resume requested while synthesis was still completing. Seek in the WAV.
+      cue=++this.draftSequence;
+      streaming=false;
+      earlyEnd=false;
+    }
+    this.draft={...base,attempt:cue,text,audio:{cue,id:audio.id,seconds:audio.seconds,streaming:streaming&&!this.hold,paused:this.hold}};
+    if(this.hold||earlyEnd){this.onDraftChange();return true;}
     await new Promise<void>(resolve=>{
       const finish=()=>{
         clearTimeout(timer);
@@ -232,6 +309,10 @@ export class Session {
     return true;
   }
   private async present(task: Task, action: Action) {
+    if(this.spoken(task)){
+      // Preview is optional. A setup failure must not interrupt this line.
+      try { this.anticipate(action); } catch { this.ahead=undefined; }
+    }
     const voiced=!!(action.text && this.spoken(task) && !this.hold && await this.speak(task,action.text));
     if (!voiced && action.text && this.captionSpeed(task) && !this.hold && !this.closed) {
       const clock = this.clock ?? this.startCaption(task, ++this.draftSequence, this.draft?.text);
@@ -321,8 +402,20 @@ export class Session {
       this.commit();
     }
   }
+  // Completed requests are append-only. Snapshot each packet once, separately
+  // from live state, rather than cloning every preceding prompt on every turn.
+  private readonly savedAudits = new WeakMap<Audit, Audit>();
   commit() {
-    this.frames.push(structuredClone(this.game.s));
+    const { audits, ...rest } = this.game.s;
+    const saved = audits.map(audit => {
+      let copy = this.savedAudits.get(audit);
+      if (!copy) {
+        copy = structuredClone(audit);
+        this.savedAudits.set(audit, copy);
+      }
+      return copy;
+    });
+    this.frames.push({ ...structuredClone(rest), audits: saved });
     this.persist(this);
   }
   inspect(god = false, cursor?: number) {
@@ -378,6 +471,8 @@ export class Session {
     });
   }
   pause() {
+    this.host.stop();
+    this.humanWait?.abort();
     if(this.draft?.audio) {
       this.draft.audio.paused=true;
       this.onDraftChange();
@@ -394,6 +489,7 @@ export class Session {
   close() {
     this.closed = true;
     this.pause();
+    this.ahead=undefined;
     this.abort.abort();
     this.clearDraft();
   }
@@ -433,6 +529,19 @@ export class Session {
       while (this.running && !this.closed && !this.game.s.result) {
         const before = this.game.s.events.length;
         const night = this.game.s.stage === "night";
+        if (night && this.pace.nightHost && !this.pace.fastNight) {
+          const state = this.game.s;
+          const track = {
+            round: state.round, size: state.players.length, board: state.board ?? "standard",
+            details: this.pace.nightDetails ? () => this.game.s : undefined,
+            synthesize: this.pace.voice && this.narrate
+              ? (text: string) => this.narrate!("narrator", text) : undefined,
+          };
+          this.host.start(track);
+          if (!this.game.task()) await this.host.dawn(track);
+          else await this.host.beforeAction(track);
+          if (!this.running || this.closed) break;
+        }
         await this.advance();
         if (this.running) await this.playEvents(before);
         // Reading time is separate from the delay between actions.
@@ -441,7 +550,8 @@ export class Session {
             (last === "speech" || last === "lastWords" || (last === "wolfDiscuss" && this.draft?.eventId))) {
           const start = performance.now();
           while (this.running && !this.closed) {
-            const left = this.pace.holdMs - (performance.now() - start);
+            const hold = this.draft?.audio && this.pace.pipeline ? Math.min(500,this.pace.holdMs) : this.pace.holdMs;
+            const left = hold - (performance.now() - start);
             if (left <= 0) break;
             await new Promise(r => setTimeout(r, Math.min(100, left)));
           }
@@ -451,6 +561,7 @@ export class Session {
       }
     } finally {
       if (this.game.s.result) this.running = false;
+      this.host.stop();
       this.pumpActive = false;
       this.persist(this);
       if (this.resumeAfterFlight && this.running && !this.closed) {
@@ -657,6 +768,7 @@ export class Session {
             audit.error = "私有局势判断格式不合规，本次未保存；游戏行动已单独校验通过。";
           }
         } else g.validate(action, task);
+        checkAwareness(audit,action as Action);
       } catch (e) {
         const reason = e instanceof Error ? e.message : "行动格式不合法";
         if (!errors.includes(reason)) errors.push(reason);
@@ -708,6 +820,12 @@ export class Session {
       this.applyBallot(batch);
       this.commit();
       return;
+    }
+    const current=g.task()!;
+    const human=this.humans.get(current.playerId);
+    if(human&&(current.kind==="speak"||current.kind==="lastWords")){
+      this.ahead=undefined;
+      return this.receiveHuman(current,human);
     }
     const open = s.tasks;
     const ballotKind = open[0]?.kind;
@@ -767,11 +885,20 @@ export class Session {
         const draftSequence = ++this.draftSequence;
         const caption = ["speak", "lastWords", "wolfDiscuss"].includes(task.kind)
           ? this.startCaption(task, draftSequence, "", packet.emotion) : undefined;
-        const started = Date.now();
+        const ahead=this.ahead;
+        this.ahead=undefined;
+        const reuse=ahead && !correction && ahead.key===JSON.stringify([audit.packet,agent,audit.context?.reserved]) ? ahead : undefined;
+        if(this.pace.pipeline && (task.kind==="speak"||task.kind==="lastWords")){
+          this.draft={playerId:task.playerId,kind:task.kind,attempt:draftSequence,text:"",waiting:"thinking"};
+          this.onDraftChange();
+        }
+        const started = reuse?.started??Date.now();
         let action: unknown;
         let outputError: string | undefined;
         try {
-          const reply = await (
+          const prefetched=reuse ? await reuse.result : undefined;
+          if(prefetched && "error" in prefetched)throw prefetched.error;
+          const reply = prefetched?prefetched.reply:await (
             this.provider ?? (s.mode === "demo" ? demoProvider : modelProvider)
           )(audit.packet, this.abort.signal, correction, agent, text => {
             if (this.closed || draftSequence !== this.draftSequence || this.hold) return;
@@ -852,6 +979,7 @@ export class Session {
               audit.error = "私有局势判断格式不合规，本次未保存；游戏行动已单独校验通过。";
             }
           } else g.validate(action, task);
+          checkAwareness(audit,action as Action);
         } catch (e) {
           this.clearDraft();
           const reason = e instanceof Error ? e.message : "行动格式不合法";

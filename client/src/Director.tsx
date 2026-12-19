@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import { usePlayhead, type PlaybackClock } from "./playback-clock";
 import { Avatar } from "./Avatar";
+import type { Mouth } from "./face-sprites";
 import { AnimatedBust } from "./AnimatedBust";
 import { layouts } from "./face-layout";
 import { bustFor, portraits } from "./portraits";
@@ -10,7 +11,7 @@ import type { SeatMention } from "./speech-mark";
 import type { View } from "./view-types";
 
 type Player=View["players"][number];
-type Speech={playerId:string;kind:string;text:string;live:boolean;previous:boolean};
+type Speech={mouth?:Mouth;playerId:string;kind:string;text:string;live:boolean;previous:boolean};
 type Props={
   v:View; seats:SeatMention[]; speech?:Speech|null; affect?:Affect;
   auto:boolean; onMode:(auto:boolean)=>void; onSelect:(id:string)=>void;
@@ -19,8 +20,8 @@ type Props={
 };
 const label=(p:Player)=>String(p.seat ?? p.id.slice(1)).padStart(2,"0")+" · "+p.name;
 
-function Lens({p,index,action,affect,text,live,art,motion,onSelect}:{
-  p:Player; index:number; action:string; affect:Affect; text:string; live:boolean;
+function Lens({p,index,action,affect,text,live,mouth,art,motion,onSelect}:{
+  p:Player; index:number; action:string; affect:Affect; text:string; live:boolean; mouth?:Mouth;
   art:boolean; motion:string; onSelect:(id:string)=>void;
 }) {
   const name=p.portrait ?? p.name;
@@ -31,7 +32,7 @@ function Lens({p,index,action,affect,text,live,art,motion,onSelect}:{
     aria-label={label(p)+"，"+action+"，查看身份卡与记录"}>
     <span className="lens-art">
       {art && url && failed!==url ? face && motion!=="off" ?
-        <AnimatedBust src={url} face={face} flip={flip} text={text} live={live} emotion={affect}
+        <AnimatedBust src={url} face={face} flip={flip} text={text} live={live} mouth={mouth} emotion={affect}
           animate={motion==="full"} onError={()=>setFailed(url)}/> :
         <img src={url} alt="" draggable={false} onError={()=>setFailed(url)} style={{transform:flip?"scaleX(-1)":undefined}}/> :
         <Avatar name={name} index={index} agent={p.agent} color={p.color}/>}
@@ -80,10 +81,10 @@ function Framing({v,speech,seats,affect,auto,art,motion,clock,playing,onSelect,c
   const kind=auto ? shot.kind : "fixed";
   const lens=(p:Player,action:string,mood:Affect,talking=false)=>
     <Lens key={p.id} p={p} index={v.players.indexOf(p)} action={action} affect={mood}
-      text={talking ? line?.text ?? "" : ""} live={talking && running && !!line?.live}
+      mouth={talking ? speech?.mouth : undefined} text={talking ? line?.text ?? "" : ""} live={talking && running && !!line?.live}
       art={art} motion={motion} onSelect={onSelect}/>;
   return <div className={"camera-shot shot-"+kind} data-animate={motion==="full"} data-playing={running} key={kind}>
-    {kind!=="reaction" && lens(featured,kind==="farewell"?"遗言":speaking ? (speech?.previous ? "刚才发言" : "发言") : featured.alive?"特写":"已离席",
+    {kind!=="reaction" && lens(featured,kind==="farewell"?"遗言":speaking ? (speech?.kind==="thinking"?"思考中":speech?.kind==="preparing"?"准备发言":speech?.kind==="human"?"等待发言":speech?.previous ? "刚才发言" : "发言") : featured.alive?"特写":"已离席",
       speaking && affect ? affect : publicAffect(v,featured),speaking)}
     {target && "target" in shot && lens(target,"被点名",shot.affect)}
   </div>;

@@ -140,11 +140,13 @@ test("attacked seer still completes inspection; death is only applied at resolut
   act(g);
   act(g, "p3");
   act(g, "p3");
+  assert.equal(g.task()?.kind, "potion");
+  act(g);
   assert.equal(g.task()?.kind, "inspect");
   assert.equal(g.packet().player.id, "p3");
   act(g, "p1");
   assert.ok(g.s.events.some((e) => e.type === "inspect"));
-  act(g);
+  assert.equal(g.task(), null);
   assert.equal(g.s.players[2].alive, true);
   g.settle();
   assert.equal(g.s.players[2].alive, false);

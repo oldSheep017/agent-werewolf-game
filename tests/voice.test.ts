@@ -75,3 +75,27 @@ test("百炼凭据不随音频下载发送，拒绝异常地址",async()=>{
   assert.equal((await bailian.synthesize("你好","Cherry","test",request)).length,48044);
   await assert.rejects(bailian.synthesize("你好","Cherry","test",async()=>Response.json({output:{audio:{url:"http://localhost/a"}}})),/来源/);
 });
+
+test("短期限流仅重试一次，下载重试不重复提交配音",async()=>{
+  const methods:string[]=[];
+  const res=await bailian.synthesize("晚上好","Cherry","test",async (_,init)=>{
+    methods.push(init?.method??"GET");
+    if(methods.length===1)return new Response(null,{status:429,headers:{"Retry-After":"0"}});
+    if(methods.length===2)return Response.json({output:{audio:{url:"https://dashscope-result-bj.oss-cn-beijing.aliyuncs.com/sample.wav"}}});
+    if(methods.length===3)return new Response(null,{status:503});
+    return new Response(new Uint8Array(sample()));
+  });
+  assert.equal(normalizeSpeech(res),1);
+  assert.deepEqual(methods,["POST","POST","GET","GET"]);
+});
+test("鉴权失败、额度不足、长时间限流和合成状态未知时不重复提交",async()=>{
+  for(const status of [401,403,429,503,0]){
+    let n=0;
+    await assert.rejects(bailian.synthesize("早上好","Cherry","test",async()=>{
+      n++;
+      if(!status)throw new TypeError("连接中断");
+      return new Response(null,{status,headers:status===503?{"Retry-After":"60"}:{}});
+    }));
+    assert.equal(n,1);
+  }
+});

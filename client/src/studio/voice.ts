@@ -1,4 +1,4 @@
-import { spokenText, type VoiceCatalog } from "../../../shared/voices";
+import { voiceRate, spokenText, type VoiceCatalog } from "../../../shared/voices";
 import type { Clip } from "./timeline";
 export { speechUrl } from "../../../shared/voices";
 export type Take = { id:string; seconds:number; binding:string; text:string };
@@ -15,18 +15,22 @@ function binding(clip:Clip,cast:Casting){
 }
 export const speechText=(clip:Clip)=>spokenText(clip.text);
 
+export function takeRate(clip:Clip,take:Take) {
+  return voiceRate(voiceKey(clip),take.text,take.seconds);
+}
+
 export function voicedClip(clip:Clip,take:Take|undefined,cast:Casting,manual?:number):Clip {
   if(!take || take.text!==speechText(clip) || take.binding!==binding(clip,cast)
     || !/^[a-f0-9]{64}$/.test(take.id) || !Number.isFinite(take.seconds) || take.seconds<=0 || take.seconds>600)
     return clip;
-  const seconds=Math.max(manual??0,Math.ceil((take.seconds+.32)*10)/10);
+  const seconds=Math.max(manual??0,Math.ceil((take.seconds/takeRate(clip,take)+.32)*10)/10);
   return {...clip,take,seconds};
 }
 export async function generateTake(clip:Clip,cast:Casting,signal:AbortSignal):Promise<Take> {
   const text=speechText(clip);
   const response=await fetch("/api/studio-tts",{
     method:"POST",headers:{"Content-Type":"application/json","X-Theatre-TTS":"1"},
-    body:JSON.stringify({text,personaId:voiceKey(clip),revision:cast.revision}),signal,
+    body:JSON.stringify({source:"studio",text,personaId:voiceKey(clip),revision:cast.revision}),signal,
   });
   const result=await response.json();
   if(!response.ok) throw new Error(result.error||"配音失败，请重试。");

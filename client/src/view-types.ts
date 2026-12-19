@@ -12,4 +12,4 @@ export type View = ReturnType<typeof view> & {
   chapters?: { key: string; label: string; cursor: number }[];
 };
 
-export type DraftUpdate = {liveId: string; draft: import("../../server/session").SpeechDraft | null};
+export type DraftUpdate = {host?: import("../../shared/night-host").HostCue; liveId: string; draft: import("../../server/session").SpeechDraft | null};

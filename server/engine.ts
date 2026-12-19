@@ -1,3 +1,4 @@
+import { publicTurn } from "./awareness";
 import type { AISettings } from "../shared/ai-settings";
 import { checkSeats, resizeSeats, type SeatChoice } from "../shared/lineup";
 import { seatEmotion } from "./werewolf-emotion";
@@ -247,6 +248,7 @@ export type Usage = {
   costAvailable: boolean;
 };
 export type Audit = {
+  awareness?: import("../shared/awareness").RuleId;
   context?: import("./context-window").ContextStats;
   modelId?: string;
   agentId?: string;
@@ -312,6 +314,7 @@ export type State = {
   audits: Audit[];
 };
 export type Packet = {
+  turn?: ReturnType<typeof publicTurn>;
   history?: { claims: Omit<import("./cognition").Declaration, "quote">[] };
   emotion?: Emotion;
   acquaintances?: Acquaintance[];
@@ -541,11 +544,11 @@ export class Game {
       ...wolves.map((p) => ({ kind: "wolfDiscuss" as Kind, playerId: p.id })),
       ...wolves.map((p) => ({ kind: "wolfVote" as Kind, playerId: p.id })),
       ...alive(s)
-        .filter((p) => p.role === "seer")
-        .map((p) => ({ kind: "inspect" as Kind, playerId: p.id })),
-      ...alive(s)
         .filter((p) => p.role === "witch")
         .map((p) => ({ kind: "potion" as Kind, playerId: p.id })),
+      ...alive(s)
+        .filter((p) => p.role === "seer")
+        .map((p) => ({ kind: "inspect" as Kind, playerId: p.id })),
       ...alive(s)
         .filter((p) => p.role === "guard")
         .map((p) => ({ kind: "guard" as Kind, playerId: p.id })),
@@ -679,6 +682,7 @@ export class Game {
       packet.teammates = s.players
         .filter((x) => isWolf(x.role) && x.id !== p.id)
         .map((x) => ({ id: x.id, name: displayName(x) }));
+    if (["speak","vote","lastWords","sheriffVote"].includes(task.kind)) packet.turn=publicTurn(s,task);
     const context = coordination(packet);
     if (context) packet.coordination = context;
     packet.emotion = seatEmotion(packet);
@@ -813,6 +817,14 @@ export class Game {
       }
     }
     return p;
+  }
+  afterSpeech(action:Action):Game {
+    if(action.type!=="speak"||this.task()?.kind!=="speak"||this.s.tasks[1]?.kind!=="speak")
+      throw Error("仅允许预览连续发言");
+    const preview:Game=Object.create(Game.prototype);
+    preview.s=structuredClone({...this.s,audits:[]});
+    preview.apply(action);
+    return preview;
   }
   apply(a: Action) {
     const s = this.s,

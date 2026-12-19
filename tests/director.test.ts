@@ -87,3 +87,15 @@ test("点名上下文只在入镜前补齐，连续点名限频，退场不闪�
   assert.equal(chooseShot(4900,false,quiet).kind,"table");
   assert.equal(listenerAffect("先听","耐心",base),base);
 });
+
+test("有声回放跟随音频位置，暂停和播完都停止口型",()=>{
+  const clock=new PlaybackClock("一二三四");
+  const sound={duration:4,currentTime:2,paused:false,ended:false};
+  clock.followAudio(sound as HTMLAudioElement);
+  assert.deepEqual(clock.script(3000),{text:"一二",live:true});
+  sound.paused=true;
+  assert.deepEqual(clock.script(3100),{text:"一二",live:false});
+  sound.currentTime=4;
+  sound.ended=true;
+  assert.deepEqual(clock.script(4000),{text:"一二三四",live:false});
+});

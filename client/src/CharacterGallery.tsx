@@ -1,10 +1,13 @@
-import { speechUrl, type VoiceCatalog } from "../../shared/voices";
+import { voiceRate, speechUrl, type VoiceCatalog } from "../../shared/voices";
 import { StageSelect } from "./StageSelect";
 import { CharacterHistory } from "./CharacterHistory";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { characterFields, type CastBook, type Character, type CharacterField } from "../../shared/characters";
 import { api } from "./api";
-import { bustFor, portraitUrl } from "./portraits";
+import {AnimatedBust} from "./AnimatedBust";
+import {layouts,type FaceLayout} from "./face-layout";
+import {auditionFrame,auditionLook} from "./audition";
+import { bustFor, portraits, portraitUrl } from "./portraits";
 
 const blank: Character = {
   id: "", voice:"", soul: "", portrait: "", color: "", name: "", tag: "", style: "", likes: "",
@@ -39,49 +42,109 @@ export function CharacterGallery() {
   return book ? <CharacterPages initial={book} /> : <p role="status">{error || "正在翻开人物志…"}</p>;
 }
 
-function VoiceSample({person,catalog}:{person:Character; catalog:VoiceCatalog}) {
+type Preview = {id:string; text:string; player:HTMLAudioElement; samples?:Float32Array; finished:boolean};
+
+function AuditionPortrait({preview,src,face,flip,onError}:{
+  preview:Preview;src:string;face:FaceLayout;flip:boolean;onError:()=>void;
+}){
+  const {player,text,samples,finished}=preview;
+  const [frame,setFrame]=useState(()=>auditionFrame(text,0,0));
+  useLayoutEffect(()=>{
+    if(finished) return;
+    function tick(){
+      const next=auditionFrame(text,player.currentTime,player.paused || player.ended ? 0 : player.duration,samples);
+      setFrame(old=>old.mouth===next.mouth && old.narrow===next.narrow ? old : next);
+    }
+    tick();
+    const timer=window.setInterval(tick,60);
+    return ()=>window.clearInterval(timer);
+  },[player,text,samples,finished]);
+  return <AnimatedBust src={src} face={face} flip={flip} onError={onError}
+    text="" animate live={!finished} mouth={frame.mouth} narrow={!finished && frame.narrow}
+    lookOverride={auditionLook(text)}/>;
+}
+
+function VoiceSample({person,catalog,onPreview,animated}:{
+  person:Character; catalog:VoiceCatalog;onPreview:(value:Preview|null)=>void;animated:boolean;
+}) {
   const audio=useRef<HTMLAudioElement>(null);
   const [status,setStatus]=useState<"idle"|"loading"|"playing">("idle");
   const [error,setError]=useState("");
   const job=useRef<AbortController|null>(null);
-  useLayoutEffect(() => {
-    const player = audio.current;
-    return () => {
-      job.current?.abort();
-      if (player?.hasAttribute("src")) {
-        player.pause();
-        player.removeAttribute("src");
-        player.load();
-      }
-    };
-  }, []);
   const selected=catalog.options.find(o=>o.value===catalog.bindings[person.id]);
+  useLayoutEffect(()=>()=>{job.current?.abort();},[]);
   if(!selected) return <small>可在编辑档案中选择对应音色。</small>;
   async function audition() {
-    if(status==="playing") { audio.current?.pause();setStatus("idle");return; }
     if(status==="loading") return;
+    job.current?.abort();
+    if(status==="playing") {setStatus("idle");return;}
+    const player=audio.current;
+    if(!player) return;
     setError("");setStatus("loading");
     const controller=new AbortController();
+    const {signal}=controller;
     job.current=controller;
+    const text=person.quote||"大家好，我是"+person.name+"。";
+    let url:string|undefined;
+    let hold:number|undefined;
+    let samples:Float32Array|undefined;
+    const fail=(message:string)=>{
+      if(signal.aborted) return;
+      controller.abort();
+      setStatus("idle");setError(message);
+    };
+    signal.addEventListener("abort",()=>{
+      window.clearTimeout(hold);
+      player.onended=player.onerror=player.onplaying=null;
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      if(url) URL.revokeObjectURL(url);
+      onPreview(null);
+    },{once:true});
     try {
       const r=await fetch("/api/studio-tts",{method:"POST",headers:{"Content-Type":"application/json","X-Theatre-TTS":"1"},
-        body:JSON.stringify({personaId:person.id,revision:catalog.revision,text:person.quote||"大家好，我是"+person.name+"。"}),signal:controller.signal});
+        body:JSON.stringify({personaId:person.id,revision:catalog.revision,text}),signal});
       const result=await r.json();
       if(!r.ok) throw new Error(result.error||"配音失败");
-      if(!audio.current || controller.signal.aborted) return;
-      audio.current.src=speechUrl(result.id);
-      await audio.current.play();
-      if (!controller.signal.aborted) setStatus("playing");
-    }catch(e){
-      if(!controller.signal.aborted){setStatus("idle");setError((e as Error).message);}
-    }
+      if(signal.aborted) return;
+      const source=speechUrl(result.id);
+      // Decode the same WAV once for metering without routing playback through Web Audio.
+      if(animated && typeof OfflineAudioContext!=="undefined"){
+        const wav=await fetch(source,{signal});
+        if(!wav.ok) throw new Error("无法读取试听音频");
+        const blob=await wav.blob();
+        if(signal.aborted) return;
+        url=URL.createObjectURL(blob);
+        try{
+          const buffer=await new OfflineAudioContext(1,1,24000).decodeAudioData(await blob.arrayBuffer());
+          samples=buffer.getChannelData(0);
+        }catch{ /* Native playback can still use the text timing fallback. */ }
+      }
+      if(signal.aborted) return;
+      player.onplaying=()=>{
+        setStatus("playing");
+        if(animated) onPreview({id:person.id,text,player,samples,finished:false});
+      };
+      player.onended=()=>{
+        setStatus("idle");
+        if(!animated){controller.abort();return;}
+        onPreview({id:person.id,text,player,finished:true});
+        hold=window.setTimeout(()=>controller.abort(),1100);
+      };
+      player.onerror=()=>fail("试听音频播放失败");
+      player.src=url??source;
+      player.preservesPitch=true;
+      player.playbackRate=voiceRate(person.id,text,result.seconds);
+      await player.play();
+    }catch(e){fail((e as Error).message);}
   }
   return <div className="cast-voice">
-    <audio ref={audio} onEnded={()=>setStatus("idle")} />
+    <audio ref={audio}/>
     <button type="button" disabled={status==="loading"} onClick={()=>void audition()}>
       {status==="loading"?"正在合成…":status==="playing"?"停止试听":"试听声音"}
     </button>
-    <small>{error||selected.label+" · 首次合成按量计费"}</small>
+    <small>{error||selected.label+" · 自动语速 · 首次合成按量计费"}</small>
   </div>;
 }
 
@@ -108,6 +171,10 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
   const bust = bustFor(person.portrait);
   const [failedPortrait, setFailedPortrait] = useState<string>();
   const portrait = image || bust.url;
+  const [preview,setPreview]=useState<Preview|null>(null);
+  const face=layouts[portraits.get(person.portrait)??""];
+  const animated=!!face && !draft && !!portrait && portrait!==failedPortrait;
+  const active=animated && page==="人物资料" && preview?.id===person.id ? preview : null;
   function edit(value?: Character) {
     top.current?.scrollIntoView({ block: "start" });
     setPage("人物资料");
@@ -138,7 +205,8 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
     </header>
     <div className="cast-spread">
       <div className="cast-landscape">
-        {portrait && portrait !== failedPortrait ? <img key={portrait} onError={() => setFailedPortrait(portrait)} src={portrait} alt={(person.name || "新人物") + "立绘"}
+        {active && portrait ? <AuditionPortrait preview={active} src={portrait} face={face} flip={bust.flip}
+          onError={()=>setFailedPortrait(portrait)}/> : portrait && portrait !== failedPortrait ? <img key={portrait} onError={() => setFailedPortrait(portrait)} src={portrait} alt={(person.name || "新人物") + "立绘"}
           className={bust.flip && !image ? "cast-flip" : undefined} />
           : <span>{person.name.slice(0, 1) || "✦"}</span>}
         {!draft && person.quote && <blockquote>「{person.quote}」</blockquote>}
@@ -190,7 +258,7 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
         <p aria-label="性格与发言习惯">{person.style}</p>
         <dl>{(["likes", "dislikes", "habit", "voice"] as const).map(k => person[k] &&
           <div key={k}><dt>{characterFields[k][0]}</dt><dd>{person[k]}</dd></div>)}</dl>
-        {catalog && catalog.revision===book.revision && <VoiceSample person={person} catalog={catalog}/>}
+        {catalog && catalog.revision===book.revision && <VoiceSample person={person} catalog={catalog} onPreview={setPreview} animated={animated}/>}
         {person.story && <aside><h4>村里的小故事</h4><p>{person.story}</p></aside>}
         <details className="cast-soul">
           <summary>对局人格</summary>

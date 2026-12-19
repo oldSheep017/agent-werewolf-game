@@ -8,10 +8,20 @@ export class PlaybackClock {
   private started=0;
   private speed=0;
   private listeners=new Set<()=>void>();
-  readonly script:ReturnType<typeof replayScript>;
+  private readonly read:ReturnType<typeof replayScript>;
+  private audio?:HTMLAudioElement;
+  private readonly letters:string[];
+  followAudio(audio?:HTMLAudioElement){this.audio=audio;}
+  script(ms:number){
+    const audio=this.audio;
+    if(!audio || !Number.isFinite(audio.duration) || !audio.duration) return this.read(ms);
+    const count=Math.ceil(this.letters.length*audio.currentTime/audio.duration);
+    return {text:this.letters.slice(0,count).join(""),live:!audio.paused && !audio.ended};
+  }
 
   constructor(text:string,private now=()=>performance.now()) {
-    this.script=replayScript(text);
+    this.read=replayScript(text);
+    this.letters=Array.from(text);
   }
   private sample=0;
   private update=()=>{

@@ -5,6 +5,7 @@ import { naturalSeats } from "./viewpoint";
 import type { Monologue } from "../../server/engine";
 import { AsideLine } from "./Monologues";
 import { Avatar, agentLabel } from "./Avatar";
+import type { Mouth } from "./face-sprites";
 import { AnimatedBust } from "./AnimatedBust";
 import { layouts } from "./face-layout";
 import type { Affect } from "./performance";
@@ -15,7 +16,8 @@ type Props = {
   player: View["players"][number];
   index: number;
   line?: Monologue;
-  speech: { kind: string; text: string; live: boolean; previous: boolean };
+  speech: { mouth?:Mouth; kind: string; text: string; live: boolean; previous: boolean };
+  prior?:string;
   replay: boolean;
   showArt?: boolean;
   motion?: "full" | "simple" | "off";
@@ -26,14 +28,15 @@ type Props = {
   onSelect: (id: string) => void;
 };
 
-export function SpeechCaption({ player, index, line, speech, replay, seats, onSelect, showArt = true, motion = "off", affect, clock, playing }: Props) {
+export function SpeechCaption({ prior, player, index, line, speech, replay, seats, onSelect, showArt = true, motion = "off", affect, clock, playing }: Props) {
   const elapsed = usePlayhead(clock);
   const spoken = clock && (playing || elapsed > 0) ? clock.script(elapsed) : speech;
   const progress = clock && playing && motion === "full" && speech.text.length
     ? spoken.text.length / speech.text.length : undefined;
   const [failedUrl, setFailedUrl] = useState<string>();
   const face = player.portrait ?? player.name;
-  const expression = speechExpression(speech.previous);
+  const waiting=["thinking","human","preparing"].includes(speech.kind);
+  const expression = speechExpression(waiting||speech.previous);
   const layout = motion !== "off" && layouts[portraits.get(face) ?? ""];
   const { url: bust, flip } = bustFor(face, layout ? "idle" : expression);
   const showBust = showArt && bust && bust !== failedUrl;
@@ -45,7 +48,7 @@ export function SpeechCaption({ player, index, line, speech, replay, seats, onSe
       <button type="button" onClick={() => onSelect(player.id)} aria-label={player.name + "的身份卡与记录"}>
         {showBust && layout ? (
           <AnimatedBust key={replay ? bust + speech.text : bust} src={bust} face={layout} flip={flip} emotion={line?.emotion ?? affect}
-            text={spoken.text} live={spoken.live && (!replay || !!playing)} animate={motion === "full"}
+            text={spoken.text} mouth={speech.mouth} live={spoken.live && (!replay || !!playing)} animate={motion === "full"}
             onError={() => setFailedUrl(bust)} />
         ) : showBust ? (
           <img key={bust} src={bust} alt="" draggable={false} onError={() => setFailedUrl(bust)}
@@ -58,11 +61,12 @@ export function SpeechCaption({ player, index, line, speech, replay, seats, onSe
       <div>
         <header>
           <strong>{String(player.seat ?? index + 1).padStart(2, "0")} · {player.name}</strong>
-          <span>{status}{action}</span>
+          <span>{waiting?(speech.kind==="human"?"等待真人发言":speech.kind==="preparing"?"准备发言":"思考中"):status+action}</span>
           <small>{agentLabel(player, index)}</small>
         </header>
-        <RevealedSpeech progress={progress} key={replay ? speech.text : "live"} text={speech.text} live={speech.live} seats={seats} onSelect={onSelect} />
-        {line && <AsideLine line={line} />}
+        {waiting ? <Thought key={speech.kind} prior={prior} kind={speech.kind} style={player.style} motion={motion}/> :
+        <RevealedSpeech progress={progress} key={replay ? speech.text : "live"} text={speech.text} live={speech.live} seats={seats} onSelect={onSelect} />}
+        {!waiting && line && <AsideLine line={line} />}
       </div>
     </section>
   );
@@ -99,4 +103,15 @@ function RevealedSpeech({ text, live, progress, seats, onSelect }: { text: strin
       {live && <i className="stream-caret" aria-hidden="true" />}
     </p>
   );
+}
+
+function Thought({prior,kind,style,motion}:{prior?:string;kind:string;style:string;motion:string}){
+  const [phase,setPhase]=useState(0);
+  useLayoutEffect(()=>{
+    const timers=[2400,8000,25000].map((ms,i)=>setTimeout(()=>setPhase(i+1),ms));
+    return ()=>timers.forEach(clearTimeout);
+  },[]);
+  const hint=/时间|归纳/.test(style)?"在梳理事情的先后顺序":/证据|谨慎/.test(style)?"在核对刚才的说法":/直接|直率/.test(style)?"准备回应":"在组织语言";
+  const message=kind==="human"?"等待对方提交发言":phase===3?"仍在等待响应，可以暂停":kind==="preparing"?"正在准备声音":phase===2&&prior?"上位发言  ·  「"+(Array.from(prior).length>44?"…":"")+Array.from(prior).slice(-44).join("")+"」":phase?hint:"正在整理思路";
+  return <p role="status" className="thinking-line" data-motion={motion}><span aria-hidden="true"><i/><i/><i/></span>{message}</p>
 }

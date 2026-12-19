@@ -8,7 +8,7 @@ import { dimensions, loadArt, paint } from "./film";
 import { clock, cueAt, editClip, highlights, makeClips, restoreDraft, songUrl, srt, timeline,
   type Clip, type Draft, type Edit, type Music, type Shot } from "./timeline";
 import { duck } from "./mix";
-import { bindVoice, generateTake, speechUrl, voicedClip, voiceFor, voiceKey, type Casting, type Takes } from "./voice";
+import { takeRate, bindVoice, generateTake, speechUrl, voicedClip, voiceFor, voiceKey, type Casting, type Takes } from "./voice";
 import "./studio.css";
 
 
@@ -142,9 +142,12 @@ function Editor({id,clips,art,catalog,setBusy}: Source & {id:string;setBusy:(b:b
     const player=speech.current;
     if(!player || !current?.take || (!playing && !listening)) return;
     const offset=listening?0:Math.max(0,currentTime.current-current.start);
-    if(offset>=current.take.seconds) return;
+    const tempo=takeRate(current,current.take);
+    if(offset*tempo>=current.take.seconds) return;
     player.src=speechUrl(current.take.id);
-    player.currentTime=offset;
+    player.currentTime=offset*tempo;
+    player.preservesPitch=true;
+    player.playbackRate=tempo;
     void player.play().catch(e=>{
       if(e.name!=="AbortError"){setListening(false);setError("无法播放配音，请移除后重新生成。");}
     });

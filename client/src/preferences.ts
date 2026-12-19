@@ -8,7 +8,7 @@ export const defaults = {
   startup: "resume", god: false, log: true, immersive: false, pauseOnExit: true, confirmNew: true,
   theme: "auto", text: "standard", zoom: "100", brightness: 100,
   director: true, names: true, badges: true, bust: true, viewpoints: true, votes: true, motion: "full",
-  master: 100, voice: false, voiceVolume: 90, music: false, volume: 35, effects: 100, track: "auto", muteAway: true,
+  master: 100, nightHost: true, pipeline: true, voice: false, voiceVolume: 90, music: false, volume: 35, effects: 100, track: "auto", muteAway: true,
   holdMs: defaultPace.holdMs, actionMs: defaultPace.actionMs, fastNight: defaultPace.fastNight, speed: "1", stream: true, scroll: true, replay: "1", review: false,
 };
 export type Preferences = typeof defaults;
@@ -55,6 +55,8 @@ export const categories: { title: string; fields: Field[] }[] = [
   { title: "声音设置", fields: [
     { key: "master", label: "主音量", ...volume },
     { key: "voice", label: "人物配音", note: "开启后，公开发言和遗言会发送到配音平台，按量计费。回放只读本地缓存。" },
+    { key: "nightHost", label: "夜间主持人", note: "自动对局按板子报幕。开启人物配音后朗读，首次合成按量计费。快速夜晚跳过报幕。" },
+    { key: "pipeline", label: "流式配音与提前推理", note: "现场边合成边播放，连续发言时提前请求下一位 AI。提前退出也可能计费。" },
     { key: "voiceVolume", label: "人声音量", ...volume },
     { key: "music", label: "背景音乐", note: "大厅播放《Moonlit Village Secret》，进入圆桌后按下方设置切换。" },
     { key: "volume", label: "音乐音量", ...volume },

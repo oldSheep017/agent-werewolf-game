@@ -1,3 +1,4 @@
+import { listenLocal } from "./listen-local";
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve, dirname, extname } from "node:path";
@@ -65,33 +66,10 @@ const vite = production
     });
 let port = Number(process.env.PORT ?? 5196);
 if (!Number.isInteger(port) || port < 1024 || port > 65500) port = 5196;
-async function listen() {
-  for (let n = 0; n < 100; n++, port++) {
-    try {
-      await new Promise<void>((ok, fail) => {
-        const onError = (e: Error) => {
-          server.off("listening", onListen);
-          fail(e);
-        };
-        const onListen = () => {
-          server.off("error", onError);
-          ok();
-        };
-        server.once("error", onError);
-        server.once("listening", onListen);
-        server.listen(port, "127.0.0.1");
-      });
-      console.log(
-        `\n  月下疑局 · 智能体狼人杀剧场\n  Local: http://127.0.0.1:${port}\n  ${production ? "本地生产预览" : "React 开发模式"} · 仅监听本机\n`,
-      );
-      return;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== "EADDRINUSE") throw e;
-    }
-  }
-  throw new Error("没有可用的本地端口");
-}
-await listen();
+port = await listenLocal(server, port);
+console.log(
+  `\n  月下疑局 · 智能体狼人杀剧场\n  Local: http://127.0.0.1:${port}\n  ${production ? "本地生产预览" : "React 开发模式"} · 仅监听本机\n`,
+);
 // 退出前把仍在节流队列里的存档传完，最多等 15 秒，避免网络阻塞关停。
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

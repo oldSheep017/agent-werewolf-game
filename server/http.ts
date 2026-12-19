@@ -1,3 +1,4 @@
+import { recordVoice } from "./observatory";
 import { createSpeechStore } from "./studio-tts";
 import { saveStudioExport } from "./studio-export";
 import { DataCenter } from "./data-center";
@@ -23,7 +24,7 @@ export function createApi(
   dataDir: string,
   store: ArchiveStore = createArchiveStore(dataDir),
 ) {
-  const speech = createSpeechStore(dataDir);
+  const speech = createSpeechStore(dataDir,undefined,fetch,event=>recordVoice(dataDir,event));
   function mapping(value:unknown,provider:unknown) {
     const catalog=speech.catalog(characters.read());
     if(provider!==catalog.provider || typeof value!=="string" || !catalog.options.some(o=>o.value===value))
@@ -85,7 +86,7 @@ export function createApi(
     );
   }
   const bindSession = (s: Session) => {
-    s.narrate=(personaId,text)=>speech.generate(characters.read(),personaId,text);
+    s.narrate=(personaId,text,onStart)=>speech.generate(characters.read(),personaId,text,false,undefined,"现场",onStart);
     return catalog.pin(s.game.s.players.flatMap(p => p.agent ? [p.agent.id] : []));
   };
   let withSeats = session ? bindSession(session) : catalog.run.bind(catalog);
@@ -154,7 +155,14 @@ export function createApi(
       if (url.pathname === "/api/studio-tts" && req.method === "GET") {
         const id = url.searchParams.get("id");
         if (!id) send(res, 200, speech.catalog(characters.read()));
-        else {
+        else if(url.searchParams.get("pcm")==="1"){
+          const feed=speech.feed(id);
+          const cached=feed?null:await speech.read(id).catch(()=>null);
+          if(!feed&&!cached){send(res,404,{error:"语音流已结束"});return true;}
+          res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store","Cross-Origin-Resource-Policy":"same-origin"});
+          if(feed)feed.attach(res);
+          else res.end(cached!.subarray(44));
+        } else {
           const bytes = await speech.read(id).catch(() => null);
           if (!bytes) send(res, 404, { error: "本地配音已丢失，请重新生成。" });
           else {
@@ -177,7 +185,7 @@ export function createApi(
           characters.bindVoice(b.personaId,selected.provider,selected.value,b.revision);
           send(res,200,speech.catalog(characters.read()));
         } else {
-          send(res,200,await speech.generate(characters.read(), b.personaId,b.text,b.cacheOnly===true,b.revision));
+          send(res,200,await speech.generate(characters.read(), b.personaId,b.text,b.cacheOnly===true,b.revision,b.cacheOnly===true?"回放":b.source==="studio"?"制作室":"试听"));
         }
         return true;
       }
@@ -196,6 +204,7 @@ export function createApi(
         const notify = () => {
           const payload = JSON.stringify({
             liveId: session?.game.s.id ?? null,
+            host: session?.host.forViewer(god),
             draft: session ? session.speechDraft(god) : null,
           });
           if (!res.destroyed && payload !== lastPayload) { lastPayload = payload; res.write("data: " + payload + "\n\n"); }
@@ -438,7 +447,10 @@ export function createApi(
         return true;
       }
       if (url.pathname === "/api/pace") {
+        const previous = session.pace;
         session.pace = parsePace(b.pace);
+        if (!session.pace.nightHost || session.pace.fastNight || previous.voice !== session.pace.voice || previous.nightDetails !== session.pace.nightDetails)
+          session.host.stop();
         if(!session.pace.voice) session.finishVoice(session.speechDraft()?.audio?.cue);
         send(res, 200, { ok: true });
         return true;

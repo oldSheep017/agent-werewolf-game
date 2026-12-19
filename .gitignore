@@ -19,3 +19,7 @@ data/
 /assets/*
 !/assets/cast/
 !/assets/stage/
+!/docs/game-awareness.md
+
+# 生成原稿只保留在本机，剧场加载 client 目录下的成品
+/generated_images/

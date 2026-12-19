@@ -1,7 +1,8 @@
 /** Original locally synthesized, seamless score loops. No external samples. */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 const rate = 22050;
-function render(night: boolean) {
+export function render(night: boolean) {
   const beat = 60 / (night ? 72 : 96), length = Math.round(32 * beat * rate);
   const track = new Float64Array(length);
   const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
@@ -33,6 +34,10 @@ function render(night: boolean) {
   for(let i=0;i<length;i++)wav.writeInt16LE(Math.round(Math.tanh(track[i])*.72*32767),44+i*2);
   return wav;
 }
-mkdirSync("assets/audio-wav",{recursive:true});
-for(const night of [false,true])writeFileSync(`assets/audio-wav/${night?"night-moonlight":"day-woodland"}-v1.wav`,render(night));
-console.log("Generated original day/night music loops locally.");
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  mkdirSync("assets/audio-wav", { recursive: true });
+  for (const night of [false, true]) {
+    writeFileSync(`assets/audio-wav/${night ? "night-moonlight" : "day-woodland"}-v1.wav`, render(night));
+  }
+  console.log("Generated original day/night music loops locally.");
+}

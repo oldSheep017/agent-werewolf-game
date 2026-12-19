@@ -141,7 +141,7 @@ function BallotReveal({scene,v,simple,rate,directed}:{scene:BallotScene;v:View;s
   </>;
 }
 
-export function SceneContent({scene,v,god,simple,rate,directed=false}:{directed?:boolean;scene:Scene;v:View;god:boolean;simple:boolean;rate:number}) {
+export function SceneContent({scene,v,god,simple,rate,directed=false,hosted=false}:{hosted?:boolean;directed?:boolean;scene:Scene;v:View;god:boolean;simple:boolean;rate:number}) {
   if (scene.kind==="deal") return <Deal players={v.players} god={god}/>;
   if (scene.kind==="ballot") return <BallotReveal directed={directed} scene={scene} v={v} simple={simple} rate={rate}/>;
   if (scene.kind==="departure") return <>
@@ -152,11 +152,12 @@ export function SceneContent({scene,v,god,simple,rate,directed=false}:{directed?
     <header><small>第 {scene.round} 日</small><h2>{scene.title}</h2></header>
   </>;
   const dawn=scene.kind==="dawn";
-  return <header><MoonSeal sun={dawn}/><small>第 {scene.round} {dawn ? "日" : "夜"}</small>
-    <h2>{dawn ? "天亮了，请睁眼" : "天黑请闭眼"}</h2></header>;
+  return <header><span className="show-seal night-medallion" data-icon={dawn?"sun":"moon"} aria-hidden="true"/><small>第 {scene.round} {dawn ? "日" : "夜"}</small>
+    <h2>{hosted ? (dawn ? "晨光初现" : "夜幕降临") : (dawn ? "天亮了，请睁眼" : "天黑请闭眼")}</h2></header>;
 }
 
-export function StageShow({show,v,god,simple,rate,done,directed=false}:{
+export function StageShow({show,v,god,simple,rate,done,directed=false,hosted=false}:{
+  hosted?:boolean;
   directed?:boolean;
   show:Show;v:View;god:boolean;simple:boolean;rate:number;done:()=>void;
 }) {
@@ -183,7 +184,7 @@ export function StageShow({show,v,god,simple,rate,done,directed=false}:{
     <section className={"show-scene show-"+scene.kind+(directed && !simple ? " directed" : "")} key={index}>
       <div className="show-dust" aria-hidden="true">{Array.from({length:24},(_,i)=>
         <i key={i} style={vars({"--x":(i*37)%100+"%","--y":(i*61)%100+"%","--lag":-(i%7)*.35+"s"})}/>)}</div>
-      <SceneContent directed={directed} scene={scene} v={v} god={god} simple={simple} rate={rate}/>
+      <SceneContent hosted={hosted} directed={directed} scene={scene} v={v} god={god} simple={simple} rate={rate}/>
     </section>
     <button type="button" onClick={done}>跳过演出 <span aria-hidden="true">»</span></button>
   </dialog>;

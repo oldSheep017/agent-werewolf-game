@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { render } from "../scripts/generate-music";
+import { existsSync, readFileSync } from "node:fs";
 import { speechText, readCompletion } from "../server/streaming";
 import { Session } from "../server/session";
 import type { Action } from "../server/engine";
@@ -66,7 +67,10 @@ test("wolf private streaming stays out of public views and closing a session cle
   assert.equal(new Session().speechDraft(true),null);
 });
 test("source PCM loops are clean and the published FLAC tracks exist",()=>{
-  const files=["day-woodland","night-moonlight"].map(n=>readFileSync(`assets/audio-wav/${n}-v1.wav`));
+  const files=["day-woodland","night-moonlight"].map(n=>{
+    const file=`assets/audio-wav/${n}-v1.wav`;
+    return existsSync(file) ? readFileSync(file) : render(n==="night-moonlight");
+  });
   assert.notDeepEqual(files[0],files[1]);
   for(const b of files){assert.equal(b.toString("ascii",0,4),"RIFF");assert.equal(b.toString("ascii",8,12),"WAVE");assert.equal(b.readUInt16LE(22),1);assert.equal(b.readUInt32LE(24),22050);
     let peak=0,energy=0;for(let i=44;i<b.length;i+=2){const x=b.readInt16LE(i);peak=Math.max(peak,Math.abs(x));energy+=x*x;}

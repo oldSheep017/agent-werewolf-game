@@ -1,3 +1,5 @@
+import { awarenessBrief } from "./awareness";
+import { dialogueBrief, demoAnswer, demoProbe } from "./character-engine/dialogue";
 import { ContextOverflow, isOverflow, estimateTokens, prepareContext } from "./context-window";
 import { defaultAI, type AISettings } from "../shared/ai-settings";
 import { coordinationBrief } from "./coordination";
@@ -217,7 +219,7 @@ export function roleBrief(packet: Packet) {
     packet.task.type === "lastWords"
       ? "【当前频道：公开遗言】你已被白天投票放逐，现在发表一次公开遗言。结合你在出局时知道的公开投票和个人情报，留下判断或建议；不得假称已经发生的后续行动。遗言里可以说明自己跳过的身份，不要新编一条和白天发言矛盾的查验或用药。用口语化的自然中文，可以有情绪和口头禅，别写成书面声明。发言后不能继续参与。"
       : packet.task.type === "speak"
-      ? `【当前频道：全场公开发言】本次 text 会原样广播给所有存活玩家和观众，不是夜间狼人私聊。现在已经天亮，夜间行动已经结算，不要再等待天亮或安排本夜行动。用你的座位说话，自称哪个身份由临场判断，只能跳本局配置中的身份，也可以不跳。说话要像真人坐在桌边聊天：口语化、短句，语气跟着你自己的表达倾向，不要全桌共用一套口头禅。别写成书面报告、列点或客服腔。要有一个具体观察，并带上怀疑或信任；票可以表态，也可以暂时不锁票、拆票或再听一位，别只说「信息不多、先观察」。若已决定公开承诺投票，就用「我投几号」直说并填实际座位，仍在考虑时请说清是倾向。跳身份时只跳本局配置里有的身份，并把话说圆：预言家报出查验对象和「狼人/好人」，女巫说明救、毒或没用，${examples}村民只谈公开信息、不编夜间结果。说法要和你前面的发言一致。不要空喊身份，不要看见别人跳就无意义地再跳一个。严禁出现模型名、AI 身份等场外元信息，严禁照抄系统给你的身份描述。依据与意图只写在私有 strategySummary 里，它不会广播给其他玩家。`
+      ? `【当前频道：全场公开发言】本次 text 会原样广播给所有存活玩家和观众，不是夜间狼人私聊。现在已经天亮，夜间行动已经结算，不要再等待天亮或安排本夜行动。用你的座位说话，自称哪个身份由临场判断，只能跳本局配置中的身份，也可以不跳。说话要像真人坐在桌边聊天：口语化、短句，语气跟着你自己的表达倾向，不要全桌共用一套口头禅。别写成书面报告、列点或客服腔。要有一个具体观察，并带上怀疑或信任；票可以表态，也可以暂时不锁票或拆票，只有后面还有人能说话时才可再听一位，别只说「信息不多、先观察」。若已决定公开承诺投票，就用「我投几号」直说并填实际座位，仍在考虑时请说清是倾向。跳身份时只跳本局配置里有的身份，并把话说圆：预言家报出查验对象和「狼人/好人」，女巫说明救、毒或没用，${examples}村民只谈公开信息、不编夜间结果。说法要和你前面的发言一致。不要空喊身份，不要看见别人跳就无意义地再跳一个。严禁出现模型名、AI 身份等场外元信息，严禁照抄系统给你的身份描述。依据与意图只写在私有 strategySummary 里，它不会广播给其他玩家。`
       : packet.task.type === "wolfDiscuss"
         ? `【当前频道：狼人同伴私聊】现在是夜晚，本次 text 只有存活狼人同伴能看见。先商量明天白天要不要跳，并收成一句能执行的约定。按今天的发言和死讯挑一种，不要每晚重复：全体深水；一人跳预言家并指定查杀或金水；一人跳女巫并说明救、毒或没用；${available("守卫") ? "一人跳守卫并说明守护了谁；" : ""}或约定倒钩，由一人跳预言家把查杀打在同伴身上。除了这句约定里的倒钩，不要把查杀或毒药打在同伴身上。后一晚有人起跳、票型变了或死了人，可以改约定，不要照抄昨夜。没有合适的跳法就直说今晚不跳、都深水。然后再定今晚刀谁。像狼队友私下商量，口语化、直接。不要假设这些话白天已经公开。刀人随后必须在 wolfVote 里选目标，讨论不能代替击杀。`
         : packet.task.type === "sheriffSignup"
@@ -255,6 +257,7 @@ export function personalityBrief(packet: Packet) {
       : "把偏好用在权衡证据上，遇到反证可以改变判断。不要给行动添加台词。",
     packet.emotion && "emotion 是你行动前的短暂感受。intensity 从 0 到 100，越高感受越强。把它融进独白和说话节奏，仍按原有人格表达，也可以克制或掩饰。情绪和触发原因只供本人参考，不是阵营或身份依据，不因情绪强制改票。公开台词不得照读标签、分值或私密原因。",
     player.quote && "player.quote 只作语气示例，不必照读或每轮重复。",
+    dialogueBrief(packet),
   ];
   return guidance.filter(Boolean).join("\n");
 }
@@ -313,6 +316,7 @@ export function messages(packet: Packet, correction?: string, ai = defaultAI) {
     "别人说救过你，只能说「某人声称救了我」。平安夜不能证明你吃刀或获救。没有本人可见的结果时，不能声称收到系统通知。",
     "cognition.relations 是你对各席最后一次明确表态，trust 为信任，suspect 为怀疑。按轮次和新证据重新权衡，未列出表示没有记录。",
     "declarations 是近期公开自称与放逐票承诺，checks 只提示自己值得复核的发言。两者由规则提取，可能漏判或误判，按 eventId 回看原文。",
+    awarenessBrief(packet),
     reasoningBrief(packet),
     coordinationBrief(packet),
     "可以策略性伪装或改票。不要把伪装写成私有经历，改变立场时在 assessment 的 reason 里简述新依据。不要输出 source 或 cognition。",
@@ -776,9 +780,6 @@ export const demoProvider: Provider = async (p, signal, _correction, _agent, onT
   if (p.task.type === "sheriffDirection")
     a.direction = rand < 0.5 ? "left" : "right";
   if (p.task.type === "speak" || p.task.type === "lastWords") {
-    const last = p.memory
-      .filter((e) => e.type === "speech" && e.playerId !== p.player.id)
-      .at(-1);
     const target =
       knownWolf ??
       choose(
@@ -792,7 +793,10 @@ export const demoProvider: Provider = async (p, signal, _correction, _agent, onT
     const myWitch = mine.match(/说(救|毒)了(\d+)号/);
     const myGuard = mine.match(/说守护了(\d+)号/);
     const mySeer = mine.match(/跳预言家，查杀(\d+)号/);
-    const question = p.coordination?.questions?.find(q => q.to === p.player.id && !q.nextSpeech);
+    const question = p.coordination?.questions?.filter(q => q.to === p.player.id && !q.nextSpeech).at(-1);
+    const asked = question && p.memory.find(e=>e.id===question.eventId && e.audience==="public" && e.type==="speech");
+    const prompt = asked?.text.split(/(?<=[。！？!?])/u).find(line=>
+      line.match(/(1[0-2]|[1-9])号(?:玩家)?[，,：: ]*你/u)?.[1]===p.player.id.slice(1) && /[?？]/u.test(line))??"";
     const challenged = question && p.cognition?.reports.find(r => r.playerId === p.player.id &&
       r.eventId < question.eventId && r.round === p.round);
     const challenge = p.cognition?.reports.find(r => r.round === p.round && r.claimed === "wolf" &&
@@ -803,10 +807,12 @@ export const demoProvider: Provider = async (p, signal, _correction, _agent, onT
       ownChecks.length > 0 &&
       (p.task.type === "lastWords" ||
         (!!knownWolf ? p.round > 1 || rand > 0.62 : p.round > 1 && rand > 0.58));
-    if (challenged && question && p.memory.find(e => e.id === question.eventId)?.text.includes("为什么选")) {
+    if (challenged && question && /为什么选|为什么验|怎么会验|为啥验/.test(prompt)) {
       const reason = p.round === 1 ? "首夜还没听过发言，我只是选了个起点" : "我想缩小还没核实的范围";
       a.text = `回${name(question.from)}，${reason}。我报的是${name(challenged.targetId)}为${challenged.claimed === "wolf" ? "狼人" : "好人"}，你可以把我的票和这句话对着看。`;
       a.strategySummary = "演示：回应查验动机，接受后续票型核对。";
+    } else if (p.task.type === "lastWords" && !seerShouldClaim) {
+      a.text = target ? `我就留一句。等${name(target)}下次开口，听听他怎么解释今天这票。要是我猜错了，你们别跟着我错。` : "我这就走了。今天这轮票，记得跟投票前说过的话对一对。";
     } else if (wolfSide && myHook && (canCut || publicHook?.from === p.player.id)) {
       a.text = `我是预言家。昨晚我查了${name(myHook)}，结果是狼人。今天先出${name(myHook)}，票跟我。`;
       a.strategySummary = "演示：按夜里约定倒钩，公开跳预言家。";
@@ -826,43 +832,21 @@ export const demoProvider: Provider = async (p, signal, _correction, _agent, onT
       const check = ownChecks.at(-1)!;
       a.text = `我是预言家。我的查验结果：${name(check.targetId)}是${check.alignment === "wolf" ? "狼人" : "好人"}。${knownWolf ? `今天建议投${name(knownWolf)}，也请大家核对我的前后发言。` : "这条信息只能缩小范围，不能证明其他人有罪。"}`;
     } else if (question && target) {
-      a.text = `回${name(question.from)}，我目前更留意${name(target)}，但还没有实证。我会对照他这轮的发言和最后一票再判断。`;
+      a.text = demoAnswer(prompt,name(question.from),name(target));
       a.strategySummary = "演示：回应点名，说明后续核实条件。";
     } else if (challenge && !wolfSide && !p.coordination?.questions?.some(q => q.to === challenge.playerId)) {
       a.text = `${name(challenge.playerId)}，你为什么选${name(challenge.targetId)}查验？我想先听理由，再看被查的人怎么回应。`;
       a.strategySummary = "演示：交叉核实公开报验，暂不直接跟票。";
     } else {
       const who = name(target);
-      const heard = last ? name(last.playerId!) : "刚才的发言";
-      const style = p.player.style;
-      const bank =
-        style.includes("追问") || style.includes("敏锐")
-          ? [
-              `${who}，你最怀疑谁？先说你自己的依据。`,
-              `我先追一句：${heard} 里和 ${who} 对不上的是哪一件事？这票我先不锁。`,
-            ]
-          : style.includes("直接") || style.includes("积极")
-            ? [
-                `我这轮先看${who}。先听他把最信任的人和理由讲清楚。`,
-                `${who}，你今天准备投谁？等揭票我会再对一遍。`,
-              ]
-            : style.includes("温和") || style.includes("耐心")
-              ? [
-                  `${heard} 我听见了。我暂时更在意${who}，不过还想听下一位，票先不锁。`,
-                  `我不想直接跟风。${who} 再解释一句，我再决定投不投。`,
-                ]
-              : [
-                  `先把公开事实和猜测分开。我的疑问在${who}，不一定今天就出。`,
-                  `${who} 若站得住，应该说得清自己为什么这么票。我再听一位。`,
-                ];
-      a.text = bank[(Number(p.player.id.slice(1)) + p.round) % bank.length];
+      a.text = demoProbe(p,who);
     }
   }
   a.monologue = demoMonologue(p, a, rand);
   if (p.emotion && p.emotion.intensity >= 35 && a.type === "speak" && a.text) {
     const openings: Record<string,string> = {恼火:"等一下，先听我说。", 委屈:"我只想把话说清楚。", 失落:"唉，我还是得说。", 紧张:"让我缓一下。"};
     const intro = openings[p.emotion.mood];
-    if (intro && !a.text.startsWith("我是")) a.text = intro + a.text;
+    if (intro && !a.text.startsWith("我是") && !p.memory.some(e=>e.type==="speech" && e.playerId===p.player.id && e.text.startsWith(intro))) a.text = intro + a.text;
   }
   if (a.text && onText) {
     const chars = [...a.text];

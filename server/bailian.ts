@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import {collectPcm} from "./pcm";
 const voiceOptions = [
   ["Cherry","芊悦 · 明亮亲切"], ["Serena","苏瑶 · 温柔舒缓"],
   ["Maia","四月 · 知性柔和"], ["Katerina","卡捷琳娜 · 成熟"],
@@ -12,17 +14,27 @@ const model = "qwen3-tts-flash";
 const endpoint = "https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation";
 const limit = 24 * 1024 * 1024;
 
-async function synthesize(text:string, voice:string, key:string, request:typeof fetch) {
+async function synthesize(text:string, voice:string, key:string, request:typeof fetch, publish?:(pcm:Buffer)=>void) {
   const signal = AbortSignal.timeout(90000);
-  const response = await request(endpoint, {
+  const submit = () => request(endpoint, {
     method:"POST", redirect:"error", signal,
-    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+    headers:{...(publish && {"X-DashScope-SSE":"enable"}),Authorization:"Bearer "+key,"Content-Type":"application/json"},
     body:JSON.stringify({model,input:{text,voice,language_type:"Chinese"}}),
   });
+  let response = await submit();
+  // A lost response may already have been billed. Only repeat an explicitly
+  // rejected request with a short, server-supplied retry interval.
+  const after = response.headers.get("retry-after")?.trim();
+  if ([429,503].includes(response.status) && after && /^[012]$/.test(after)) {
+    await response.body?.cancel().catch(()=>{});
+    await sleep(Math.max(250, Number(after)*1000), undefined, {signal});
+    response = await submit();
+  }
   if (response.status === 401 || response.status === 403)
     throw new Error("百炼鉴权失败，请检查北京地域的 DASHSCOPE_API_KEY 和模型权限。");
   if (response.status === 429) throw new Error("百炼请求过快或额度不足，请稍后再试。");
   if (!response.ok) throw new Error("百炼配音失败（HTTP "+response.status+"），请检查文本、余额与模型权限。");
+  if(publish && response.headers.get("content-type")?.includes("text/event-stream")) return collectPcm(response,publish,limit);
   const result = await response.json();
   const source = result?.output?.audio?.url;
   if (typeof source !== "string") throw new Error("百炼未返回音频，请检查台词与音色。");
@@ -31,7 +43,25 @@ async function synthesize(text:string, voice:string, key:string, request:typeof 
       !/^dashscope-result-[a-z0-9-]+\.oss-cn-beijing\.aliyuncs\.com$/.test(url.hostname))
     throw new Error("百炼音频来源不符合预期。");
   url.protocol="https:";
+  // Retrying the signed GET never submits a second synthesis job.
+  for (let attempt=0;;attempt++) {
+    try {
+      return await download(url, signal, request);
+    } catch (e) {
+      if (attempt || signal.aborted || !(e instanceof TypeError || e instanceof TemporaryDownloadError)) throw e;
+      await sleep(300, undefined, {signal});
+    }
+  }
+}
+
+class TemporaryDownloadError extends Error {}
+
+async function download(url:URL, signal:AbortSignal, request:typeof fetch) {
   const audio = await request(url, {redirect:"error", signal});
+  if ([408,500,502,503,504].includes(audio.status)) {
+    await audio.body?.cancel().catch(()=>{});
+    throw new TemporaryDownloadError("百炼音频下载暂时不可用。");
+  }
   if (!audio.ok || !audio.body) throw new Error("无法下载百炼生成的音频，请稍后重试。");
   const chunks:Buffer[]=[];
   let total=0;

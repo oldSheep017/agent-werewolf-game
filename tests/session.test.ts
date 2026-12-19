@@ -634,3 +634,25 @@ test("并行投票按席位设置窗口，超限只重试对应玩家", async ()
   assert.ok(first[1].context?.retry);
   assert.equal(s.game.s.events.filter(e=>e.type === "votes").length,1);
 });
+
+test("回放快照复用已完成请求，续局不回写历史或重复落子",async t=>{
+  const s=new Session("demo",undefined,fast);
+  t.after(()=>s.close());
+  await s.step();
+  await s.step();
+  const prior=s.frames.at(-1)!;
+  const before=JSON.stringify(prior);
+  await s.step();
+  assert.ok(prior.audits.length);
+  assert.notEqual(prior.audits[0],s.game.s.audits[0]);
+  assert.equal(prior.audits[0],s.frames.at(-1)!.audits[0]);
+  assert.equal(JSON.stringify(prior),before);
+  const resumed=new Session("demo",undefined,fast,undefined,undefined,6,JSON.parse(JSON.stringify(s.frames)));
+  t.after(()=>resumed.close());
+  const events=resumed.game.s.events.length;
+  const calls=resumed.game.s.usage.calls;
+  await resumed.step();
+  assert.ok(resumed.game.s.events.length>events);
+  assert.equal(resumed.game.s.usage.calls,calls+1);
+  assert.deepEqual(resumed.frames.slice(0,s.frames.length),JSON.parse(JSON.stringify(s.frames)));
+});

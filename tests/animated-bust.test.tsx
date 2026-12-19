@@ -40,9 +40,29 @@ test("12 人立绘各自定位，简洁和关闭模式、上传图片不误用�
     const html=render(name,"full");
     assert.ok(html.includes(slug+"-idle-bust.webp"));
     assert.match(html,/data-look="怀疑"/);
-    assert.equal(html.match(/class="cel-lid"/g)?.length,2);
+    assert.match(html,/<canvas[^>]+data-mouth="0"/);
+    assert.doesNotMatch(html,/cel-lid|cel-accent/);
     assert.match(render(name,"simple"),/data-motion="still"/);
     assert.doesNotMatch(render(name,"off"),/cel-bust/);
     assert.doesNotMatch(render(name,"full","a".repeat(64)),/cel-bust/);
   }
+});
+
+import {sampleLevel} from "../client/src/live-pcm";
+import {reaction,speakingFrame} from "../client/src/face-sprites";
+import {existsSync} from "node:fs";
+test("口型随正在播放的 PCM 变化，缓冲间隙和停顿闭嘴",()=>{
+  const pcm=new Float32Array(1920);
+  pcm.fill(.15,960);
+  for(const offset of [-1,0,.08]) assert.equal(speakingFrame("啊",sampleLevel(pcm,offset)),0);
+  assert.equal(speakingFrame("啊",sampleLevel(pcm,.04)),3);
+  assert.equal(speakingFrame("我",.06),4);
+  assert.equal(speakingFrame("你",.06),5);
+  assert.equal(speakingFrame("。"),0);
+});
+test("常驻人物的五官、表情与强反应图齐全",()=>{
+  for(const slug of portraits.values()) for(const sheet of ["parts","expressions","effects"])
+    assert.ok(existsSync("client/public/cast/faces/"+slug+"-"+sheet+".webp"));
+  assert.deepEqual(reaction("怀疑",40),{sheet:"expressions",cols:4,index:3});
+  assert.deepEqual(reaction("紧张",90),{sheet:"effects",cols:2,index:0});
 });

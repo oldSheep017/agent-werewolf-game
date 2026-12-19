@@ -51,10 +51,14 @@ export function prepareContext(raw: Packet, windowSize: number | undefined,
     claims: claims.map(({quote, ...d}) => d),
   }};
   const mentions = [...focus].map(id => new RegExp("(^|[^0-9])" + Number(id.slice(1)) + "号"));
+  // Always preserve the entire preceding public speech, including late reversals.
+  const lastSpeech = raw.task.type === "speak"
+    ? [...raw.memory].reverse().find(e => e.type === "speech" && e.audience === "public")
+    : undefined;
   const candidates = [];
   for (const e of raw.memory) {
     const source = e.source ?? memorySource(e);
-    if (source === "publicFact" || source === "privateFact") {
+    if (e === lastSpeech || source === "publicFact" || source === "privateFact") {
       keep.add(e.id);
       packet.memory.push(e);
       continue;

@@ -1,4 +1,4 @@
-.cel-bust, .cel-body, .cel-body > svg, .cel-body > img {
+.cel-bust, .cel-body, .cel-body > canvas, .cel-body > img {
   display: block;
   position: absolute;
   inset: 0;
@@ -7,26 +7,25 @@
   pointer-events: none;
 }
 .cinema .speech-caption.has-bust .cel-body > img { object-fit: contain; object-position: center bottom; }
-.cel-lid { opacity: 0; transform-origin: center; transform-box: fill-box; }
-.cel-accent { filter: drop-shadow(1px 2px 2px #381634aa); }
 @media (prefers-reduced-motion: no-preference) {
   .cel-bust[data-motion="full"] .cel-body {
     transform-origin: center bottom;
     animation: cel-breathe 4.4s ease-in-out infinite;
   }
   .cel-bust[data-motion="full"][data-look="紧张"] .cel-body { animation-duration: 2.5s; }
-  .cel-bust[data-motion="full"] .cel-lid { animation: cel-blink 11s linear infinite; }
-  .cel-bust[data-motion="full"] .cel-accent { animation: cel-pop .24s ease-out both; }
 }
 @keyframes cel-breathe {
   50% { transform: translateY(-1px) scaleY(1.009); }
 }
-@keyframes cel-pop {
-  from { transform: scale(.65); opacity: 0; }
-  65% { transform: scale(1.1); }
-  to { transform: scale(1); opacity: 1; }
+
+.thinking-line > span { display:inline-flex; vertical-align:middle; gap:.28em; margin-right:.8em; color:var(--accent); }
+.thinking-line > span i { width:.31em; height:.31em; border-radius:50%; background:currentColor; }
+@media(prefers-reduced-motion:no-preference){
+ .thinking-line[data-motion=full] i { animation:thought-pulse 1.35s ease-in-out infinite; }
+ .thinking-line i:nth-child(2) { animation-delay:.16s; }
+ .thinking-line i:nth-child(3) { animation-delay:.32s; }
+ .speech-caption:has(.thinking-line[data-motion=full]) .cel-body { transform-origin:50% 95%; animation:thought-nod 4.8s ease-in-out infinite; }
 }
-@keyframes cel-blink {
-  0%, 16%, 18%, 53%, 55%, 56.5%, 58%, 86%, 88%, 100% { opacity:0; transform:scaleY(.15); }
-  16.5%, 17.2%, 53.5%, 54.2%, 57%, 57.4%, 86.5%, 87.1% { opacity:1; transform:scaleY(1); }
-}
+@keyframes thought-pulse { 0%,65%,100%{opacity:.4} 30%{opacity:1;translate:0 -.22em} }
+@keyframes thought-nod { 38%,70%{rotate:-1.6deg;translate:0 1.4%} }
+.cel-body > canvas { object-fit:contain; object-position:center bottom; }

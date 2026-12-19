@@ -1,3 +1,5 @@
+import {PcmFeed} from "./pcm";
+import type { VoiceEvent } from "../shared/observatory";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,7 +10,7 @@ import type { CastBook } from "../shared/characters";
 export type VoiceProvider = {
   id:string; label:string; model:string; options:VoiceCatalog["options"];
   defaults:Record<string,string>; key:()=>string|undefined;
-  synthesize:(text:string,voice:string,key:string,request:typeof fetch)=>Promise<Buffer>;
+  synthesize:(text:string,voice:string,key:string,request:typeof fetch,publish?:(pcm:Buffer)=>void)=>Promise<Buffer>;
 };
 const limit=24*1024*1024;
 
@@ -36,15 +38,16 @@ export function normalizeSpeech(bytes: Buffer) {
   return (bytes.length-44)/48000;
 }
 
-export function createSpeechStore(dataDir:string, provider:VoiceProvider=bailian, request:typeof fetch=fetch) {
+export function createSpeechStore(dataDir:string, provider:VoiceProvider=bailian, request:typeof fetch=fetch, observe?:(event:VoiceEvent)=>void) {
   const key=provider.key();
   const dir = join(dataDir,"tts");
+  const feeds=new Map<string,PcmFeed>();
   const pending = new Map<string, Promise<{id:string; seconds:number; cached:boolean}|null>>();
   const read = async (id:string) => {
     if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("配音编号无效。");
     return readFile(join(dir,id+".wav"));
   };
-  async function make(id:string,text:string,voice:string,cacheOnly:boolean) {
+  async function make(id:string,text:string,voice:string,cacheOnly:boolean,publish?: (pcm:Buffer)=>void) {
     try {
       const bytes = await read(id);
       return {id, seconds:normalizeSpeech(bytes), cached:true};
@@ -53,7 +56,7 @@ export function createSpeechStore(dataDir:string, provider:VoiceProvider=bailian
     if (!key) throw new Error("请在服务端 .env 中配置 DASHSCOPE_API_KEY 后重启。");
     await mkdir(dir,{recursive:true});
     let bytes:Buffer;
-    try { bytes=await provider.synthesize(text,voice,key,request); }
+    try { bytes=await provider.synthesize(text,voice,key,request,publish); }
     catch(e) {
       if (e instanceof TypeError || e instanceof SyntaxError || e instanceof DOMException)
         throw new Error(provider.label+"连接异常或超时，请检查网络。");
@@ -67,7 +70,7 @@ export function createSpeechStore(dataDir:string, provider:VoiceProvider=bailian
     } finally { await unlink(temp).catch(()=>{}); }
     return {id,seconds,cached:false};
   }
-  async function generate(book:CastBook, personaId:unknown, raw:unknown, cacheOnly=false, revision?:unknown) {
+  async function generate(book:CastBook, personaId:unknown, raw:unknown, cacheOnly=false, revision?:unknown, source:VoiceEvent["source"]="试听", onStart?:(id:string)=>void) {
     if (typeof personaId!=="string" || (personaId!=="narrator" && !book.people.some(p=>p.id===personaId)))
       throw new Error("缺少人物编号，无法匹配声音。");
     if (revision!==undefined && revision!==book.revision) throw new Error("人物声音已更新，请重新打开制作室。");
@@ -77,12 +80,35 @@ export function createSpeechStore(dataDir:string, provider:VoiceProvider=bailian
     if (typeof text!=="string" || !text.trim() || Array.from(text).length>600)
       throw new Error("请选择有效音色，台词长度须为 1 至 600 字符。");
     const id=createHash("sha256").update(JSON.stringify([provider.id,provider.model,personaId,voice,text])).digest("hex");
-    if(cacheOnly) return make(id,text,voice,true);
+    const started=Date.now();
+    async function measured(){
+      let outcome:VoiceEvent["outcome"]="失败",seconds=0;
+      let feed:PcmFeed|undefined;
+      const publish=(part:Buffer)=>{
+        if(!feed){
+          feed=new PcmFeed();
+          feeds.set(id,feed);
+          feed.push(part);
+          onStart?.(id);
+        }else feed.push(part);
+      };
+      try {
+        const result=await make(id,text,voice,cacheOnly,onStart?publish:undefined);
+        outcome=!result?"未命中":result.cached?"命中":"合成";
+        seconds=result?.seconds??0;
+        return result;
+      } finally {
+        if(feed){feeds.delete(id);feed.close(outcome==="合成");}
+        observe?.({persona:personaId as string,voice,source,provider:provider.id,model:provider.model,
+          outcome,chars:Array.from(text).length,seconds,elapsed:Date.now()-started});
+      }
+    }
+    if(cacheOnly) return measured();
     const active=pending.get(id);
     if(active) return active;
-    const job=make(id,text,voice,false).finally(()=>pending.delete(id));
+    const job=measured().finally(()=>pending.delete(id));
     pending.set(id,job);
     return job;
   }
-  return {read,generate,catalog:(book:CastBook)=>voiceCatalog(book,provider)};
+  return {read,generate,feed:(id:string)=>feeds.get(id),catalog:(book:CastBook)=>voiceCatalog(book,provider)};
 }

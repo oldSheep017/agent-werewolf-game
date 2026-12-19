@@ -1,11 +1,13 @@
 /// <reference types="vite/client" />
+import { nightRoles,type NightRole,type HostCue } from "../../shared/night-host";
+import { NightAnnouncement, NightMedallion } from "./NightAnnouncement";
 import type { View, DraftUpdate } from "./view-types";
 import { PlayerProfile } from "./PlayerProfile";
 import { agentLabel, seatMentions } from "./Avatar";
 import { TableSeats, SEAT_POSITIONS } from "./TableSeats";
 import { Monologues } from "./Monologues";
 import { useCharacterSpeech, cachedSpeech, observeMute } from "./useCharacterSpeech";
-import { speechUrl } from "../../shared/voices";
+import { speechUrl,voiceRate } from "../../shared/voices";
 import { PlaybackClock } from "./playback-clock";
 import { letterDelay } from "../../shared/pace";
 import { SpeechCaption } from "./SpeechCaption";
@@ -17,7 +19,7 @@ import "@fontsource-variable/fraunces";
 import "@fontsource-variable/noto-sans-sc";
 import "@fontsource/zcool-xiaowei/chinese-simplified-400.css";
 import type { Role, Event } from "../../server/engine";
-import { ROLE_NAMES as roles, rosterFor } from "../../shared/boards";
+import { ROLE_NAMES as roles, rosterFor, type Board } from "../../shared/boards";
 import { naturalSeats } from "./viewpoint";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { StageShow, useStageShow } from "./StageShow";
@@ -134,7 +136,7 @@ function runoffVoteIds(events: { type: string; data?: unknown }[], stage: string
       .map(([id]) => id),
   );
 }
-type RitualStep = { key: string; title: string; prompt: string; role?: string; icon?: string };
+type RitualStep = { key: string; title: string; prompt: string; role?: NightRole; icon?: "moon"|"sun" };
 function RulesQuickStart() {
   return (
     <section className="rules-quick-start" aria-label="三步看懂对局">
@@ -149,11 +151,11 @@ function RulesQuickStart() {
 }
 // 公开视角不按秒表走完报幕，也不在结算前宣称有人倒牌或即将天亮。
 // 底部状态跟真实的请求、暂停和异常走，不显示座位。上帝视角才按真实环节高亮。
-function NightRitual({
-  round, god, taskKind, taskLabel, activeSeat, activeName,
+function NightRitual({host,
+  round, size, board, god, taskKind, taskLabel, activeSeat, activeName,
   inFlight, running, pending, error, startedAt,
 }: {
-  round: number; god: boolean; taskKind: string | null; taskLabel: string;
+  host?:HostCue; round: number; size:number; board:Board; god: boolean; taskKind: string | null; taskLabel: string;
   activeSeat: number | null; activeName: string; inFlight: boolean; running: boolean;
   pending: boolean; error: string | null; startedAt?: string | null;
 }) {
@@ -170,27 +172,26 @@ function NightRitual({
   const steps = useMemo<RitualStep[]>(() => {
     const list: RitualStep[] = [
       { key: "closed", title: "天黑请闭眼", prompt: "所有人闭眼，夜晚开始", icon: "moon" },
-      { key: "wolf", title: "狼人请睁眼", prompt: "确认同伴，商定今晚的刀口", role: "wolf" },
-      { key: "witch", title: "女巫请睁眼", prompt: "决定是否用药，也可以保留", role: "witch" },
-      { key: "seer", title: "预言家请睁眼", prompt: "选择一名玩家查验身份", role: "seer" },
+      ...nightRoles(size, board).map(([role,prompt]) => ({
+        key: role, role, title: roles[role]+"请睁眼", prompt,
+      })),
+      { key: "dawn", title: "等待天亮", prompt: "只公布离席情况，不公开身份或死因", icon: "sun" },
     ];
-    list.push({ key: "dawn", title: "等待天亮", prompt: "只公布离席情况，不公开身份或死因", icon: "sun" });
     return list;
-  }, []);
-  const godIndex =
-    taskKind === "wolfDiscuss" || taskKind === "wolfVote" ? 1
-    : taskKind === "potion" ? 2
-    : taskKind === "inspect" ? 3
-    : -1;
+  }, [size, board]);
+  const taskRole = taskKind === "wolfDiscuss" || taskKind === "wolfVote" ? "wolf"
+    : taskKind === "inspect" ? "seer" : taskKind === "potion" ? "witch"
+    : taskKind === "guard" ? "guard" : null;
+  const godIndex = steps.findIndex(step => host ? step.key === (host.role ?? (host.phase==="night"?"closed":"dawn")) : step.role === taskRole);
   const holding = god && godIndex < 0 && !taskKind;
   const current = god ? godIndex : -1;
   const paused = !running && !inFlight && !pending;
-  const mascot = god && !holding && current >= 0 ? steps[current]?.role : undefined;
+  const mascot = god && !holding && current >= 0 ? (host?.icon ?? steps[current]?.role) : undefined;
   return (
     <div className="night-ritual" role="status" aria-live="polite" aria-label="夜晚法官报幕">
-      {mascot && <img key={mascot} className="ritual-mascot" src={`/ritual/${mascot}.png`} alt="" />}
+      {mascot && <NightMedallion key={mascot} className="ritual-mascot" icon={mascot} />}
       <div className="ritual-head">
-        <span className="ritual-moon"><Icon name="moon" size={19} /></span>
+        <span className="ritual-moon"><NightMedallion icon="moon" /></span>
         <div className="ritual-title"><strong>法官报幕</strong><small>第 {round} 夜{elapsedLabel ? ` · 入夜已过 ${elapsedLabel}` : ""}</small></div>
         {god && <span className="ritual-god">上帝视角</span>}
       </div>
@@ -208,7 +209,7 @@ function NightRitual({
           return (
             <li key={s.key} className={"ritual-step " + state}>
               <span className="ritual-icon">
-                {s.role ? <img src={`/ritual/${s.role}.png`} alt="" draggable={false} /> : <Icon name={s.icon!} size={17} />}
+                <NightMedallion icon={s.role ?? s.icon!} />
               </span>
               <span className="ritual-text"><b>{s.title}</b><small>{s.prompt}</small></span>
               <span className="ritual-mark" aria-hidden="true">
@@ -644,11 +645,11 @@ function App() {
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const motion = prefs.motion === "off" ? "off" : reduceMotion || prefs.motion === "simple" ? "simple" : "full";
   const pace = useMemo(() => ({
-    scenes: motion, voice:prefs.voice,
+    scenes: motion, nightDetails:god, nightHost:prefs.nightHost, voice:prefs.voice, pipeline:prefs.pipeline,
     holdMs: prefs.holdMs, actionMs: prefs.actionMs, fastNight: prefs.fastNight,
     captionSpeed: prefs.stream && prefs.motion !== "off" ? Number(prefs.speed) : 0,
     showWolfChat: god && prefs.stream,
-  }), [prefs.voice, prefs.holdMs, prefs.actionMs, prefs.fastNight, prefs.stream, prefs.motion, prefs.speed, god, motion]);
+  }), [prefs.nightHost, prefs.pipeline, prefs.voice, prefs.holdMs, prefs.actionMs, prefs.fastNight, prefs.stream, prefs.motion, prefs.speed, god, motion]);
   const previousPace = useRef(pace);
   useEffect(() => {
     const changed = previousPace.current !== pace;
@@ -742,7 +743,7 @@ function App() {
   }, []);
   useEffect(() => {
     setLiveDraft(null);
-    if ((!prefs.stream && !prefs.voice) || !entered || cursor !== null || recordId || !v || v.id !== v.liveId) return;
+    if ((!prefs.stream && !prefs.voice && !prefs.pipeline && !prefs.nightHost) || !entered || cursor !== null || recordId || !v || v.id !== v.liveId) return;
     const key = context.current, gameId = v.id;
     const source = new EventSource("/api/speech-stream?god=" + god);
     source.onmessage = event => {
@@ -756,7 +757,7 @@ function App() {
       } catch { /* Ignore malformed transport events, never game actions. */ }
     };
     return () => source.close();
-  }, [god, cursor, recordId, v?.id, prefs.stream,prefs.voice,entered]);
+  }, [god, cursor, recordId, v?.id, prefs.stream,prefs.voice,prefs.pipeline,prefs.nightHost,entered]);
   useEffect(() => {
     if (!entered) return;
     void refresh();
@@ -769,7 +770,11 @@ function App() {
   }, [v?.events.length, tab, prefs.scroll, logOpen]);
   const replay = cursor !== null || !!recordId;
   const voiceDraft=entered && !replay && v?.id===liveDraft?.liveId ? liveDraft?.draft??null : null;
-  const spoken=useCharacterSpeech(v?.id,voiceDraft,prefs,setNotice);
+  const host = entered && !replay && prefs.nightHost && !prefs.fastNight && v?.id===liveDraft?.liveId
+    && (god || liveDraft?.host?.phase!=="result") && liveDraft?.host?.round === v?.round && v?.stage==="night" ? liveDraft?.host : undefined;
+  const spoken=useCharacterSpeech(v?.id,host?.audio
+    ? {playerId:"narrator", kind:"host", text:host.text, attempt:host.cue, audio:host.audio}
+    : voiceDraft,prefs,setNotice,host?.audio ? 1 : voiceRate(v?.players.find(p=>p.id===voiceDraft?.playerId)?.personaId,voiceDraft?.text,voiceDraft?.audio?.streaming ? undefined : voiceDraft?.audio?.seconds));
   const { show, done: endShow } = useStageShow(v, replay, playing, motion, entered);
   const replayEvent = v?.events.at(-1);
   const replayText = replay && replayEvent && ["speech", "lastWords"].includes(replayEvent.type)
@@ -804,18 +809,22 @@ function App() {
       else setCursor(next);
     };
     const sound=replayAudio.current!;
+    clock.followAudio();
     async function play() {
       const take=reading && prefs.voice && replayPersona ?
         await cachedSpeech(replayPersona,replayText,controller.signal).catch(()=>null):null;
       if(controller.signal.aborted) return;
-      if(take && clock.time()/1000<take.seconds) {
+      const tempo=voiceRate(replayPersona,replayText,take?.seconds);
+      if(take && clock.time()*tempo/1000<take.seconds) {
         sound.src=speechUrl(take.id);
-        sound.currentTime=clock.time()/1000;
-        sound.playbackRate=rate;
+        sound.currentTime=clock.time()*tempo/1000;
+        sound.preservesPitch=true;
+        sound.playbackRate=rate*tempo;
+        clock.followAudio(sound);
         sound.onended=()=>setReplaySpeaking(false);
-        void sound.play().then(()=>{if(!controller.signal.aborted)setReplaySpeaking(true);}).catch(()=>{});
+        void sound.play().then(()=>{if(!controller.signal.aborted)setReplaySpeaking(true);}).catch(()=>{if(!controller.signal.aborted)clock.followAudio();});
       }
-      stop=clock.play(rate,Math.max(950,reading,take?take.seconds*1000+prefs.holdMs:0),advance);
+      stop=clock.play(rate,Math.max(950,take ? 0 : reading,take?take.seconds*1000/tempo+prefs.holdMs:0),advance);
     }
     void play();
     return ()=>{controller.abort();stop?.();sound.onended=null;sound.pause();setReplaySpeaking(false);};
@@ -1156,11 +1165,14 @@ function App() {
     });
     return groups;
   }, []);
-  const draft = (prefs.stream || (prefs.voice && voiceDraft?.audio)) && !replay && !seeking && liveDraft?.liveId === v.id &&
+  const draft = (voiceDraft?.waiting || voiceDraft?.preparing || prefs.stream || (prefs.voice && voiceDraft?.audio)) && !replay && !seeking && liveDraft?.liveId === v.id &&
     (god || ["speak", "lastWords"].includes(liveDraft.draft?.kind ?? "")) ? liveDraft.draft : null;
   const repeated = replay && lastRead.current === v.id + ":" + replayEvent?.id;
   const replaySpeech = replayText && !repeated ? replayEvent : null;
-  const focusSpeech = draft?.text ? {playerId: draft.playerId, text: draft.audio ? spoken.text : draft.text, live: !draft.eventId && !draft.audio?.paused, kind: draft.kind, previous: !!draft.eventId} :
+  const waiting=draft?.waiting ?? (draft?.preparing?"preparing":undefined);
+  const focusSpeech = waiting && draft && !draft.eventId && v.running
+    ? {playerId:draft.playerId,text:"",kind:waiting,live:false,previous:false}
+    : draft?.text ? {playerId: draft.playerId, mouth:host?.audio ? 0 as const : spoken.mouth, text: draft.audio ? spoken.text : draft.text, live: !draft.eventId && !draft.audio?.paused, kind: draft.kind, previous: !!draft.eventId} :
     replaySpeech?.playerId ? {playerId: replaySpeech.playerId, text: replaySpeech.text, live: false, kind: replaySpeech.type, previous: false} :
     !replay && (v.stage === "day" || v.stage === "tie") && heldSpeech?.gameId === v.id ? {...heldSpeech, live: false, previous: true} : null;
   const lineEventId = replay ? replaySpeech?.id : draft?.eventId ?? heldSpeech?.eventId;
@@ -1272,7 +1284,7 @@ function App() {
     {confirmation}
     <div style={stageStyle} data-scene={scene} className={"app cinema " + (dark ? "is-night" : "is-day") + (immersive ? " is-immersive" : "") + (ended ? " is-finished" : "")}>
       {show && show.game === v.id && <StageShow key={v.id + ":" + show.cursor} show={show}
-        v={v} god={god} directed={prefs.director} simple={motion === "simple"} rate={replay ? Number(prefs.replay) : 1} done={endShow} />}
+        v={v} god={god} hosted={prefs.nightHost && !prefs.fastNight && !replay && v.running} directed={prefs.director} simple={motion === "simple"} rate={replay ? Number(prefs.replay) : 1} done={endShow} />}
       {immersive && lobbyButton}
       {immersive && (
         <button className="immersive-exit" onClick={() => setImmersive(false)} aria-label="退出沉浸观战">
@@ -1549,16 +1561,19 @@ function App() {
               })}
             />}
             </Director>
+            {host && !show && <NightAnnouncement key={host.cue} line={host} motion={motion}/>}
           </div>
           {focusPlayer && focusSpeech && (
             <SpeechCaption key={focusPlayer.id} player={focusPlayer}
+              prior={waiting?v.events.slice().reverse().find(e=>e.audience==="public"&&e.type==="speech"&&e.playerId!==focusPlayer.id)?.text:undefined}
               index={v.players.indexOf(focusPlayer)} speech={focusSpeech} line={focusLine} showArt={prefs.bust}
               motion={motion} clock={replay ? clock : undefined} playing={advancing}
               affect={(god && draft?.emotion) || publicAffect(v, focusPlayer)}
               replay={replay} seats={mentions} onSelect={openPlayer} />
           )}
           {night && !focusPlayer && (
-            <NightRitual
+            <NightRitual host={host}
+              size={v.players.length} board={v.board}
               round={v.round}
               god={god}
               taskKind={v.taskKind ?? null}
