@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Game, view, type Packet } from "../server/engine";
 import { messages } from "../server/provider";
+import { originalCast } from "../server/characters";
+import { soulReference } from "../server/souls";
 import { Session } from "../server/session";
 import { ContextOverflow, estimateTokens, prepareContext } from "../server/context-window";
 import { readCompletion } from "../server/streaming";
@@ -44,6 +46,17 @@ test("长局优先本轮与相关原文，保留声明、票型、私有结果�
   assert.ok(!small.context.blocked && small.context.excerpts);
   assert.equal(small.packet.memory.filter(e => e.round === 10).length,26);
   assert.equal(prepareContext(p,131072,measure).packet,p);
+});
+
+test("十二位月下镇居民在长局中仍能同时保留本轮原话和早期相关声明", () => {
+  const base = longGame();
+  for (const {id, name, style, soul} of originalCast) {
+    const player = { ...base.player, name, style, ...soulReference(id, soul) };
+    const { packet, context } = prepareContext({ ...base, player }, 16384, measure);
+    assert.ok(context.retrieved.includes(1), name);
+    assert.deepEqual(packet.memory.slice(-14), base.memory.slice(-14), name);
+    assert.deepEqual(packet.player, player);
+  }
 });
 
 test("超限一次后缩减重试，原行动只执行一次，普通观众无审计", async () => {

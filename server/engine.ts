@@ -1,14 +1,23 @@
+import { budgetSummary } from "./request-budget";
+import { DEFAULT_WIN_RULE, isWinRule, isWolf, judgeVictory, victoryText, type WinRule } from "../shared/victory";
+import { residents } from "../shared/residents";
+import { legacyResidents } from "./legacy-residents";
+import { speechIndex } from "./public-record";
+import { publicTurn } from "./awareness";
 import type { AISettings } from "../shared/ai-settings";
 import { checkSeats, resizeSeats, type SeatChoice } from "../shared/lineup";
 import { seatEmotion } from "./werewolf-emotion";
 import type { Emotion } from "./character-engine/emotion";
+import { validPlan, type WolfPlan } from "./wolf-plan";
+import { publicExchange } from "./character-engine/exchange";
+import { goodRead } from "./good-read";
 import { coordination } from "./coordination";
 import { initialSoul, soulReference } from "./souls";
 import { memorySource, packetCognition, publicDeclarations, seatReview, type Source } from "./cognition";
 import { randomInt, randomUUID } from "node:crypto";
 import { DEMO_AGENTS, BRANDS, type AgentSpec } from "../shared/agents";
 import {
-  ROLE_NAMES, SIZES, rolesFor, rosterFor, WOLF_KING_RULE,
+  ROLE_NAMES, SIZES, rolesFor, rosterFor, WOLF_KING_RULE, GUARD_WITCH_RULE, FOOL_RULE, hunterRule,
   type Role, type GameSize, type Board,
 } from "../shared/boards";
 export { ROLE_NAMES, SIZES, BOARDS, rolesFor, type Role, type GameSize, type Board } from "../shared/boards";
@@ -16,156 +25,59 @@ export { ROLE_NAMES, SIZES, BOARDS, rolesFor, type Role, type GameSize, type Boa
 export const MAX_SPEECH_CHARS = 500;
 export const MAX_MONOLOGUE_CHARS = 48;
 export type Mode = "demo" | "model";
-export type Kind =
-  | "wolfDiscuss"
-  | "wolfVote"
-  | "inspect"
-  | "potion"
-  | "speak"
-  | "lastWords"
-  | "vote"
-  | "guard"
-  | "hunterShoot"
-  | "wolfBomb"
-  | "sheriffSignup"
-  | "sheriffWithdraw"
-  | "sheriffVote"
-  | "sheriffDirection";
+export type Kind = import("../shared/action-admission").ActionKind;
 export type Stage = "ready" | "night" | "day" | "tie" | "finished";
-const isWolf = (role: Role) => role === "wolf" || role === "wolfKing";
-export const CAST = [
-  {
-    id: "p1",
-    name: "肖恩",
-    style: "谨慎，区分证据与猜测，表达简练",
-    tag: "审慎的观察者",
-    color: "#8caaa1",
-  },
-  {
-    id: "p2",
-    name: "琳赛",
-    style: "直接，愿意表态，也接受新证据",
-    tag: "直觉与锋芒",
-    color: "#b18a79",
-  },
-  {
-    id: "p3",
-    name: "休伊",
-    style: "爱追问，寻找说法之间的矛盾",
-    tag: "细节的追问者",
-    color: "#929bb8",
-  },
-  {
-    id: "p4",
-    name: "卢克",
-    style: "善于归纳，重视时间顺序",
-    tag: "冷静的归纳者",
-    color: "#b09c6b",
-  },
-  {
-    id: "p5",
-    name: "温蒂",
-    style: "温和但有立场，重视他人的回应",
-    tag: "温和的说服者",
-    color: "#a18dab",
-  },
-  {
-    id: "p6",
-    name: "乔伊",
-    style: "简洁，提出可验证的假设",
-    tag: "行动的倡议者",
-    color: "#7c9db5",
-  },
-  {
-    id: "p7",
-    name: "杰西",
-    style: "沉稳，先收集信息再下结论",
-    tag: "沉稳的协调者",
-    color: "#7aa58e",
-  },
-  {
-    id: "p8",
-    name: "苏珊",
-    style: "敏锐，抓住关键细节不放",
-    tag: "敏锐的质疑者",
-    color: "#b5829c",
-  },
-  {
-    id: "p9",
-    name: "盖文",
-    style: "系统，喜欢列时间线还原过程",
-    tag: "逻辑的梳理者",
-    color: "#8b93a8",
-  },
-  {
-    id: "p10",
-    name: "崔西",
-    style: "积极，敢于提出新方向",
-    tag: "积极的破局者",
-    color: "#c09a6a",
-  },
-  {
-    id: "p11",
-    name: "艾伦",
-    style: "克制，偏好概率与排除法",
-    tag: "冷静的排除者",
-    color: "#6f9ab3",
-  },
-  {
-    id: "p12",
-    name: "贝拉",
-    style: "耐心，善于倾听并综合意见",
-    tag: "耐心的倾听者",
-    color: "#a6887a",
-  },
-];
+
+export const CAST = residents.map(({ id, name, color, tag, style }) => ({ id, name, color, tag, style }));
 // 模型从本局信息包获取身份配置，规则面板另列全部可选板型。
 const SHERIFF_RULE = [
   "警长竞选",
-  "十二人局首日白天开始前进行警长竞选：每位存活玩家表态是否上警，上警者依次发表警上发言，随后表态是否退水；仅一人坚持竞选时直接当选，多人坚持时由非候选玩家投票。无人参选、全员退水、无人得票或最高票平票时无警长。警长的放逐票计 1.5 票，并决定之后每轮发言从警左或警右开始；警长死亡或被放逐后不再产生新警长。",
+  "十二人局首日白天开始前进行警长竞选：每位存活玩家表态是否上警，上警者依次发表警上发言，随后表态是否退水；仅一人坚持竞选时直接当选，多人坚持时由非候选玩家投票。无人参选、全员退水、无人得票或最高票平票时无警长。警长的放逐票计 1.5 票，并决定之后每轮发言从警左或警右开始。警长死亡或被放逐后移交或撕毁警徽：新警长1.5票并重选方向。",
 ];
 const WOLF_KING_SECTION = ["白狼王自爆", WOLF_KING_RULE];
-const GAME_RULES = [
-  [
-    "阵营与胜负",
-    "身份由程序随机分配。双方同时全灭为平局，否则狼人阵营全部出局则好人胜，存活狼人阵营人数不少于好人则狼人胜。",
-  ],
-  [
-    "夜间行动",
-    "每名存活狼人简短私密讨论一次，再分别选择一名存活玩家作为袭击目标（默认可选非狼人；也可选择同伴甚至自己，用于自刀战术，但不强制）。票数多的目标直接采用；最高票并列时，程序只在并列目标中等概率抽取，并记录规则裁决；一名狼人存活时直接采用其选择。预言家查验一名其他存活玩家，只得知狼人 / 好人，允许重复查验。守卫每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人；被守护者当夜可免于狼人袭击。",
-  ],
-  [
-    "女巫用药",
-    "解药、毒药各一瓶，每晚最多用一种，也可不用药。解药尚在时可知当夜被袭击者，仅首夜可自救。毒药可选任一存活玩家，包括自己；解药不能解除毒药。",
-  ],
-  [
-    "统一结算",
-    "夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。守卫只能挡下狼人袭击，不能抵消毒药。夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天被投票放逐者先检查胜负：已分胜负则直接结束；未分胜负时，猎人被放逐即开枪（先开枪，结算后再次检查胜负，若已分胜负则直接结束、不再有遗言），仍未分胜负才发表一次公开遗言。猎人被狼人夜杀、且当夜没有吃毒时立即开枪；当夜吃了女巫的毒则不开枪，只被毒杀也不开枪。白痴被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。夜间死亡没有遗言。没有情侣等扩展机制。",
-  ],
-  SHERIFF_RULE,
-  WOLF_KING_SECTION,
-  [
-    "发言与投票",
-    `首日从随机起点按座位顺序发言，次日起点顺移一位；十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。有投票权的玩家同时投票，可以弃票，不可自投。公开发言不限制投票目标，所有放逐票收齐后统一公开。全员弃票则无人放逐。`,
-  ],
-  [
-    "平票处理",
-    "最高票平票者各补充发言一次，其余存活玩家再投一次，只能投平票候选人或弃票。再次平票、全员弃票或无人有资格投票时，当日不放逐。放逐结束后检查胜负。",
-  ],
-  [
-    "控制与预算",
-    "默认最多 8 轮、请求预算 120 次（含重试）。请求预算只作查看用量的参考，超出后仍会继续，不会因此中止或改判胜负。单次请求默认 45 秒超时，非法输出默认最多重试 2 次，可在全局设置中调整新局参数；接口异常或连续非法输出会暂停，不代替玩家选择。达到轮数上限时中止，已有结算胜负优先。",
-  ],
-  [
-    "视角与记录",
-    "普通观战只显示公开事件；上帝视角可看身份、私有情报、夜间行动和策略摘要（模型自述，不代表事实）。死亡玩家停止接收新情报。回放严格按当时事件展示，结束后的身份揭晓不会提前出现。演示模式是规则机器人，不是真实 AI。",
-  ],
-];
-export function gameRulesFor({ size, board }: Pick<Packet, "size" | "board">) {
-  return GAME_RULES.filter((rule) =>
-    (rule !== WOLF_KING_SECTION || board === "wolfKing") &&
-    (rule !== SHERIFF_RULE || size === 12),
-  );
+function boardRules(has: (role: Role) => boolean, sheriff: boolean, winRule?: WinRule) {
+  return [
+    [
+      "阵营与胜负",
+      "身份由程序随机分配。" + (winRule ? victoryText(winRule) : "对局配置可选择人数优势、屠边或屠城。双方同时全灭判平局，狼人全部出局则好人胜。"),
+    ],
+    [
+      "夜间行动",
+      `每名存活狼人简短私密讨论一次，再分别选择一名存活玩家作为袭击目标（默认可选非狼人；也可选择同伴甚至自己，用于自刀战术，但不强制）。票数多的目标直接采用；最高票并列时，程序只在并列目标中等概率抽取，并记录规则裁决；一名狼人存活时直接采用其选择。预言家查验一名其他存活玩家，只得知狼人 / 好人，允许重复查验。${has("guard") ? "守卫每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人；被守护者当夜可免于狼人袭击。" + GUARD_WITCH_RULE : ""}`,
+    ],
+    [
+      "女巫用药",
+      "解药、毒药各一瓶，每晚最多用一种，也可不用药。解药尚在时可知当夜被袭击者，仅首夜可自救。毒药可选任一存活玩家，包括自己；解药不能解除毒药。",
+    ],
+    [
+      "统一结算",
+      `夜初存活的玩家均能完成本夜行动，包括当夜被袭击或被毒杀者。${has("guard") ? "守卫只能挡下狼人袭击，不能抵消毒药。" : ""}夜间统一结算并检查胜负；仅公开死亡名单，不公开身份或死因。白天放逐导致出局时先检查胜负，已分胜负则直接结束。若对局继续，由被放逐者在技能${sheriff ? "和警徽" : ""}处理完毕后发表一次公开遗言。${has("hunter") ? hunterRule(has("wolfKing")) : ""}${has("fool") ? FOOL_RULE : ""}夜间死亡没有遗言。没有情侣等扩展机制。`,
+    ],
+    ...(sheriff ? [SHERIFF_RULE] : []),
+    ...(has("wolfKing") ? [WOLF_KING_SECTION] : []),
+    [
+      "发言与投票",
+      `首日从随机起点按座位顺序发言，次日起点顺移一位。${sheriff ? "十二人局有警长时，每轮从警长开始按警长选择的方向（警左或警右）发言。" : ""}每次发言最多 ${MAX_SPEECH_CHARS} 字，策略摘要最多 80 字。有投票权的玩家同时投票，可以弃票，不可自投。公开发言不限制投票目标，所有放逐票收齐后统一公开。全员弃票则无人放逐。`,
+    ],
+    [
+      "平票处理",
+      "最高票平票者各补充发言一次，其余存活玩家再投一次，只能投平票候选人或弃票。再次平票、全员弃票或无人有资格投票时，当日不放逐。放逐结束后检查胜负。",
+    ],
+    [
+      "控制与预算",
+      "默认最多 8 轮、模型行动请求上限 120 次（含重试和提前推理）。额度不足时暂停，不改判胜负。单次请求默认 45 秒超时，非法输出默认最多重试 2 次，可在全局设置中调整新局参数；接口异常或连续非法输出会暂停，不代替玩家选择。达到轮数上限时中止，已有结算胜负优先。",
+    ],
+    [
+      "视角与记录",
+      "普通观战只显示公开事件；上帝视角可看身份、私有情报、夜间行动和策略摘要（模型自述，不代表事实）。死亡玩家停止接收新情报。回放严格按当时事件展示，结束后的身份揭晓不会提前出现。演示模式是规则机器人，不是真实 AI。",
+    ],
+  ];
+}
+export function gameRulesFor({ size, board, winRule = DEFAULT_WIN_RULE }: Pick<Packet, "size" | "board" | "winRule">) {
+  const roles = rosterFor(size, board).map(r => r.role);
+  // 观战、回放与接口预算只面向用户，不占用玩家的发言记忆窗口。
+  return boardRules(role => roles.includes(role), size === 12, winRule)
+    .filter(([title]) => title !== "控制与预算" && title !== "视角与记录");
 }
 
 function describeBoard(size: GameSize, board: Board = "standard") {
@@ -176,7 +88,7 @@ export const RULES = [
     ...SIZES.map((size) => `${size} 人标准局：${describeBoard(size)}。`),
     `12 人白狼王局：${describeBoard(12, "wolfKing")}。`,
   ].join("")],
-  ...GAME_RULES,
+  ...boardRules(() => true, true),
 ];
 
 export type Persona = (typeof CAST)[number] & { portrait?: string; soul?: string; quote?: string };
@@ -207,6 +119,7 @@ export type AssessmentSnapshot = {
   assessment: Assessment;
 };
 export type Action = {
+  wolfPlan?: WolfPlan;
   type: Kind;
   targetId?: string | null;
   text?: string;
@@ -247,6 +160,15 @@ export type Usage = {
   costAvailable: boolean;
 };
 export type Audit = {
+  ballotShape?: ReturnType<typeof import("./ballot-repair").ballotShape>;
+  origin?: "initial" | "automatic" | "resume";
+  transportFailure?: "timeout" | import("./model-transport").TransientKind;
+  // Wall time in this dispatch sequence, including retries and backoff.
+  actionElapsedMs?: number;
+  timing?: import("./model-timeout").RequestTiming;
+  styleFeedback?: string;
+  tacticsVersion?: "p1" | "p1.1" | "p1.2" | "p1.3" | "p1.4" | "p1.4-r3" | "p0.1.1" | "p0.1.2" | "p0.1.3" | "p0.1.4";
+  awareness?: import("../shared/awareness").RuleId;
   context?: import("./context-window").ContextStats;
   modelId?: string;
   agentId?: string;
@@ -271,6 +193,7 @@ export type Monologue = {
   text: string;
 };
 export type State = {
+  modelPlans?: import("../shared/model-level").ModelPlan[];
   openingMemories?: Record<string, Acquaintance[]>;
   id: string;
   createdAt: string;
@@ -304,15 +227,25 @@ export type State = {
   sheriffVotes: Record<string, string | null>;
   sheriffCandidates: string[];
   sheriffDirection: "left" | "right" | null;
+  /** 离席警长待移交的警徽；after 记录移交/撕毁结算后的去向。旧存档缺省视为 null。 */
+  badge?:
+    | { from: string; after: "speeches" | "night" }
+    | { from: string; after: "lastWords"; lastWordsId: string }
+    | null;
   result: null | "good" | "wolves" | "draw" | "aborted";
   /** 缺省视为标准板，兼容没有该字段的旧存档。 */
   board?: Board;
-  limits: { rounds: number; calls: number; ai?: AISettings };
+  limits: { rounds: number; calls: number; ai?: AISettings; winRule?: WinRule };
   usage: Usage;
+  requestBudget?: import("./request-budget").BudgetLedger;
   audits: Audit[];
 };
+type ClaimIndex<T> = T extends unknown ? Omit<T, "quote"> : never;
 export type Packet = {
-  history?: { claims: Omit<import("./cognition").Declaration, "quote">[] };
+  focus?: import("../shared/model-level").Focus[];
+  turn?: ReturnType<typeof publicTurn>;
+  speechIndex?: ReturnType<typeof speechIndex>;
+  history?: { claims: ClaimIndex<import("./cognition").Declaration>[] };
   emotion?: Emotion;
   acquaintances?: Acquaintance[];
   player: {
@@ -328,6 +261,7 @@ export type Packet = {
   };
   teammates?: { id: string; name: string }[];
   size: number;
+  winRule?: WinRule;
   board?: Board;
   composition: string;
   absent: string;
@@ -336,6 +270,8 @@ export type Packet = {
   roster: { id: string; name: string; alive: boolean }[];
   memory: (Event & { source?: Source })[];
   // 老存档、外部探针可能只提供原始事件。
+  exchange?: ReturnType<typeof publicExchange>;
+  goodRead?: ReturnType<typeof goodRead>;
   coordination?: ReturnType<typeof coordination>;
   cognition?: ReturnType<typeof packetCognition>;
   // 只属于该玩家的当前心思。第一拍为 null，之后是他上一拍交回的 assessment。
@@ -352,6 +288,12 @@ export type Packet = {
       canSave: boolean;
     };
   };
+};
+// The referee and offline replay need only this allowlist, never the prompt or memories.
+export type ValidationPacket = {
+  player: Pick<Packet["player"], "id" | "role">;
+  roster: Pick<Packet["roster"][number], "id" | "alive">[];
+  task: Packet["task"];
 };
 const alive = (s: State) => s.players.filter((p) => p.alive);
 // 从该玩家自己的私有快照里取最近一份，克隆后放入下一拍请求。
@@ -374,10 +316,10 @@ export function visible(e: Event, id: string) {
     (Array.isArray(e.audience) && e.audience.includes(id))
   );
 }
-function shuffle<T>(items: readonly T[]): T[] {
+function shuffle<T>(items: readonly T[], draw: (limit: number) => number): T[] {
   const list = [...items];
   for (let i = list.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
+    const j = draw(i + 1);
     [list[i], list[j]] = [list[j], list[i]];
   }
   return list;
@@ -386,13 +328,15 @@ export class Game {
   s: State;
   constructor(
     mode: Mode = "demo",
-    limits = { rounds: 8, calls: 120 },
+    limits: State["limits"] = { rounds: 8, calls: 120 },
     pool: readonly AgentSpec[] = DEMO_AGENTS,
     size: GameSize = 6,
     board: Board = "standard",
     cast: readonly Persona[] = CAST,
     seats: SeatChoice[] = resizeSeats([], size),
+    private readonly draw: (limit: number) => number = randomInt,
   ) {
+    if (limits.winRule !== undefined && !isWinRule(limits.winRule)) throw new Error("不支持的胜负规则");
     if (!SIZES.includes(size)) throw new Error("仅支持六人、九人、十二人局");
     if (board === "wolfKing" && size !== 12) throw new Error("白狼王板子仅支持十二人局");
     if (!pool.length) throw new Error("请先启用至少一个模型");
@@ -413,7 +357,7 @@ export class Game {
     const people = new Map(cast.map(p => [p.id, p]));
     if (cast.length < size || people.size !== cast.length) throw new Error("人物数量不足或编号重复");
     const locked = new Set(seats.map(s => s.person).filter(Boolean));
-    const free = shuffle(cast.filter(p => !locked.has(p.id)));
+    const free = shuffle(cast.filter(p => !locked.has(p.id)), draw);
     const personas = seats.map((seat, i) => {
       const person = seat.person ? people.get(seat.person) : free.pop();
       if (!person) throw new Error(`第 ${i + 1} 席的人物不存在，请重新配置`);
@@ -429,14 +373,14 @@ export class Game {
       counts.set(agent, counts.get(agent)! + 1);
       return agent;
     });
-    for (const i of shuffle(seats.map((_, i) => i).filter(i => !picked[i]))) {
+    for (const i of shuffle(seats.map((_, i) => i).filter(i => !picked[i]), draw)) {
       const min = Math.min(...counts.values());
       const candidates = pool.filter(a => counts.get(a) === min);
-      const agent = candidates[randomInt(candidates.length)];
+      const agent = candidates[draw(candidates.length)];
       picked[i] = agent;
       counts.set(agent, min + 1);
     }
-    const roles = shuffle(rolesFor(size, board));
+    const roles = shuffle(rolesFor(size, board), draw);
     this.s = {
       id: randomUUID(),
       createdAt: new Date().toISOString(),
@@ -467,7 +411,7 @@ export class Game {
       votes: {},
       candidates: [],
       runoff: false,
-      firstSeat: randomInt(size),
+      firstSeat: draw(size),
       lastGuard: null,
       hunter: null,
       fool: null,
@@ -478,6 +422,7 @@ export class Game {
       sheriffVotes: {},
       sheriffCandidates: [],
       sheriffDirection: null,
+      badge: null,
       result: null,
       limits,
       usage: {
@@ -541,24 +486,20 @@ export class Game {
       ...wolves.map((p) => ({ kind: "wolfDiscuss" as Kind, playerId: p.id })),
       ...wolves.map((p) => ({ kind: "wolfVote" as Kind, playerId: p.id })),
       ...alive(s)
-        .filter((p) => p.role === "seer")
-        .map((p) => ({ kind: "inspect" as Kind, playerId: p.id })),
-      ...alive(s)
         .filter((p) => p.role === "witch")
         .map((p) => ({ kind: "potion" as Kind, playerId: p.id })),
+      ...alive(s)
+        .filter((p) => p.role === "seer")
+        .map((p) => ({ kind: "inspect" as Kind, playerId: p.id })),
       ...alive(s)
         .filter((p) => p.role === "guard")
         .map((p) => ({ kind: "guard" as Kind, playerId: p.id })),
     ];
   }
   checkWin() {
-    const s = this.s,
-      w = alive(s).filter((p) => isWolf(p.role)).length,
-      g = alive(s).length - w;
-    if (!w && !g) this.finish("draw");
-    else if (!w) this.finish("good");
-    else if (w >= g) this.finish("wolves");
-    return !!s.result;
+    const result = judgeVictory(this.s.players, this.s.limits.winRule);
+    if (result) this.finish(result);
+    return !!this.s.result;
   }
   finish(result: NonNullable<State["result"]>) {
     const s = this.s;
@@ -587,7 +528,12 @@ export class Game {
     if (!task) throw new Error("当前没有玩家行动");
     const s = this.s,
       p = s.players.find((p) => p.id === task.playerId)!;
-    if (!p?.alive && task.kind !== "hunterShoot" && task.kind !== "lastWords")
+    if (
+      !p?.alive &&
+      task.kind !== "hunterShoot" &&
+      task.kind !== "lastWords" &&
+      task.kind !== "badgeHandover"
+    )
       throw new Error("死亡玩家不能获得新请求");
     let targets = alive(s)
       .filter((x) => x.id !== p.id)
@@ -610,7 +556,11 @@ export class Game {
       targets = s.candidates.filter((id) => id !== p.id);
     if (task.kind === "sheriffVote")
       targets = s.sheriffCandidates.filter((id) => id !== p.id);
-    const abstain = task.kind === "vote" || task.kind === "sheriffVote" || task.kind === "wolfBomb";
+    const abstain =
+      task.kind === "vote" ||
+      task.kind === "sheriffVote" ||
+      task.kind === "wolfBomb" ||
+      task.kind === "badgeHandover";
     if (
       task.kind === "speak" ||
       task.kind === "lastWords" ||
@@ -644,6 +594,7 @@ export class Game {
       },
       size: s.players.length,
       board: s.board ?? "standard",
+      winRule: s.limits.winRule ?? DEFAULT_WIN_RULE,
       composition,
       absent,
       round: s.round,
@@ -670,6 +621,8 @@ export class Game {
         allowAbstain: abstain,
       },
     };
+    const focus = s.mode === "model" && s.modelPlans?.find(plan => plan.model === p.agent?.modelId)?.focus;
+    if (Array.isArray(focus) && focus.length) packet.focus = focus;
     if (p.personaId && (task.kind === "speak" || task.kind === "lastWords")) {
       const notes = s.openingMemories?.[p.personaId];
       if (notes?.length) packet.acquaintances = structuredClone(notes);
@@ -679,8 +632,14 @@ export class Game {
       packet.teammates = s.players
         .filter((x) => isWolf(x.role) && x.id !== p.id)
         .map((x) => ({ id: x.id, name: displayName(x) }));
+    if (["speak","vote","lastWords","sheriffVote"].includes(task.kind)) packet.turn=publicTurn(s,task);
+    if (packet.turn) packet.speechIndex = speechIndex(packet);
+    const exchange = publicExchange(packet);
+    if (exchange) packet.exchange = exchange;
     const context = coordination(packet);
     if (context) packet.coordination = context;
+    const read = goodRead(packet);
+    if (read) packet.goodRead = read;
     packet.emotion = seatEmotion(packet);
     if (task.kind === "potion")
       packet.task.potions = {
@@ -694,11 +653,19 @@ export class Game {
     return packet;
   }
   validate(action: unknown, task: Task = this.task()!): Packet {
+    return Game.validatePacket(action, this.packet(task));
+  }
+  // Historical audits contain the exact task and legal targets seen at decision time.
+  static validatePacket<P extends ValidationPacket>(action: unknown, p: P): P {
     if (!action || typeof action !== "object" || Array.isArray(action))
       throw new Error("行动必须是 JSON 对象");
-    const a = action as Action,
-      p = this.packet(task);
+    const a = action as Action, task = {kind:p.task.type};
     const allowed = ["type", "targetId", "text", "potion", "agree", "direction", "strategySummary", "assessment", "monologue"];
+    if (task.kind==="wolfDiscuss" && isWolf(p.player.role)) {
+      allowed.push("wolfPlan");
+      if (a.wolfPlan!==undefined && !validPlan(a.wolfPlan,new Set(p.roster.filter(x=>x.alive).map(x=>x.id)),p.player.id))
+        throw new Error("wolfPlan 只含 duty（lead/support/hide/distance）和可选的 attack、push。目标须在场，push 不能指向自己。");
+    }
     const extra = Object.keys(a).filter((k) => !allowed.includes(k));
     if (extra.length) {
       const fields =
@@ -804,8 +771,9 @@ export class Game {
       } else {
         if (a.potion !== undefined) throw new Error("此阶段不能用药");
         if (
-          !(a.targetId === null && p.task.allowAbstain) &&
-          !p.task.legalTargets.includes(a.targetId!)
+          ((task.kind === "vote" || task.kind === "sheriffVote") && a.targetId === p.player.id) ||
+          (!(a.targetId === null && p.task.allowAbstain) &&
+          !p.task.legalTargets.includes(a.targetId!))
         )
           throw new Error(
             `目标非法：targetId收到${typeof a.targetId === "string" ? JSON.stringify(a.targetId).slice(0, 60) : typeof a.targetId}。只允许实际座位ID ${JSON.stringify([...p.task.legalTargets, ...(p.task.allowAbstain ? [null] : [])])}；不可填写名字、enum或对象`,
@@ -813,6 +781,14 @@ export class Game {
       }
     }
     return p;
+  }
+  afterSpeech(action:Action):Game {
+    if(action.type!=="speak"||this.task()?.kind!=="speak"||this.s.tasks[1]?.kind!=="speak")
+      throw Error("仅允许预览连续发言");
+    const preview:Game=Object.create(Game.prototype);
+    preview.s=structuredClone({...this.s,audits:[]});
+    preview.apply(action);
+    return preview;
   }
   apply(a: Action) {
     const s = this.s,
@@ -832,6 +808,7 @@ export class Game {
             .filter((x) => x.alive && isWolf(x.role))
             .map((x) => x.id),
           p.id,
+          a.wolfPlan ? {wolfPlan:structuredClone(a.wolfPlan)} : undefined,
         );
         break;
       case "wolfVote":
@@ -904,6 +881,12 @@ export class Game {
       case "hunterShoot": {
         const victim = s.players.find((x) => x.id === a.targetId)!;
         victim.alive = false;
+        if (s.sheriff === victim.id && s.hunter) {
+          s.badge = s.hunter.lastWords
+            ? { from: victim.id, after: "lastWords", lastWordsId: s.hunter.id }
+            : { from: victim.id, after: "speeches" };
+          s.sheriff = null;
+        }
         this.add(
           "hunterShoot",
           `${this.name(p.id)} 开枪带走 ${this.name(a.targetId!)}`,
@@ -921,6 +904,11 @@ export class Game {
         const victim = s.players.find((x) => x.id === a.targetId)!;
         p.alive = false;
         victim.alive = false;
+        const badgeFrom = [p.id, victim.id].find((id) => id === s.sheriff);
+        if (badgeFrom) {
+          s.badge = { from: badgeFrom, after: "night" };
+          s.sheriff = null;
+        }
         this.add(
           "wolfBomb",
           `${this.name(p.id)} 自爆出局，带走 ${this.name(a.targetId)}。今日剩余发言和投票取消。`,
@@ -971,6 +959,27 @@ export class Game {
           { direction: a.direction },
         );
         break;
+      case "badgeHandover":
+        if (a.targetId) {
+          s.sheriff = a.targetId;
+          s.sheriffDirection = null;
+          this.add(
+            "badge",
+            `${this.name(p.id)} 将警徽移交给 ${this.name(a.targetId)}，${this.name(a.targetId)} 成为新警长，选择发言方向。`,
+            "public",
+            p.id,
+            { from: p.id, to: a.targetId },
+          );
+        } else {
+          this.add(
+            "badge",
+            `${this.name(p.id)} 撕毁警徽，本局不再有警长。`,
+            "public",
+            p.id,
+            { from: p.id, destroyed: true },
+          );
+        }
+        break;
     }
     // 独白仅随已提交的行动存档。独立于 events，连本人后续的模型请求也不会收到。
     const line = typeof a.monologue === "string" ? a.monologue.trim() : "";
@@ -984,8 +993,17 @@ export class Game {
     s.tasks.shift();
     if (bombed) {
       if (this.checkWin()) return;
+      if (s.badge) {
+        this.queueBadge();
+        return;
+      }
       if (s.round >= s.limits.rounds) this.finish("aborted");
       else this.night();
+      return;
+    }
+    if (t.kind === "badgeHandover") {
+      if (s.sheriff) s.tasks = [{ kind: "sheriffDirection", playerId: s.sheriff }];
+      else this.resumeAfterBadge();
       return;
     }
     if (t.kind === "lastWords") {
@@ -993,7 +1011,8 @@ export class Game {
       return;
     }
     if (t.kind === "sheriffDirection") {
-      s.tasks = this.exileSpeeches();
+      if (s.badge) this.resumeAfterBadge();
+      else s.tasks = this.exileSpeeches();
     }
     if (t.kind === "wolfVote" && !s.tasks.some((x) => x.kind === "wolfVote")) {
       const options = Object.values(s.night.wolfVotes);
@@ -1001,7 +1020,7 @@ export class Game {
       for (const id of options) tally.set(id, (tally.get(id) ?? 0) + 1);
       const max = Math.max(0, ...tally.values());
       const top = [...tally.keys()].filter((id) => tally.get(id) === max);
-      s.night.victim = top.length ? top[randomInt(top.length)] : null;
+      s.night.victim = top.length ? top[this.draw(top.length)] : null;
       const tied = top.length > 1;
       const label = !options.length
         ? "狼人共同目标"
@@ -1024,12 +1043,18 @@ export class Game {
       // 技能结算后先判胜负：分出胜负直接结束，被放逐者的遗言也不再进行。
       if (this.checkWin()) return;
       if (next.lastWords) {
+        if (s.badge) {
+          this.queueBadge();
+          return;
+        }
         s.tasks = [{ kind: "lastWords", playerId: next.id }];
         return;
       }
       if (next.after === "night") {
         if (s.round >= s.limits.rounds) this.finish("aborted");
         else this.night();
+      } else if (s.badge) {
+        this.queueBadge();
       } else if (this.shouldRunSheriff()) {
         this.startSheriff();
       } else {
@@ -1148,6 +1173,35 @@ export class Game {
     s.sheriffStage = null;
     s.tasks = this.exileSpeeches();
   }
+  queueBadge() {
+    const s = this.s;
+    const from = s.badge!.from;
+    this.add(
+      "badge",
+      `警长 ${this.name(from)} 已离席，警徽由其移交或撕毁。`,
+      "public",
+      from,
+    );
+    s.tasks = [{ kind: "badgeHandover", playerId: from }];
+  }
+  resumeAfterBadge() {
+    const s = this.s;
+    const badge = s.badge!;
+    s.badge = null;
+    if (badge.after === "lastWords") {
+      // 旧存档未单独记录遗言归属，按本轮放逐事件恢复。
+      const playerId = badge.lastWordsId ?? (s.events.find(
+        e => e.round === s.round && e.type === "exile",
+      )?.data as { exiled?: string } | undefined)?.exiled ?? badge.from;
+      s.tasks = [{ kind: "lastWords", playerId }];
+      return;
+    }
+    if (badge.after === "night") {
+      this.proceedAfterExile();
+      return;
+    }
+    s.tasks = this.exileSpeeches();
+  }
   settle() {
     const s = this.s;
     if (s.tasks.length || s.result || s.stage === "ready") return;
@@ -1160,12 +1214,12 @@ export class Game {
       const guarded =
         s.night.guard != null &&
         s.night.victim != null &&
-        s.night.guard === s.night.victim &&
-        s.night.potion !== "antidote";
+        s.night.guard === s.night.victim;
+      const saved = s.night.potion === "antidote";
+      // 同守同救（奶穿）：守护与解药叠加反而致死，只有一层保护才存活。
+      const pierced = guarded && saved;
       const wolfKilled =
-        s.night.victim && s.night.potion !== "antidote" && !guarded
-          ? s.night.victim
-          : null;
+        s.night.victim && guarded === saved ? s.night.victim : null;
       if (wolfKilled) dead.add(wolfKilled);
       if (s.night.poison) dead.add(s.night.poison);
       const poisoned =
@@ -1173,7 +1227,7 @@ export class Game {
         s.players.find((p) => p.id === s.night.poison)?.role === "hunter"
           ? s.night.poison
           : null;
-      if (guarded)
+      if (guarded && !saved)
         this.add(
           "guardSaved",
           `守卫守护了 ${this.name(s.night.guard!)}，挡下了狼人的袭击。`,
@@ -1181,8 +1235,20 @@ export class Game {
           alive(s).find((p) => p.role === "guard")?.id,
           { targetId: s.night.guard },
         );
+      if (pierced)
+        this.add(
+          "guardPierced",
+          `守卫守护与女巫解药同时落在 ${this.name(s.night.victim!)} 身上，同守同救，该玩家仍死亡。`,
+          "god",
+          alive(s).find((p) => p.role === "guard")?.id,
+          { targetId: s.night.victim },
+        );
       s.lastGuard = s.night.guard;
       for (const p of s.players) if (dead.has(p.id)) p.alive = false;
+      if (s.sheriff && dead.has(s.sheriff)) {
+        s.badge = { from: s.sheriff, after: "speeches" };
+        s.sheriff = null;
+      }
       s.stage = "day";
       this.add(
         "dawn",
@@ -1196,6 +1262,7 @@ export class Game {
       if (this.checkWin()) return;
       const hunter =
         wolfKilled &&
+        !pierced &&
         wolfKilled !== poisoned &&
         s.players.find((p) => p.id === wolfKilled)?.role === "hunter"
           ? wolfKilled
@@ -1208,6 +1275,10 @@ export class Game {
           `${this.name(hunter)} 昨夜被狼人袭击，作为猎人开枪带走一名存活玩家。`,
           "public",
         );
+        return;
+      }
+      if (s.badge) {
+        this.queueBadge();
         return;
       }
       if (this.shouldRunSheriff()) {
@@ -1313,6 +1384,10 @@ export class Game {
     );
     // 放逐后先检查胜负：若已分出胜负则直接结束，不再处理技能或遗言。
     if (this.checkWin()) return;
+    if (exiled && s.sheriff === exiled.id) {
+      s.badge = { from: exiled.id, after: "lastWords", lastWordsId: exiled.id };
+      s.sheriff = null;
+    }
     if (exiled?.role === "hunter") {
       // 技能先行：猎人先开枪，遗言推迟到开枪结算之后。被放逐的白狼王不能自爆。
       s.hunter = { id: exiled.id, after: "night", lastWords: true };
@@ -1325,6 +1400,10 @@ export class Game {
       return;
     }
     if (exiled) {
+      if (s.badge) {
+        this.queueBadge();
+        return;
+      }
       s.tasks = [{ kind: "lastWords", playerId: exiled.id }];
       return;
     }
@@ -1344,7 +1423,7 @@ export class Game {
 
 export function displayName(player: { name: string; style: string; personaId?: string }) {
   if (player.personaId) return player.name;
-  return CAST.find((item) => item.style === player.style)?.name ?? player.name;
+  return CAST.find(item => item.style === player.style || legacyResidents.get(item.id)?.style === player.style)?.name ?? player.name;
 }
 export type ReplayChapter = { key: string; label: string; cursor: number };
 
@@ -1373,6 +1452,7 @@ function chapterOf(frame: ChapterFrame): { key: string; label: string } {
   if (frame.sheriffStage === "withdraw") return { key: `${round}-sheriff-withdraw`, label: `第 ${round} 日退水` };
   if (frame.sheriffStage === "vote") return { key: `${round}-sheriff-vote`, label: `第 ${round} 日警长投票` };
   const kind = frame.tasks[0]?.kind;
+  if (kind === "badgeHandover") return { key: `${round}-badge`, label: `第 ${round} 日警徽移交` };
   if (frame.stage === "tie") {
     return kind === "vote"
       ? { key: `${round}-tie-vote`, label: `第 ${round} 日平票投票` }
@@ -1409,6 +1489,7 @@ export function view(s: State, god = false) {
     stage: s.stage,
     result: s.result,
     limits: s.limits,
+    requestBudget: s.requestBudget ? {...budgetSummary(s.requestBudget),lastAnomaly:god||reveal?s.requestBudget.lastAnomaly:undefined} : undefined,
     usage: { ...s.usage, byModel: god || reveal ? s.usage.byModel : undefined },
     players: s.players.map(({ role, soul, quote, ...p }) => ({
       ...p,

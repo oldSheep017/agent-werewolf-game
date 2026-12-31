@@ -19,3 +19,17 @@ data/
 /assets/*
 !/assets/cast/
 !/assets/stage/
+!/docs/game-awareness.md
+!/docs/p0-s1.7-acceptance.md
+
+# 生成原稿只保留在本机，剧场加载 client 目录下的成品
+/generated_images/
+
+# 比特灵感独立静态站
+/dist-bit/
+!/docs/bit-inspiration.md
+
+# P0-S1 离线收口基线与下一阶段验收方案
+!/docs/p0-s1-baseline.md
+!/docs/p0-s1-baseline.json
+!/docs/p0-s1-real-model-acceptance.md

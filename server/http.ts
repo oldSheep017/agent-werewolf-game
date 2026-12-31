@@ -1,3 +1,10 @@
+import { acquireExecutionLock, gameLockPath, type ExecutionLock } from "./execution-lock";
+import { budgetPolicy, type BudgetPolicy } from "./request-budget";
+import { ActionStore } from "./action-capture";
+import { DEFAULT_WIN_RULE, isWinRule } from "../shared/victory";
+import { recordVoice, openObservatory } from "./observatory";
+import { createSpeechStore } from "./studio-tts";
+import { saveStudioExport } from "./studio-export";
 import { DataCenter } from "./data-center";
 import type { Change, Section } from "../shared/data-center";
 import { parseAI } from "../shared/ai-settings";
@@ -21,6 +28,27 @@ export function createApi(
   dataDir: string,
   store: ArchiveStore = createArchiveStore(dataDir),
 ) {
+  const speech = createSpeechStore(dataDir,undefined,fetch,event=>recordVoice(dataDir,event));
+  function mapping(value:unknown,provider:unknown) {
+    const catalog=speech.catalog(characters.read());
+    if(provider!==catalog.provider || typeof value!=="string" || !catalog.options.some(o=>o.value===value))
+      throw new Error("当前平台不支持该音色。");
+    return {provider:catalog.provider,value};
+  }
+  function modelPlans(pool: readonly AgentSpec[]) {
+    // Freeze at match creation, including potential replacements from the active pool.
+    try {
+      const db = openObservatory(dataDir);
+      try {
+        const ids = new Set(pool.map(a => a.modelId));
+        return db.levels().filter(r => ids.has(r.model) && r.focus.length)
+          .map(({model,focus}) => ({model,focus}));
+      } finally { db.close(); }
+    } catch {
+      console.warn("无法读取本机模型分级，本局沿用默认策略。");
+      return [];
+    }
+  }
   const recorded = new WeakSet<Session>();
   function persist(s: Session) {
     if (s.closed) return;
@@ -44,45 +72,56 @@ export function createApi(
           recorded.add(s);
         } catch { console.warn("人物经历写入失败，可从本机存档补录。"); }
       }
-      const review = catalog.pin(catalog.active().map(a => a.id));
-      void review(() => beginVoiceReview(last, dataDir));
+      if (process.env.MODEL_AUTO_REVIEW === "1" && !last.requestBudget?.stop && last.requestBudget?.policy.costMicros === undefined) {
+        const review = catalog.pin(catalog.active().map(a => a.id));
+        void review(() => beginVoiceReview(last, dataDir));
+      }
     }
   }
   const characters = new CharacterBook(dataDir);
   const people = createCharacterEngine(dataDir, characters);
   const catalog = new ModelCatalog(dataDir);
-  const settings = () => ({ ...config(), ...catalog.info(), rules: RULES });
+  const settings = () => ({ ...config(), ...catalog.info(), rules: RULES, requestBudgetDefaults:budgetPolicy(120) });
   const defaultMode = catalog.active().length ? "model" : "demo";
   const restoreId = process.env.WEREWOLF_RESTORE_ID;
-  let restoredFrames: State[] | undefined;
+  let activeLock:ExecutionLock|undefined;
+  let session: Session | null = null;
   if (restoreId) {
     if (!validId(restoreId)) throw new Error("恢复存档编号不合法");
-    const saved = JSON.parse(readFileSync(join(dataDir, restoreId + ".json"), "utf8"));
-    if (saved.schemaVersion !== 1 || !Array.isArray(saved.frames) || !saved.frames.length || saved.frames.at(-1)?.id !== restoreId)
-      throw new Error("恢复存档无效");
-    restoredFrames = saved.frames;
+    activeLock=acquireExecutionLock(gameLockPath(dataDir,restoreId));
+    try {
+      const saved = JSON.parse(readFileSync(join(dataDir, restoreId + ".json"), "utf8"));
+      if (saved.schemaVersion !== 1 || !Array.isArray(saved.frames) || !saved.frames.length || saved.frames.at(-1)?.id !== restoreId)
+        throw new Error("恢复存档无效");
+      validateArchive(saved.frames,restoreId);
+      session = new Session(defaultMode,{rounds:8,calls:120},undefined,persist,
+        defaultMode==="model"?catalog.active():undefined,undefined,saved.frames);
+    } catch(e) {activeLock.release();throw e;}
   }
-  // 未入席前不建局、不写存档。只有恢复指定对局时才直接回到现场。
-  let session: Session | null = null;
-  if (restoredFrames) {
-    session = new Session(
-      defaultMode,
-      { rounds: 8, calls: 120 },
-      undefined,
-      persist,
-      defaultMode === "model" ? catalog.active() : undefined,
-      undefined,
-      restoredFrames,
-    );
+  // 未入席前不建局、不写存档。
+  const captures = new ActionStore(dataDir);
+  const bindSession = (s: Session, policy?:BudgetPolicy) => {
+    s.enableRequestBudget(policy);
+    s.captureStore = captures;
+    s.narrate=(personaId,text,onStart)=>speech.generate(characters.read(),personaId,text,false,undefined,"现场",onStart);
+    return catalog.pin(s.game.s.players.flatMap(p => p.agent ? [p.agent.id] : []));
+  };
+  let withSeats=catalog.run.bind(catalog);
+  try {if(session) withSeats=bindSession(session);}
+  catch(e) {activeLock?.release();throw e;}
+  function closeLive() {
+    try {session?.close();}
+    finally {
+      try {activeLock?.release();}
+      finally {activeLock=undefined;session=null;withSeats=catalog.run.bind(catalog);}
+    }
   }
-  const bindSession = (s: Session) => catalog.pin(s.game.s.players.flatMap(p => p.agent ? [p.agent.id] : []));
-  let withSeats = session ? bindSession(session) : catalog.run.bind(catalog);
   const draftListeners = new Set<() => void>();
   const broadcastDraft = () => { for (const notify of draftListeners) notify(); };
   if (session) session.onDraftChange = broadcastDraft;
   const center = new DataCenter(dataDir, characters, catalog,
-    () => ({ id: session?.game.s.id ?? null, busy: !!(session?.running || session?.inFlight) }),
-    () => { session?.close(); session = null; withSeats = catalog.run.bind(catalog); broadcastDraft(); });
+    () => ({ id: session?.game.s.id ?? null, busy: !!session?.busy }),
+    () => { closeLive();broadcastDraft(); });
   const send = (res: ServerResponse, status: number, data: unknown) => {
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
@@ -139,6 +178,52 @@ export function createApi(
       return true;
     }
     try {
+      if (url.pathname === "/api/studio-tts" && req.method === "GET") {
+        const id = url.searchParams.get("id");
+        if (!id) send(res, 200, speech.catalog(characters.read()));
+        else if(url.searchParams.get("pcm")==="1"){
+          const feed=speech.feed(id);
+          const cached=feed?null:await speech.read(id).catch(()=>null);
+          if(!feed&&!cached){send(res,404,{error:"语音流已结束"});return true;}
+          res.writeHead(200,{"Content-Type":"application/octet-stream","Cache-Control":"no-store","Cross-Origin-Resource-Policy":"same-origin"});
+          if(feed)feed.attach(res);
+          else res.end(cached!.subarray(44));
+        } else {
+          const bytes = await speech.read(id).catch(() => null);
+          if (!bytes) send(res, 404, { error: "本地配音已丢失，请重新生成。" });
+          else {
+            res.writeHead(200, { "Content-Type": "audio/wav", "Content-Length": bytes.length,
+              "Cache-Control": "private, max-age=86400", "Cross-Origin-Resource-Policy": "same-origin" });
+            res.end(bytes);
+          }
+        }
+        return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/studio-tts") {
+        if (!origin || req.headers["x-theatre-tts"] !== "1") {
+          send(res, 403, { error: "请从本机视频制作室生成配音。" });
+          return true;
+        }
+        const b=await body(req,8192);
+        if(shuttingDown) throw Error("服务正在关闭");
+        if(b.action==="bind") {
+          const selected=mapping(b.voice,b.provider);
+          if(typeof b.personaId!=="string") throw new Error("请选择人物。");
+          characters.bindVoice(b.personaId,selected.provider,selected.value,b.revision);
+          send(res,200,speech.catalog(characters.read()));
+        } else {
+          send(res,200,await speech.generate(characters.read(), b.personaId,b.text,b.cacheOnly===true,b.revision,b.cacheOnly===true?"回放":b.source==="studio"?"制作室":"试听"));
+        }
+        return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/studio-export") {
+        if (!origin || req.headers["x-theatre-export"] !== "1") {
+          send(res, 403, { error: "请从本机视频制作室保存。" });
+          return true;
+        }
+        send(res, 200, await saveStudioExport(req, dataDir, url.searchParams.get("name") ?? ""));
+        return true;
+      }
       if (req.method === "GET" && url.pathname === "/api/speech-stream") {
         const god = url.searchParams.get("god") === "true";
         res.writeHead(200, {"Content-Type": "text/event-stream", "Cache-Control": "no-store", "Connection": "keep-alive", "X-Accel-Buffering": "no"});
@@ -146,6 +231,7 @@ export function createApi(
         const notify = () => {
           const payload = JSON.stringify({
             liveId: session?.game.s.id ?? null,
+            host: session?.host.forViewer(god),
             draft: session ? session.speechDraft(god) : null,
           });
           if (!res.destroyed && payload !== lastPayload) { lastPayload = payload; res.write("data: " + payload + "\n\n"); }
@@ -217,7 +303,7 @@ export function createApi(
         if (last.stage !== "finished" || !last.result)
           throw new Error("对局尚未结束，暂时无法生成赛后复盘");
         const report = buildPostgameAnalysis(last);
-        if (last.mode === "model") void beginVoiceReview(last, dataDir);
+        if (last.mode === "model" && process.env.MODEL_AUTO_REVIEW === "1" && !last.requestBudget?.stop && last.requestBudget?.policy.costMicros === undefined) void beginVoiceReview(last, dataDir);
         send(res, 200, { ...report, voices: last.mode === "model" ? voiceSnapshot(dataDir, last.id) : null });
         return true;
       }
@@ -247,6 +333,7 @@ export function createApi(
         throw new Error("需要 JSON 请求");
       if (url.pathname === "/api/data") {
         const b = await body(req, 192 * 1024 * 1024);
+        if(shuttingDown) throw Error("服务正在关闭");
         if (b.kind === "summary") send(res,200,center.summary(b.force === true));
         else if (b.kind === "export") send(res,200,center.export(b.sections as Section[],b.ids as string[],b.person as string));
         else if (b.kind === "preview" || b.kind === "apply") {
@@ -256,8 +343,9 @@ export function createApi(
         return true;
       }
       const b = await body(req, url.pathname === "/api/characters" ? 3 * 1024 * 1024 : 8192);
+      if(shuttingDown) throw Error("服务正在关闭");
       if (url.pathname === "/api/characters") {
-        send(res, 200, characters.save(b));
+        send(res, 200, characters.save(b,b.voiceChoice ? mapping(b.voiceChoice,b.voiceProvider) : undefined));
         return true;
       }
       if (url.pathname === "/api/models/test") {
@@ -286,38 +374,52 @@ export function createApi(
         const previous = session;
         const liveId = previous?.game.s.id ?? null;
         const same = liveId === id;
-        const history = await frames(id);
-        if (session !== previous) throw new Error("现场已切换，请重新打开存档");
-        const last = validateArchive(history, id);
-        const preview = () => recoveryPlan(last, history.length, liveId, catalog, b.god === true);
-        const plan = same ? withSeats(preview) : preview();
-        if (b.confirm !== true) {
-          send(res, 200, plan);
-          return true;
-        }
-        if (b.liveId !== liveId || b.frameCount !== history.length)
-          throw new Error("现场或存档进度已变化，请重新选择续局");
-        if (previous?.inFlight || previous?.running)
-          throw new Error("请先暂停现场并等待当前请求结束");
-        const changes = resolveChanges(plan, b.replacements ?? {}, catalog);
-        // Build and validate first. The current session stays intact on failure.
-        if (!same || changes.size) {
-          const next = new Session("demo", undefined, undefined, persist, undefined, undefined, history);
-          for (const player of next.game.s.players) {
-            const agent = changes.get(player.id);
-            if (agent) player.agent = { ...agent };
+        // Confirmation must lock the target before reading it. An unlocked
+        // preview is never authority to dispatch from a stale snapshot.
+        let targetLock:ExecutionLock|undefined;
+        if (b.confirm===true && !same) targetLock=acquireExecutionLock(gameLockPath(dataDir,id));
+        try {
+          const history = same && previous && !previous.requiresRecovery ? previous.recoveryFrames() : await record(id);
+          if (shuttingDown || session !== previous) throw new Error("现场已切换或服务关闭，请重新打开存档");
+          const last = validateArchive(history, id);
+          const preview = () => recoveryPlan(last, history.length, liveId, catalog, b.god === true);
+          const plan = same ? withSeats(preview) : preview();
+          if (b.confirm !== true) {
+            send(res, 200, plan);
+            return true;
           }
-          if (changes.size) {
-            next.error = null;
-            next.commit();
-          } else persist(next);
-          withSeats = same ? withSeats(() => bindSession(next)) : bindSession(next);
-          session = next;
-          next.onDraftChange = broadcastDraft;
-          previous?.close();
-          if (previous && !same) void store.flush(previous.game.s.id);
-          broadcastDraft();
-        }
+          if (b.liveId !== liveId || b.frameCount !== history.length)
+            throw new Error("现场或存档进度已变化，请重新选择续局");
+          if (previous?.busy) throw new Error("请先暂停现场并等待当前请求结束");
+          const changes = resolveChanges(plan, b.replacements ?? {}, catalog);
+          if (!same || changes.size || previous?.requiresRecovery) {
+            const next = new Session("demo", undefined, undefined, persist, undefined, undefined, history);
+            for (const player of next.game.s.players) {
+              const agent = changes.get(player.id);
+              if (agent) player.agent = {...agent};
+            }
+            try {
+              if (changes.size) { next.error=null;next.commit(); }
+              const pinned=same?withSeats(()=>bindSession(next)):bindSession(next);
+              // Demo recovery does not initialise a model budget, so persist
+              // the new live snapshot while still holding the target lease.
+              if(next.game.s.mode==="demo") persist(next);
+              const oldLock=activeLock;
+              if(!same) {activeLock=targetLock;targetLock=undefined;}
+              session=next;withSeats=pinned;
+              next.onDraftChange=broadcastDraft;
+              previous?.close();
+              if(!same) oldLock?.release();
+              if(previous&&!same) void store.flush(previous.game.s.id);
+              broadcastDraft();
+            } catch(e) {
+              // A same-ID replacement may have written a newer snapshot;
+              // never let the old in-memory copy continue dispatching.
+              if(same) {closeLive();broadcastDraft();}
+              throw e;
+            }
+          }
+        } finally {targetLock?.release();}
         send(res, 200, { id });
         return true;
       }
@@ -340,11 +442,25 @@ export function createApi(
           throw new Error("轮数范围 1—12，请求预算范围 1—200");
         if (![6, 9, 12].includes(size))
           throw new Error("仅支持六人、九人、十二人局");
+        const winRule = b.winRule === undefined ? DEFAULT_WIN_RULE : b.winRule;
+        if (!isWinRule(winRule)) throw new Error("不支持的胜负规则");
         if (b.seats !== undefined) checkSeats(b.seats, size, b.mode === "demo");
         const pool = b.mode === "model" ? modelPool() : undefined;
+        const policy = b.mode==="model" ? budgetPolicy(calls) : undefined;
+        if (policy && b.maxTokens!==undefined) {
+          if (typeof b.maxTokens!=="number" || !Number.isSafeInteger(b.maxTokens) || b.maxTokens<1 || b.maxTokens>policy.tokens)
+            throw Error("Token 预算须为正整数且不超过服务端上限");
+          policy.tokens=b.maxTokens;
+        }
+        if (policy && b.maxCny!==undefined) {
+          const micros=typeof b.maxCny==="number"?Math.floor(b.maxCny*1e6+1e-7):NaN;
+          if (!Number.isSafeInteger(micros)||micros<1||micros>1e12||(policy.costMicros!==undefined&&micros>policy.costMicros))
+            throw Error("金额预算须为有效正数且不超过服务端上限");
+          policy.costMicros=micros;
+        }
         const next = new Session(
           b.mode,
-          { rounds, calls, ...(b.ai === undefined ? {} : { ai: parseAI(b.ai) }) },
+          { rounds, calls, winRule, ...(b.ai === undefined ? {} : { ai: parseAI(b.ai) }) },
           undefined,
           persist,
           pool,
@@ -357,12 +473,19 @@ export function createApi(
             try { return openingMemories(people, state); }
             catch { console.warn("人物经历不可用，本局仅使用原始人物设定。"); }
           },
+          pool ? modelPlans(pool) : undefined,
         );
         const previous = session;
-        withSeats = bindSession(next);
-        session = next;
-        session.onDraftChange = broadcastDraft;
-        previous?.close();
+        const nextLock=acquireExecutionLock(gameLockPath(dataDir,next.game.s.id));
+        try {
+          const pinned=bindSession(next,policy);
+          const oldLock=activeLock;
+          activeLock=nextLock;withSeats=pinned;
+          session=next;
+          session.onDraftChange=broadcastDraft;
+          previous?.close();
+          oldLock?.release();
+        } catch(e) {if(session!==next)nextLock.release();throw e;}
         if (previous) void store.flush(previous.game.s.id);
         broadcastDraft();
         send(res, 200, { id: session.game.s.id });
@@ -371,6 +494,16 @@ export function createApi(
       if (!session) throw new Error("尚未入席");
       if (b.id !== session.game.s.id)
         throw new Error("这不是当前对局，请返回现场");
+      if (url.pathname === "/api/voice-complete") {
+        session.finishVoice(b.cue);
+        send(res,200,{ok:true});
+        return true;
+      }
+      if (url.pathname === "/api/stage-complete") {
+        session.finishShow(b.cue);
+        send(res, 200, {ok:true});
+        return true;
+      }
       if (url.pathname === "/api/pause") {
         session.pause();
         void store.flush(session.game.s.id);
@@ -378,7 +511,29 @@ export function createApi(
         return true;
       }
       if (url.pathname === "/api/pace") {
+        const previous = session.pace;
         session.pace = parsePace(b.pace);
+        if (!session.pace.nightHost || session.pace.fastNight || previous.voice !== session.pace.voice || previous.nightDetails !== session.pace.nightDetails)
+          session.host.stop();
+        if(!session.pace.voice) session.finishVoice(session.speechDraft()?.audio?.cue);
+        send(res, 200, { ok: true });
+        return true;
+      }
+      if (url.pathname === "/api/budget-limit") {
+        if (b.confirm!==true || typeof b.value!=="number") throw Error("请人工确认新额度");
+        session.raiseRequestBudget(b.value);
+        send(res,200,{ok:true});
+        return true;
+      }
+      if (url.pathname === "/api/budget-review") {
+        if (b.confirm !== true) throw Error("请确认已人工核对实际用量");
+        session.reviewRequestBudget();
+        send(res, 200, {ok:true});
+        return true;
+      }
+      if (url.pathname === "/api/budget") {
+        if (typeof b.calls !== "number") throw new Error("请输入请求上限");
+        session.increaseBudget(b.calls);
         send(res, 200, { ok: true });
         return true;
       }
@@ -393,7 +548,7 @@ export function createApi(
         if (b.pace !== undefined) session.pace = parsePace(b.pace);
         const active = session;
         void withSeats(() => active.step()).catch((e) => {
-          active.error = e.message;
+          active.error ??= e.message;
         });
         send(res, 200, { ok: true });
         return true;
@@ -405,5 +560,17 @@ export function createApi(
       return true;
     }
   };
-  return (req: IncomingMessage, res: ServerResponse) => catalog.run(() => handle(req, res));
+  let shuttingDown=false;
+  const handler=(req:IncomingMessage,res:ServerResponse)=>{
+    if(shuttingDown) {send(res,503,{error:"服务正在关闭"});return Promise.resolve(true);}
+    return catalog.run(()=>handle(req,res));
+  };
+  return Object.assign(handler,{close:()=>{
+    if(shuttingDown)return;
+    shuttingDown=true;
+    // Capture all in-flight reservations before aborting transport and releasing.
+    try {session?.pause();}
+    catch {/* Session has latched the write fault; last durable archive stays intact. */}
+    finally {closeLive();}
+  }});
 }

@@ -2514,7 +2514,12 @@ button:hover:not(:disabled) {
 .reveal-camp li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e8dcc9; font-size: 12px; }
 .reveal-camp li:last-child { border-bottom: 0; }
 .reveal-camp li span:not(.seat-chip) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reveal-camp li b { color: #70533d; font-weight: 650; }
+/* The reveal cards stay on parchment in both theatre themes. */
+.reveal-roster .reveal-camp li > span { color: #35251f; font-weight: 700; text-shadow: none; }
+.reveal-roster .reveal-camp li > .seat-chip {
+  color: #513922; background: #f2e6ce; border-color: #ae916a; font-variant-numeric: tabular-nums;
+}
+.reveal-roster .reveal-camp li b { color: #63452f; font-weight: 650; }
 
 /* Role names appear only when the viewed frame has reached the ending. */
 .is-finished .arena .player .public-viewpoint { display: none; }
@@ -2602,3 +2607,10 @@ button:hover:not(:disabled) {
   .cognition-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .quality-metrics > div { padding: 10px; }
 }
+
+.event .wolf-proposal { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+.event .wolf-proposal > span {
+  font-size:12px; line-height:1.55; font-weight:600; padding:2px 7px;
+  border-radius:5px; border:1px solid #bf9985; background:#faedda; color:#5f352a;
+}
+.event .wolf-proposal > span:first-child { color:#fff1dc; background:#733d3e; }

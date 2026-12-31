@@ -140,11 +140,13 @@ test("attacked seer still completes inspection; death is only applied at resolut
   act(g);
   act(g, "p3");
   act(g, "p3");
+  assert.equal(g.task()?.kind, "potion");
+  act(g);
   assert.equal(g.task()?.kind, "inspect");
   assert.equal(g.packet().player.id, "p3");
   act(g, "p1");
   assert.ok(g.s.events.some((e) => e.type === "inspect"));
-  act(g);
+  assert.equal(g.task(), null);
   assert.equal(g.s.players[2].alive, true);
   g.settle();
   assert.equal(g.s.players[2].alive, false);
@@ -844,4 +846,187 @@ test("lastWords requires text and rejects targetId", () => {
       strategySummary: "测试",
     }),
   );
+});
+
+test("guard plus antidote on the same target pierces: victim dies with god-only guardPierced", () => {
+  const g = gameAt(9, nine);
+  nightSized(g, "p7", "p7", { potion: "antidote", targetId: "p7" });
+  g.settle();
+  assert.equal(g.s.players[6].alive, false);
+  assert.equal(g.s.potions.antidote, false);
+  const pierced = g.s.events.find((e) => e.type === "guardPierced")!;
+  assert.equal(pierced.playerId, "p6");
+  assert.deepEqual(pierced.data, { targetId: "p7" });
+  assert.ok(!g.s.events.some((e) => e.type === "guardSaved"));
+  assert.ok(!view(g.s).events.some((e) => e.type === "guardPierced"));
+  const dawn = g.s.events.find((e) => e.type === "dawn")!;
+  assert.deepEqual((dawn.data as { dead: string[] }).dead, ["p7"]);
+});
+test("hunter pierced by guard plus antidote does not shoot", () => {
+  const g = gameAt(12, twelveWolfKing);
+  nightSized(g, "p8", "p8", { potion: "antidote", targetId: "p8" });
+  g.settle();
+  assert.equal(g.s.players[7].alive, false);
+  assert.equal(g.s.hunter, null);
+  assert.ok(!g.s.tasks.some((t) => t.kind === "hunterShoot"));
+  assert.ok(g.s.events.some((e) => e.type === "guardPierced"));
+});
+
+function badgeNight(g: Game, victim: string) {
+  nightSized(g, victim, "p7");
+  g.s.sheriff = victim;
+  g.s.round = 2; // 跳过首日竞选，直接模拟已当选的警长
+  g.settle();
+}
+test("night-killed sheriff hands the badge over: heir inherits direction and 1.5 vote", () => {
+  const g = gameAt(12, twelve);
+  badgeNight(g, "p5");
+  assert.equal(g.s.sheriff, null);
+  assert.equal(g.task()?.kind, "badgeHandover");
+  assert.equal(g.task()?.playerId, "p5");
+  const packet = g.packet(g.task()!);
+  assert.ok(packet.task.allowAbstain);
+  assert.ok(!packet.task.legalTargets.includes("p5"));
+  assert.ok(packet.task.legalTargets.includes("p6"));
+  act(g, "p6");
+  assert.equal(g.s.sheriff, "p6");
+  assert.equal(g.task()?.kind, "sheriffDirection");
+  assert.equal(g.task()?.playerId, "p6");
+  act(g, null, { direction: "right" });
+  assert.equal(g.s.sheriffDirection, "right");
+  assert.equal(g.task()?.kind, "speak");
+  assert.equal(g.order()[0], "p6");
+  assert.ok(g.s.events.some((e) => e.type === "badge" && e.text.includes("移交")));
+  // 新警长的放逐票仍计 1.5
+  while (g.task()) act(g);
+  g.settle();
+  g.s.votes = { p6: "p1", p1: "p6", p2: null };
+  g.s.tasks = [];
+  g.settle();
+  assert.equal(g.s.players[0].alive, false);
+});
+test("sheriff may destroy the badge: no sheriff for the rest of the game", () => {
+  const g = gameAt(12, twelve);
+  badgeNight(g, "p5");
+  act(g, null);
+  assert.equal(g.s.sheriff, null);
+  assert.equal(g.s.badge, null);
+  assert.equal(g.task()?.kind, "speak");
+  assert.ok(g.s.events.some((e) => e.type === "badge" && e.text.includes("撕毁")));
+});
+test("badge handover rejects dead/self targets, missing decision and speech text", () => {
+  const g = gameAt(12, twelve);
+  badgeNight(g, "p5");
+  const t = g.task()!;
+  assert.throws(() => g.validate({ type: "badgeHandover", targetId: "p5", strategySummary: "测试" }, t));
+  assert.throws(() => g.validate({ type: "badgeHandover", strategySummary: "测试" }, t));
+  assert.throws(() =>
+    g.validate({ type: "badgeHandover", targetId: "p6", text: "警徽给你", strategySummary: "测试" }, t),
+  );
+});
+test("exiled sheriff hands the badge before last words", () => {
+  const g = gameAt(12, twelve);
+  g.s.round = 2;
+  g.s.stage = "day";
+  g.s.sheriff = "p5";
+  g.endDay("p5");
+  assert.equal(g.task()?.kind, "badgeHandover");
+  assert.equal(g.task()?.playerId, "p5");
+  act(g, "p6");
+  assert.equal(g.s.sheriff, "p6");
+  act(g, null, { direction: "left" });
+  assert.equal(g.task()?.kind, "lastWords");
+  assert.equal(g.task()?.playerId, "p5");
+  act(g);
+  assert.equal(g.s.stage, "night");
+});
+test("exiled sheriff hunter shoots first, then badge, then last words", () => {
+  const g = gameAt(12, twelve);
+  g.s.round = 2;
+  g.s.stage = "day";
+  g.s.sheriff = "p8";
+  g.endDay("p8");
+  assert.equal(g.task()?.kind, "hunterShoot");
+  act(g, "p1");
+  assert.equal(g.task()?.kind, "badgeHandover");
+  assert.equal(g.task()?.playerId, "p8");
+  act(g, null);
+  assert.equal(g.s.sheriff, null);
+  assert.equal(g.task()?.kind, "lastWords");
+  act(g);
+  assert.equal(g.s.stage, "night");
+});
+test("hunter's night shot killing the sheriff triggers badge handover before speeches", () => {
+  const g = gameAt(12, twelve);
+  nightSized(g, "p8", "p7");
+  g.s.sheriff = "p5";
+  g.s.round = 2;
+  g.settle();
+  assert.equal(g.task()?.kind, "hunterShoot");
+  act(g, "p5");
+  assert.equal(g.task()?.kind, "badgeHandover");
+  assert.equal(g.task()?.playerId, "p5");
+  act(g, "p6");
+  assert.equal(g.s.sheriff, "p6");
+  act(g, null, { direction: "left" });
+  assert.equal(g.task()?.kind, "speak");
+});
+test("wolf king bomb killing the sheriff triggers badge before the next night", () => {
+  const g = gameAt(12, twelveWolfKing);
+  g.s.round = 2;
+  g.s.stage = "day";
+  g.s.sheriff = "p5";
+  g.s.tasks = [{ kind: "wolfBomb", playerId: "p4" }];
+  act(g, "p5");
+  assert.equal(g.task()?.kind, "badgeHandover");
+  assert.equal(g.task()?.playerId, "p5");
+  act(g, null);
+  assert.equal(g.s.sheriff, null);
+  assert.equal(g.s.stage, "night");
+});
+test("self-destructing sheriff also passes the badge", () => {
+  const g = gameAt(12, twelveWolfKing);
+  g.s.round = 2;
+  g.s.stage = "day";
+  g.s.sheriff = "p4";
+  g.s.tasks = [{ kind: "wolfBomb", playerId: "p4" }];
+  act(g, "p9");
+  assert.equal(g.task()?.kind, "badgeHandover");
+  assert.equal(g.task()?.playerId, "p4");
+});
+
+for (const heir of ["p6", null]) {
+  test(`被放逐的猎人带走警长，${heir ? "传徽并选方向" : "撕徽"}后只有猎人发表遗言`, () => {
+    const g = gameAt(12, twelve);
+    g.s.round = 2;
+    g.s.stage = "day";
+    g.s.sheriff = "p5";
+    g.endDay("p8");
+    assert.deepEqual(g.task(), { kind: "hunterShoot", playerId: "p8" });
+    act(g, "p5");
+    assert.deepEqual(g.task(), { kind: "badgeHandover", playerId: "p5" });
+    act(g, heir);
+    if (heir) {
+      assert.deepEqual(g.task(), { kind: "sheriffDirection", playerId: heir });
+      act(g, null, { direction: "right" });
+    }
+    assert.equal(g.s.sheriff, heir);
+    assert.equal(g.s.badge, null);
+    assert.deepEqual(g.task(), { kind: "lastWords", playerId: "p8" });
+    act(g);
+    assert.deepEqual(g.s.events.filter(e => e.type === "lastWords").map(e => e.playerId), ["p8"]);
+    assert.equal(g.s.stage, "night");
+  });
+}
+
+test("旧存档在处理警徽时恢复，仍能找回本轮被放逐的猎人", () => {
+  const g = gameAt(12, twelve);
+  g.s.round = 2;
+  g.s.stage = "day";
+  g.s.sheriff = "p5";
+  g.endDay("p8");
+  act(g, "p5");
+  g.s.badge = JSON.parse('{"from":"p5","after":"lastWords"}');
+  act(g, null);
+  assert.deepEqual(g.task(), { kind: "lastWords", playerId: "p8" });
 });

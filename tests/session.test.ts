@@ -251,6 +251,29 @@ test("provider failure pauses; explicit retry recovers the same action", async (
     1,
   );
 });
+test("查验超时后续局，只重试该席位，网络错误不进入模型的纠错意见", async () => {
+  const game = new Session("model", undefined, async () => {
+    throw new Error("模型请求超时（45秒），可重试当前玩家");
+  });
+  game.game.s.stage = "night";
+  game.game.s.round = 1;
+  const seer = game.game.s.players.find(p => p.role === "seer")!;
+  game.game.s.tasks = [{ kind: "inspect", playerId: seer.id }];
+  game.commit();
+  await game.step();
+  assert.equal(game.game.s.usage.calls, 1);
+  assert.match(game.error!, /超时/);
+  const resumed = new Session("model", undefined, async (packet, signal, correction) => {
+    assert.equal(packet.player.id, seer.id);
+    assert.equal(packet.task.type, "inspect");
+    assert.equal(correction, undefined);
+    return fast(packet, signal);
+  }, undefined, undefined, 6, game.frames);
+  await resumed.step();
+  assert.equal(resumed.error, null);
+  assert.equal(resumed.game.s.usage.calls, 2);
+  assert.equal(resumed.game.s.events.filter(e => e.type === "inspect").length, 1);
+});
 test("pause stops scheduling, completed inflight response waits for explicit step", async () => {
   let resolve!: (r: Reply) => void;
   let packet!: Packet;
@@ -303,16 +326,40 @@ test("closing game invalidates old response and cannot affect a new game", async
   assert.equal(next.game.s.round, 0);
   assert.equal(next.game.s.usage.calls, 0);
 });
-test("call budget does not abort the match or invent a winner", async () => {
-  const p: Provider = async () => ({ action: { bad: true }, elapsedMs: 1 });
+test("重试占用额度，耗尽后暂停，恢复和手动重试不能绕过上限", async () => {
+  let calls = 0;
+  const p: Provider = async packet => ++calls <= 2 ? { action: { bad: true }, elapsedMs: 1 }
+    : { action: legal(packet), elapsedMs: 1 };
   const s = new Session("model", { rounds: 8, calls: 2 }, p);
   await s.step();
   await s.step();
   assert.equal(s.game.s.result, null);
-  assert.ok(s.game.s.usage.calls > s.game.s.limits.calls);
+  assert.equal(s.game.s.usage.calls, 2);
+  assert.match(s.inspect().error!, /剩余模型请求不足/);
+  const resumed = new Session("model", undefined, p, undefined, undefined, 6, s.frames);
+  await resumed.step();
+  assert.equal(calls, 2);
+  assert.throws(()=>resumed.increaseBudget(201));
+  assert.throws(()=>resumed.increaseBudget(1));
+  resumed.increaseBudget(3);
+  assert.equal(calls, 2);
+  await resumed.step();
+  assert.equal(calls, 3);
+  assert.equal(resumed.error,null);
+  assert.equal(resumed.game.s.result, null);
+});
+test("并行投票先检查整批额度，不够时一票也不发", async () => {
+  let calls = 0;
+  const s = startBallot(async packet => { calls++; return {action:legal(packet),elapsedMs:1}; });
+  s.game.s.limits.calls = 5;
   await s.step();
-  assert.equal(s.game.s.result, null);
-  assert.ok(s.game.s.usage.calls > s.game.s.limits.calls);
+  assert.equal(calls,0);
+  assert.match(s.error!, /剩余模型请求不足/);
+  s.increaseBudget(6);
+  await s.step();
+  assert.equal(calls,6);
+  assert.equal(s.error,null);
+  assert.equal(s.game.s.usage.calls,6);
 });
 test("complete independent-player match can be replayed with no future secrets", async () => {
   const packets: Packet[] = [];
@@ -466,10 +513,11 @@ function startBallot(provider: Provider, kind: "vote" | "sheriffVote" = "vote") 
 for (const kind of ["vote", "sheriffVote"] as const) {
   test(`${kind}: retry only the failed voter and reveal the original choices together`, async () => {
     const calls: string[] = [];
-    const provider: Provider = async (packet) => {
+    const provider: Provider = async (packet, _signal, correction) => {
       const id = packet.player.id;
       calls.push(id);
       if (id === "p2" && calls.length === 2) throw new Error("HTTP 503");
+      assert.equal(correction, undefined);
       assert.ok(!packet.memory.some((e) => ["sealedVote", "sheriffVote", "votes"].includes(e.type)));
       return { action: { ...legal(packet), strategySummary: "私有选票", ...(id === "p1" ? { targetId: null } : {}) }, elapsedMs: 1 };
     };
@@ -595,7 +643,7 @@ test("表达偏好只提示公开发言和遗言，保留私聊与投票指令",
     const prompt = messages(p, undefined, ai)[0].content;
     if (type === "speak" || type === "lastWords") {
       assert.doesNotMatch(prompt, /没有建议字数/);
-      assert.match(messages(p)[0].content, /没有建议字数/);
+      assert.match(messages(p)[0].content, /约120字以内/);
       assert.match(prompt, /80字内说清/);
       assert.match(prompt, /公开票型说明判断/);
     } else assert.equal(prompt, messages(p)[0].content);
@@ -633,4 +681,65 @@ test("并行投票按席位设置窗口，超限只重试对应玩家", async ()
   assert.deepEqual(first.map(a => a.context?.window), [16384,16384]);
   assert.ok(first[1].context?.retry);
   assert.equal(s.game.s.events.filter(e=>e.type === "votes").length,1);
+});
+
+test("回放快照复用已完成请求，续局不回写历史或重复落子",async t=>{
+  const s=new Session("demo",undefined,fast);
+  t.after(()=>s.close());
+  await s.step();
+  await s.step();
+  const prior=s.frames.at(-1)!;
+  const before=JSON.stringify(prior);
+  await s.step();
+  assert.ok(prior.audits.length);
+  assert.notEqual(prior.audits[0],s.game.s.audits[0]);
+  assert.equal(prior.audits[0],s.frames.at(-1)!.audits[0]);
+  assert.equal(JSON.stringify(prior),before);
+  const resumed=new Session("demo",undefined,fast,undefined,undefined,6,JSON.parse(JSON.stringify(s.frames)));
+  t.after(()=>resumed.close());
+  const events=resumed.game.s.events.length;
+  const calls=resumed.game.s.usage.calls;
+  await resumed.step();
+  assert.ok(resumed.game.s.events.length>events);
+  assert.equal(resumed.game.s.usage.calls,calls+1);
+  assert.deepEqual(resumed.frames.slice(0,s.frames.length),JSON.parse(JSON.stringify(s.frames)));
+});
+
+test("并发投票只给缺票席位追加请求，恢复时沿用其余五票", async () => {
+  const calls:string[] = [];
+  const provide: Provider = async packet => {
+    const id = packet.player.id;
+    calls.push(id);
+    if (id === "p1" && calls.filter(x=>x===id).length === 1)
+      return {action:{bad:true}, elapsedMs:1};
+    return { action: legal(packet), elapsedMs:1 };
+  };
+  const s = startBallot(provide);
+  s.game.s.limits.calls=6;
+  await s.step();
+  assert.equal(calls.length,6);
+  assert.match(s.error!, /请求不足/);
+  assert.equal(s.game.s.audits.filter(a=>a.response).length,5);
+  const restored = new Session("model",undefined,provide,undefined,undefined,6,s.frames);
+  restored.increaseBudget(7);
+  await restored.step();
+  assert.equal(restored.error,null);
+  assert.equal(calls.length,7);
+  assert.equal(calls[6],"p1");
+  assert.equal(restored.game.s.events.filter(e=>e.type==="votes").length,1);
+});
+
+test("上下文溢出后额度用尽，存档仍包含失败请求，续局不会重复消费", async () => {
+  let calls = 0;
+  const request: Provider = async () => { calls++; throw new ContextOverflow(); };
+  const s = new Session("model", { rounds:8, calls:1 }, request);
+  await s.step();
+  await s.step();
+  assert.equal(calls, 1);
+  assert.equal(s.inspect(true).usage.calls, 1);
+  assert.equal(s.frames.at(-1)?.audits.length, 1);
+  const resumed = new Session("model", undefined, request, undefined, undefined, 6, s.frames);
+  await resumed.step();
+  assert.equal(calls, 1);
+  assert.match(resumed.error!, /请求不足/);
 });

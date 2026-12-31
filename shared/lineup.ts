@@ -1,11 +1,15 @@
+import { isWinRule, type WinRule } from "./victory";
 // Empty fields are drawn independently when the game is created.
 export type SeatChoice = { person: string; model: string };
 export type Setup = {
   mode: "demo" | "model";
   size: number;
   board: "standard" | "wolfKing";
+  winRule?: WinRule;
   rounds: number;
   calls: number;
+  maxTokens?: number;
+  maxCny?: number;
   seats: SeatChoice[];
 };
 
@@ -31,10 +35,12 @@ export function checkSeats(value: unknown, size: number, demo: boolean): asserts
 export function validSetup(value: unknown): value is Setup {
   if (!value || typeof value !== "object") return false;
   const s = value as Setup;
-  if (!["demo", "model"].includes(s.mode) || ![6, 9, 12].includes(s.size) ||
+  if ((s.winRule !== undefined && !isWinRule(s.winRule)) || !["demo", "model"].includes(s.mode) || ![6, 9, 12].includes(s.size) ||
       !(s.board === "standard" || (s.board === "wolfKing" && s.size === 12)) ||
       !Number.isInteger(s.rounds) || s.rounds < 1 || s.rounds > 12 ||
-      !Number.isInteger(s.calls) || s.calls < 1 || s.calls > 200) return false;
+      !Number.isInteger(s.calls) || s.calls < 1 || s.calls > 200 ||
+      (s.maxTokens !== undefined && (!Number.isSafeInteger(s.maxTokens)||s.maxTokens<1||s.maxTokens>100_000_000)) ||
+      (s.maxCny !== undefined && (!Number.isFinite(s.maxCny)||s.maxCny<0.000001||s.maxCny>1_000_000))) return false;
   try { checkSeats(s.seats, s.size, s.mode === "demo"); return true; }
   catch { return false; }
 }

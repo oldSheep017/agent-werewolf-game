@@ -89,6 +89,7 @@ export class Changes {
     check(!file.includes("..") && !file.startsWith("/") && !file.includes("\\"));
     this.ops.set(file,value);
   }
+  gameIds() {return [...this.ops.keys()].filter(name=>/^[a-f0-9-]{36}\.json$/.test(name)).map(name=>name.slice(0,36));}
   commit(dir: string) {
     const stage = join(dir, ".restore-" + randomUUID());
     const undo: (() => void)[] = [];

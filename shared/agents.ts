@@ -21,6 +21,7 @@ export const BRANDS = {
 export type BrandId = keyof typeof BRANDS;
 export const DEFAULT_WINDOW = 32768;
 export const WINDOWS = [8, 16, 32, 64, 128, 256, 512, 1024].map(k => k * 1024);
+export { admissionLabels as voteAdmissionLabels, type AdmissionStatus as VoteStatus } from "./action-admission";
 export type AgentSpec = {
   contextWindow?: number;
   id: string;

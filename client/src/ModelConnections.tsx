@@ -1,3 +1,4 @@
+import { actionKinds, actionLabels, admissionLabels, summarizeAdmission } from "../../shared/action-admission";
 import { StageSelect } from "./StageSelect";
 import { useEffect, useRef, useState } from "react";
 import { BRANDS, WINDOWS, DEFAULT_WINDOW } from "../../shared/agents";
@@ -199,7 +200,7 @@ export function ModelConnections({ config, onChange }: { config: Config; onChang
       </form>
       <div role="status" className={error ? "pool-error" : "pool-feedback"}>{error || message}</div>
       <h3 ref={list}>模型池 <small>{enabled.length} / {config.connections.length} 已启用</small></h3>
-      <p>启停和修改只影响新局。可用状态取自上次模拟发言，耗时包含完整回复。</p>
+      <p>启停和修改只影响新局。连接测试检查模拟发言。展开行动协议可查看每项的正式准入结果。</p>
       {!config.connections.length && <p>还没有模型，先测试上方的连接。</p>}
       {!!config.connections.length && <>
         <div className="pool-tools">
@@ -211,6 +212,8 @@ export function ModelConnections({ config, onChange }: { config: Config; onChang
       </>}
       {config.connections.map(item => {
         const { agent, base: url, enabled } = item;
+        const matrix = item.actionAdmissions ?? (item.admission ? {vote:item.admission} : {});
+        const {tested, blocked, status} = summarizeAdmission(matrix);
         return <div key={agent.id} className="pool-row">
           <img width="28" height="28" src={`/icons/brands/${BRANDS[agent.brand].icon}.svg`} alt="" />
           <div>
@@ -223,10 +226,24 @@ export function ModelConnections({ config, onChange }: { config: Config; onChang
                 disabled={!!busy || editing?.agent.id === agent.id}
                 onChange={v => void run("window", {id:agent.id, contextWindow:Number(v)})} /></div>
             </div>
+            <details className="action-admission">
+              <summary className={blocked.length ? "pool-error" : ""}>
+                行动协议 · 已验证 {tested}/{actionKinds.length}
+                {blocked.length ? " · 拒绝准入（" + blocked.map(k => actionLabels[k]).join("、") + "）"
+                  : status ? " · " + admissionLabels[status] : ""}
+              </summary>
+              <div>{actionKinds.map(kind => {
+                const tier = matrix[kind];
+                return <small key={kind} className={tier === "blocked" ? "pool-error" :
+                  tier === "compatible" ? "probe-pending" : tier === "strict" ? "probe-ok" : undefined}>
+                  {actionLabels[kind]}协议 · {tier ? admissionLabels[tier] : "未验证"}
+                </small>;
+              })}</div>
+            </details>
             <LastCheck health={results[agent.id] ?? item.health} testing={testing.includes(agent.id)} />
           </div>
           <button type="button" role="switch" aria-label={agent.label} aria-checked={enabled}
-            disabled={!!busy} onClick={() => void run("toggle", { id: agent.id, enabled: !enabled })}>
+            disabled={!!busy || blocked.length > 0} onClick={() => void run("toggle", { id: agent.id, enabled: !enabled })}>
             {enabled ? "已启用" : "已停用"}
           </button>
           {removing === agent.id ? <div className="pool-confirm">

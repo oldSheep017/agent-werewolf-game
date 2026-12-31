@@ -1,0 +1,116 @@
+.night-call {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  z-index: 12;
+  pointer-events: none;
+  width: fit-content;
+  max-width: 94%;
+  box-sizing: border-box;
+  height: fit-content;
+  display: flex;
+  align-items: center;
+  font-size: clamp(12px, min(2.3cqw, 4.4cqh), 32px);
+  background: linear-gradient(110deg, #10182e, #202e4a 70%, #111c34);
+  color: #f4cc84;
+  border: 1px solid currentColor;
+  border-radius: 0.3em;
+  box-shadow: 0 0.18em #513b31, 0 0.23em #c7975a, 0 0.6em 1.6em #040d22a6;
+  padding: 0.57em 1em 0.65em 0.72em;
+  gap: 0.72em;
+}
+.night-medallion {
+  display: block;
+  aspect-ratio: 1;
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  border-radius: 50%;
+}
+/* 1254px atlas, 402px per window. Keep fractional offsets at small sizes. */
+.night-medallion::before {
+  content: "";
+  position: absolute;
+  width: calc(1254 / 402 * 100%);
+  aspect-ratio: 1;
+  left: calc(var(--mx) / 402 * -100%);
+  top: calc(var(--my) / 402 * -100%);
+  background: url("./art/moonlit-emblems.webp") center / 100% 100% no-repeat;
+}
+.night-medallion[data-icon="moon"] { --mx: 21; --my: 13; }
+.night-medallion[data-icon="wolf"] { --mx: 423; --my: 12; }
+.night-medallion[data-icon="attack"] { --mx: 825; --my: 12; }
+.night-medallion[data-icon="witch"] { --mx: 18; --my: 420; }
+.night-medallion[data-icon="antidote"] { --mx: 420; --my: 420; }
+.night-medallion[data-icon="poison"] { --mx: 826; --my: 420; }
+.night-medallion[data-icon="seer"] { --mx: 18; --my: 826; }
+.night-medallion[data-icon="guard"] { --mx: 420; --my: 828; }
+.night-medallion[data-icon="sun"] { --mx: 823; --my: 827; }
+.ritual-icon .night-medallion,.ritual-moon .night-medallion {width:100%;}
+.night-call-seal {
+  flex: none;
+  width: 3.85em;
+  margin-block: -.8em;
+  filter: drop-shadow(0 .15em .22em #040818aa);
+}
+.night-call[data-phase=result] {
+  background: linear-gradient(108deg,#24172b,#42263c 60%,#24172b);
+  color:#ffdb93;
+}
+.night-call-script {
+  display: grid;
+  gap: 0.22em;
+  text-align: center;
+}
+.night-call-script small,
+.night-call-script span {
+  font-size: 0.52em;
+  letter-spacing: 0.16em;
+}
+.night-call-script strong {
+  font: 1.15em/1.25 "ZCOOL XiaoWei", serif;
+  letter-spacing: 0.06em;
+  color: #fff4d9;
+  text-wrap: balance;
+}
+.night-call i {
+  font-style: normal;
+  font-size: 0.65em;
+}
+.night-call[data-phase="close"] .night-call-seal {
+  filter: brightness(0.68) saturate(0.6);
+}
+.night-call[data-phase="dawn"] {
+  background: linear-gradient(110deg, #603828, #985529);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .night-call[data-motion="full"] {
+    animation: night-call-in 0.42s cubic-bezier(0.17, 0.92, 0.35, 1.22) both;
+  }
+  .night-call[data-motion="full"] .night-call-seal {
+    animation: night-seal-in 0.52s ease-out both;
+  }
+  .night-call[data-motion="full"][data-phase="close"] .night-call-seal {
+    animation: night-seal-out 0.8s ease-out both;
+  }
+}
+@keyframes night-call-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em) scale(0.78);
+  }
+}
+@keyframes night-seal-in {
+  from {
+    opacity: 0;
+    transform: rotate(-13deg) scale(0.62);
+  }
+}
+@keyframes night-seal-out {
+  from {
+    filter: none;
+  }
+  to {
+    filter: brightness(0.68) saturate(0.6);
+  }
+}

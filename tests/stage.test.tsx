@@ -41,7 +41,8 @@ test("字幕区分回放遗言与刚才发言，保留座位引用和长文本",
   );
   const html = caption(true);
   assert.match(html, /回放遗言/);
-  assert.match(html, /seat-mention/);
+  assert.match(html, /<button type="button" class="seat-mention" aria-label="查看2号的身份卡与记录"/);
+  assert.match(html, />@2号</);
   assert.match(html, /说完了/);
   assert.match(caption(false), /刚才发言/);
 });

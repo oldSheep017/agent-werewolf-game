@@ -82,16 +82,6 @@
       "verifiedAt": "2026-10-26T17:05:44.567Z"
     },
     {
-      "id": "glm-53",
-      "brand": "glm",
-      "label": "GLM 5.3",
-      "modelId": "zai-org/GLM-5.3",
-      "jsonMode": false,
-      "provider": "siliconflow",
-      "enableThinking": false,
-      "verifiedAt": "2026-10-27T14:14:24.000Z"
-    },
-    {
       "id": "kimi",
       "brand": "kimi",
       "label": "Kimi K2.6",
@@ -100,6 +90,15 @@
       "provider": "siliconflow",
       "enableThinking": false,
       "verifiedAt": "2026-10-26T17:05:44.567Z"
+    },
+    {
+      "id": "xingchen-41",
+      "brand": "xingchen",
+      "label": "星辰 Xing4.1 Preview",
+      "modelId": "XingChenAGI/Xing4.1-Preview",
+      "jsonMode": true,
+      "provider": "siliconflow",
+      "enableThinking": false
     },
     {
       "id": "longcat",
@@ -113,6 +112,11 @@
     }
   ],
   "excluded": [
+    {
+      "modelId": "zai-org/GLM-5.3",
+      "blockRequests": true,
+      "reason": "用量待核对，暂时停用。旧对局续局时需替换该模型。"
+    },
     {
       "modelId": "tencent/Hy4-preview",
       "reason": "SiliconFlow 已停止提供该模型，移出新局候选池。"
@@ -135,11 +139,7 @@
     },
     {
       "modelId": "XingChenAGI/Xing4.0-29B",
-      "reason": "审计失败率 53.3%（8/15），主要为未返回完整 JSON；曾由开启 jsonMode 的 Xing4.1-Preview 替换（探针 6/6 通过），但 Xing4.1 当晚复测亦不稳定，一并移出，见下条。"
-    },
-    {
-      "modelId": "XingChenAGI/Xing4.1-Preview",
-      "reason": "替换 Xing4.0-29B 当日探针 6/6 通过，但 2026-11-30 晚间复测连续 5 次失败（HTTP 503 与 45 秒超时交替），预览版 endpoint 稳定性不足。为满足失败率逼近 0 的要求暂移出池；endpoint 恢复并复测通过后可重新加入。"
+      "reason": "审计失败率 53.3%（8/15），主要为未返回完整 JSON。"
     },
     {
       "modelId": "deepseek-ai/DeepSeek-R1",

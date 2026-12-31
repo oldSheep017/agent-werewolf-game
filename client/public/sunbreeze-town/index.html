@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>比特灵感</title>
+<meta name="description" content="比特灵感 · 十二位原创角色的世界，探索他们的故事与作品。">
+<style>
+  * { box-sizing:border-box }
+  [hidden] { display:none!important }
+  body { margin:0; background:#173d49; color:#47352b; display:grid; place-items:center; min-height:100vh; min-height:100dvh; font-family:system-ui,"PingFang SC","Microsoft YaHei",sans-serif }
+  main { position:relative; width:100vw; max-width:177.77778vh; max-width:177.77778dvh; aspect-ratio:16/9; background:url(backgrounds/seaside-market.png) center/cover; overflow:hidden; isolation:isolate }
+  .world { display:block; width:100%; height:100%; touch-action:manipulation }
+  button { font:inherit; cursor:pointer; color:inherit }
+  button:focus-visible { outline:3px solid #ffd976; outline-offset:3px }
+  .town-control { position:absolute; border:2px solid #fff9; color:#fffdf2; background:#142842df; box-shadow:0 3px 0 #10223570; transition:opacity .2s; z-index:3 }
+  #play { right:2%; bottom:3%; width:42px; height:42px; border-radius:50%; font-size:18px }
+  main.quiet #play:not(:focus-visible):not(:hover) { opacity:.22 }
+  main:not(.ready) .town-control,main:not(.ready) .world,main:not(.ready) .site-header { visibility:hidden }
+  .nameplate { position:absolute; z-index:2; transform:translate(-50%,-100%); pointer-events:none; max-width:44%; text-align:center; white-space:nowrap; }
+  .nameplate strong { display:inline-block; padding:4px 10px; color:#fff8dc; font-size:clamp(12px,1.25vw,18px); font-weight:750; background:#29394a; border:2px solid #f4d89c; border-radius:3px; box-shadow:0 3px 0 #172b34aa; text-shadow:1px 1px #162d36 }
+  .nameplate strong::after { content:''; position:absolute; bottom:-5px; left:calc(50% - 4px); width:8px; height:8px; background:#29394a; transform:rotate(45deg); border-right:2px solid #f4d89c; border-bottom:2px solid #f4d89c }
+  .nameplate span { display:none; margin-bottom:5px; padding:5px 9px; border:2px solid #624b34; background:#fff1cb; font-size:clamp(11px,1vw,14px); box-shadow:0 3px 0 #2e241f55; color:#594132; border-radius:4px; }
+  .nameplate.reacting span { display:block }
+  .sheet { background:#fff2d4; border:3px solid #715038; box-shadow:0 0 0 2px #e3b96c,0 7px 0 #2c352e80,0 15px 38px #13243150; border-radius:3px; }
+  .profile { position:absolute; z-index:5; top:13%; right:2.5%; width:clamp(270px,29%,400px); max-height:83%; overflow:auto; overscroll-behavior:contain; scrollbar-color:#ba9268 #f3dfba; scrollbar-width:thin; }
+  .profile[data-side="left"] { right:auto; left:2.5% }
+  .profile-header { min-height:122px; display:grid; grid-template-columns:90px 1fr; align-items:center; gap:12px; padding:16px 14px 12px; border-bottom:2px solid #dfc397; background:#f3dfb4; position:relative; }
+  .portrait-wrap { width:90px; height:100px; border:2px solid #c09d71; background:#e0e9c7; display:grid; place-items:center; border-radius:6px; box-shadow:inset 0 0 0 3px #fff4d666; overflow:hidden }
+  .portrait { width:88px; height:88px; image-rendering:pixelated; }
+  .profile-header h2 { font-size:26px; margin:3px 0 5px; line-height:1.1; letter-spacing:.04em; color:#3d3027; }
+  .profile-header p { margin:0; font-size:13px; line-height:1.5; color:#745b45; padding-right:12px; }
+  .close { position:absolute; top:8px; right:9px; width:30px; height:30px; background:#fff7e5; border:1px solid #c7a87e; border-radius:4px; font-size:20px; line-height:1 }
+  .profile-body { padding:14px 16px 16px; font-size:13px; line-height:1.65; }
+  .profile-body p { margin:0 0 12px }
+  .profile-body blockquote { margin:0 0 12px; padding:8px 10px; border-left:3px solid var(--accent,#b68b5d); color:#71513b; background:#f6e5bc; font-size:13px; }
+  .profile-body dl { margin:0 0 13px; }
+  .profile-body dt { font-size:11px; font-weight:750; letter-spacing:.05em; color:#896447; margin-top:8px }
+  .profile-body dd { margin:2px 0 0; font-size:13px; }
+  .profile-body h3 { font-size:13px; color:#896447; margin:0 0 4px; padding-top:10px; border-top:1px dashed #ceb088; }
+  .profile-body .story { margin-bottom:13px }
+  .replay { width:100%; padding:9px 8px; border:2px solid #5c7053; box-shadow:0 3px 0 #40533b; background:#65805b; color:#fffbed; font-weight:650; border-radius:4px; }
+  .replay:active { transform:translateY(2px); box-shadow:0 1px 0 #40533b; }
+  @media (max-width:700px), (max-height:480px) {
+    main:has(.profile:not([hidden])) { overflow:visible; }
+    .profile,.profile[data-side="left"] { position:fixed; top:auto; left:12px; right:12px; bottom:12px; width:auto; max-height:min(64dvh,440px); }
+    .profile-header { min-height:86px; grid-template-columns:64px 1fr; padding:9px 12px; }
+    .portrait-wrap { width:64px; height:68px; }
+    .portrait { width:64px; height:64px }
+    .profile-header h2 { font-size:21px }
+    .town-control { padding:5px 8px!important; }
+    #play { width:34px; height:34px; font-size:14px }
+  }
+  @media (max-width:700px) and (orientation:portrait) {
+    main:has(.profile:not([hidden])) { align-self:start; margin-top:12px }
+    .profile,.profile[data-side="left"] { max-height:51dvh }
+  }
+  @media (max-height:480px) and (orientation:landscape) {
+    .profile { position:absolute; top:3%; bottom:auto; right:2%; left:auto; width:34%; max-height:94% }
+    .profile[data-side="left"] { top:3%; bottom:auto; left:2%; right:auto; width:34%; max-height:94% }
+  }
+  /* Small game HUD plaques float over the sky. The landscape stays edge-to-edge. */
+  .site-header { position:absolute; inset:3.3% 3.1% auto; display:flex; align-items:center; justify-content:space-between; gap:16px; pointer-events:none; z-index:8; }
+  .site-header button { pointer-events:auto; }
+  .brand { position:relative; display:flex; gap:9px; align-items:center; background:#8e6038; border:2px solid #513525; padding:7px 13px 8px 9px; color:#fff0b9; text-align:left; box-shadow:inset 0 3px #c28a4e,inset 0 -3px #694528,0 3px 0 #372b2b88,-2px 0 #513525,2px 0 #513525; }
+  .brand::before,.brand::after { content:''; position:absolute; width:3px; height:22px; background:#b38c4f; box-shadow:1px 0 #60432a; top:-24px; z-index:-1; }
+  .brand::before { left:12px; }.brand::after { right:12px; }
+  .brand-mark { display:block; position:relative; width:23px; height:23px; flex:none; }
+  .brand-mark::before { content:''; position:absolute; inset:0; background:#ffdf7a; clip-path:polygon(40% 0,60% 0,60% 30%,70% 30%,70% 40%,100% 40%,100% 60%,70% 60%,70% 70%,60% 70%,60% 100%,40% 100%,40% 70%,30% 70%,30% 60%,0 60%,0 40%,30% 40%,30% 30%,40% 30%); filter:drop-shadow(1px 1px #66402d); }
+  .brand-mark::after { content:''; position:absolute; width:4px; height:4px; top:9px; left:9px; background:#fffae1; }
+  .brand-title { margin:0; font:inherit; }
+  .brand-label { margin:0; font-size:clamp(17px,1.9vw,29px); font-weight:800; letter-spacing:.075em; line-height:1.1; white-space:nowrap; text-shadow:2px 2px #603c29; }
+  .site-nav { display:flex; gap:7px; padding:0; align-items:center; pointer-events:auto; }
+  .site-nav button,.menu-toggle { position:relative; border:2px solid #745034; padding:9px 12px; font-size:clamp(12px,1.18vw,17px); line-height:1.1; font-weight:700; white-space:nowrap; color:#5d422f; background:#f7e5b5; box-shadow:inset 0 2px #fff7db,inset 0 -3px #d4ad72,0 3px 0 #5c432d,2px 0 #745034,-2px 0 #745034; transition:transform .12s; }
+  .site-nav button:hover,.menu-toggle:hover { background:#fff2cf; transform:translateY(-2px); }
+  .site-nav button[aria-current],.menu-toggle[aria-expanded="true"] { color:#fff8d4; background:#557f48; border-color:#3c5736; box-shadow:inset 0 2px #9bba6b,inset 0 -3px #3c6039,0 3px 0 #344a32,2px 0 #3c5736,-2px 0 #3c5736; }
+  .site-nav button:active,.menu-toggle:active { transform:translateY(2px); }
+  .menu-toggle { display:none; }
+  .enter-theater,.subnav button,.panel-back { background:#557f48; color:#fff5d4; border:2px solid #365d3c; border-radius:2px; box-shadow:0 3px 0 #344c36; padding:9px 14px; font-size:14px; font-weight:700; white-space:nowrap; }
+  .enter-theater:hover,.subnav button:hover,.panel-back:hover { background:#648d50; }
+  .enter-theater:active,.subnav button:active,.panel-back:active { transform:translateY(2px); box-shadow:0 1px 0 #344c36; }
+  .enter-theater span { color:#f6d679; margin-left:8px; }
+  .subnav { display:flex; flex-wrap:wrap; gap:9px; margin-top:16px; }
+  .subnav button { color:#60452f; background:#f0dcac; border-color:#ac8a57; box-shadow:0 3px 0 #a17f53; }
+  .subnav button:hover { background:#fff1ce; }
+  .panel-back { color:#60452f; background:#f0dcac; border-color:#ac8a57; box-shadow:none; font-size:13px; padding:6px 9px; }
+  .panel-heading { display:flex; gap:12px; align-items:center; }
+  .play-card { border:2px solid #bd9a63; background:#f8e7c0; padding:14px; }
+  .story-list { display:grid; gap:6px; }
+  .story-list details { background:#f9e9c8; border-bottom:2px solid #d9bc89; padding:12px 14px; }
+  .story-list summary { cursor:pointer; color:#4c5735; font-weight:750; }
+  .story-list small { color:#886d48; font-size:12px; margin-left:9px; font-weight:400; }
+  .story-list p { margin:9px 0 0; }
+  .art-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:15px; }
+  .art-grid button { display:block; padding:0; border:2px solid #a78453; background:#f4dfb3; text-align:left; }
+  .art-grid img { display:block; width:100%; aspect-ratio:1; object-fit:cover; }
+  .art-grid span { display:block; padding:8px 10px; color:#523c2a; font-size:14px; font-weight:700; }
+  .art-grid button:hover { border-color:#64844d; background:#e3e7ba; }
+  #play { border-radius:2px; background:#805b38; color:#fff3ca; border:2px solid #573c2c; box-shadow:inset 0 2px #bd8c53,0 3px 0 #433428; }
+  .site-panel.sheet { border-radius:3px; }
+  .site-panel::backdrop { background:#18332c9e; }
+  .site-panel { padding:0; width:min(850px,calc(100vw - 32px)); max-height:88vh; max-height:88dvh; color:#47352b; overflow:auto; overscroll-behavior:contain; }
+  .panel-header { position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between; background:#f8e8c4; padding:17px 22px; border-bottom:2px solid #ddbf8d; }
+  .panel-header h2 { color:#3f4f37; font-size:22px; margin:0; }
+  .panel-close { width:34px; height:34px; background:#fff7df; border:1px solid #c8aa79; border-radius:4px; font-size:22px; line-height:1; }
+  .panel-body { padding:22px; font-size:14px; line-height:1.8; }
+  .panel-body p { margin:0 0 14px; }
+  .panel-body h3 { margin:0 0 8px; font-size:20px; color:#365643; }
+  .theater-intro { display:grid; grid-template-columns:minmax(180px,.9fr) 1.1fr; gap:24px; align-items:center; }
+  .theater-art { display:block; width:100%; aspect-ratio:1.25; object-fit:cover; border:2px solid #ae905e; border-radius:6px; }
+  .role-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
+  .role-card,.guide-list details { border:1px solid #d7bb87; background:#fff8e6; border-radius:5px; }
+  .role-card summary { display:grid; grid-template-columns:62px 1fr 14px; align-items:center; gap:12px; padding:9px; cursor:pointer; list-style:none; }
+  .role-card summary::-webkit-details-marker,.guide-list summary::-webkit-details-marker { display:none; }
+  .role-card summary::after,.guide-list summary::after { content:'+'; color:#8e704c; font-size:19px; font-weight:700; }
+  .role-card[open] summary::after,.guide-list details[open] summary::after { content:'−'; }
+  .role-card img { width:62px; height:86px; object-fit:cover; border-radius:3px; }
+  .role-card strong { color:#3d4f3b; font-size:17px; display:block; }
+  .role-card small { color:#8a7053; font-size:12px; }
+  .role-card p { border-top:1px dashed #dcc399; padding:10px 13px; margin:0; font-size:13px; }
+  .guide-list { display:grid; gap:9px; margin:0 0 18px; }
+  .guide-list summary { display:flex; align-items:center; justify-content:space-between; gap:12px; list-style:none; padding:12px 14px; font-weight:700; cursor:pointer; color:#40553d; }
+  .guide-list p { padding:0 14px 13px; margin:0; }
+  .offline-note { max-width:620px; margin:0 auto; }
+  @media (max-width:820px), (max-height:520px) {
+    .site-header { inset:3% 3% auto; gap:8px; align-items:flex-start; }
+    .brand { gap:6px; padding:5px 9px 6px 7px; }
+    .brand-label { font-size:clamp(15px,3.4vw,21px); }
+    .brand-mark { width:18px; height:18px; }
+    .brand-mark::after { top:7px; left:7px; }
+    .brand::before,.brand::after { height:15px; top:-17px; }
+    .menu-toggle { display:block; padding:8px 12px; font-size:13px; }
+    .site-nav { display:none; position:absolute; top:calc(100% + 9px); right:0; padding:8px; gap:7px; max-width:min(320px,95%); background:#8e6038; border:2px solid #5c3c28; box-shadow:0 3px #563c2c; grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .site-header[data-menu-open] .site-nav { display:grid; }
+    .site-nav button { padding:7px 9px; font-size:12px; }
+  }
+  @media (max-width:520px) {
+    .panel-header { padding:12px 15px; }
+    .panel-body { padding:14px; }
+    .theater-intro { grid-template-columns:1fr; gap:15px; }
+    .theater-art { aspect-ratio:16/9; }
+    .role-grid { grid-template-columns:1fr; }
+    .art-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .subnav { gap:7px; }
+    .subnav button { font-size:12px; padding:7px 9px; }
+  }
+  @media (max-height:480px) and (orientation:landscape) {
+    .profile,.profile[data-side="left"] { top:16%; max-height:80%; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none!important } }
+  .chat-controls { left:2%;bottom:3%;display:flex;gap:2px;background:#553727;border:2px solid #503325;box-shadow:0 3px #422b23 }
+  .chat-controls button { padding:7px 11px;font-weight:700;font-size:14px;background:#ffe6b2;color:#573724;box-shadow:inset 0 -3px #d7a268,inset 0 2px #fff2c9 }
+  .chat-controls button:hover { filter:brightness(1.1) }
+  .chat-controls button[aria-pressed=true],#chat-next { background:#426949;color:#fff7d7;box-shadow:inset 0 -3px #30503b,inset 0 2px #91aa65 }
+  .chat-line { position:absolute;pointer-events:none;z-index:3;left:clamp(13%,var(--x),87%);top:var(--y);transform:translate(-50%,-100%);width:max-content;max-width:25%;padding:9px 13px;background:#fff2ce;color:#442e24;border:3px solid #553726;box-shadow:inset 0 -3px #e7c790,0 3px #38252066;font-size:clamp(13px,1.2vw,19px);font-weight:600;line-height:1.45 }
+  .chat-line:after { content:"";position:absolute;width:10px;height:10px;background:#fff2ce;border:solid #553726;border-width:0 3px 3px 0;bottom:-8px;left:50%;transform:rotate(45deg) }
+  .chat-line b { display:block;color:#37614a;font-size:.9em;margin-bottom:2px }
+  .chat-invite { background:#885c39;border-color:#603e28;box-shadow:0 3px #563521 }
+  @media(max-width:820px),(max-height:480px){
+    .chat-line { left:50%;top:20%;transform:translateX(-50%);max-width:90%;padding:5px 9px;font-size:12px }
+    .chat-line b { display:inline;margin-right:8px }
+    .chat-line:after { display:none }
+    .chat-controls.town-control { padding:0!important;bottom:1.5% }
+    .chat-controls button { font-size:12px;padding:6px 8px }
+  }
+  #forecast {right:calc(2% + 52px);bottom:3%;padding:8px 12px;color:#fff3ca;background:#805b38;border-color:#573c2c;font-size:14px;font-weight:bold;box-shadow:inset 0 2px #bd8c53,0 3px #433428}
+  #climate {position:absolute;right:2%;bottom:calc(3% + 53px);z-index:10;padding:15px;width:min(298px,95%);font-size:14px;max-height:79%;overflow:auto}
+  #climate label {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+  #climate select {background:#fff9e5;border:2px solid #ab8555;padding:6px;color:#553726;font:inherit;width:145px}
+  #climate input {accent-color:#426949;width:20px;height:20px}
+  @media(max-width:630px){#forecast {right:calc(2% + 39px);font-size:11px} .chat-controls button {padding:5px 4px;font-size:11px} #climate{bottom:4%;max-height:90%}}
+  .loading {position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:7px 14px;color:#ffedc5;background:#493322ed;border:2px solid #e0b879;box-shadow:0 3px #34201c;font-weight:bold;font-size:clamp(11px,1.2vw,15px);text-align:center}
+  .loading a {display:inline-block;color:#ffde8b;margin-left:10px}
+  .ready .loading {display:none}
+  .directory {display:none}
+  @media (orientation:portrait){
+    body {display:block;background:#f7e6bb;box-shadow:inset 0 0 65px #c6914b44}
+    main {box-shadow:0 4px #69422c,0 8px #ab7445,0 10px #66422f}
+    main:has(.profile:not([hidden])) {margin-top:0}
+    .ready + .directory {display:block;padding:28px 5vw 20px}
+    .directory h2 {display:flex;align-items:center;gap:14px;justify-content:center;margin:0;font-size:21px;color:#533424;letter-spacing:2px}
+    .directory h2::before,.directory h2::after {content:"";flex:1;height:2px;background:#bd8855;box-shadow:0 2px #fff6d7}
+    .directory p {text-align:center;font-size:13px;color:#735439;margin:6px 0 16px}
+    .directory-grid {display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px;margin:auto;max-width:680px}
+    .directory-grid button {padding:2px 0 6px;font-size:14px;font-weight:bold;color:#533424;background:#fff3d2;border:2px solid #865432;box-shadow:0 3px #805032,inset 0 -4px #e9bb7a,inset 0 3px #fffbea}
+    .directory-grid button:active {transform:translateY(2px);box-shadow:0 1px #805032}
+    .directory-grid canvas {display:block;margin:auto;width:min(21vw,11dvh,116px);image-rendering:pixelated}
+    #play {opacity:1!important}
+    #climate {bottom:2%;max-height:96%}
+  }
+  @media (orientation:portrait) and (min-width:600px){.directory-grid {grid-template-columns:repeat(4,1fr)}}
+  @media (max-width:360px){.chat-controls button {padding:4px 2px}#forecast{padding:5px 3px!important}}
+  .walk-invite,.walk-home {margin:0 0 10px;background:#3b7767;border-color:#315541}
+  #walk-guide {position:absolute;top:15%;left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:8px;align-items:center;width:max-content;max-width:98%;padding:6px 8px 6px 12px;font-size:14px;font-weight:bold}
+  #walk-guide button,#return-all {color:#fff6db;background:#40654b;border:2px solid #2d4436;padding:5px 8px;box-shadow:inset 0 2px #7e9b63,0 2px #53402a}
+  #walk-guide #cancel-walk {background:#835432;border-color:#543626;box-shadow:inset 0 2px #b78755,0 2px #53402a}
+  #return-all {margin-top:8px;width:100%}
+  @media(max-width:700px){#walk-guide{top:21%;font-size:11px;gap:4px;padding:3px 5px}#walk-guide button{padding:3px 5px}}
+</style>
+<body>
+<main>
+  <div class="loading"><span id="loading-label" role="status">小镇准备中…</span><a href="index.html">重试</a><a href="gallery.html">角色图鉴</a></div>
+  <canvas class="world" width="1664" height="936" aria-label="比特灵感的海滨集市，十二位居民正在这里生活。点击居民可查看人物档案，或使用角色图鉴。"></canvas>
+  <header class="site-header" data-ui>
+    <h1 class="brand-title"><button type="button" class="brand" id="brand-home" aria-label="比特灵感首页">
+      <span class="brand-mark" aria-hidden="true"></span><span class="brand-label">比特灵感</span>
+    </button></h1>
+    <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="site-nav" aria-expanded="false">菜单 ▾</button>
+    <nav class="site-nav" id="site-nav" aria-label="官网导航">
+      <button type="button" data-page="home" aria-current="page">小镇首页</button>
+      <button type="button" data-page="cast" id="roster-toggle">角色图鉴</button>
+      <button type="button" data-page="stories">世界故事</button>
+      <button type="button" data-page="play">玩法探索</button>
+      <button type="button" data-page="works">作品展示</button>
+    </nav>
+  </header>
+  <div class="nameplate" hidden aria-hidden="true"><span></span><strong></strong></div>
+  <div class="chat-line" hidden role="status" aria-atomic="true"><b></b><span></span></div>
+  <div class="chat-controls town-control" role="group" aria-label="小镇对话">
+    <button id="chat-start">小镇对话</button><button id="chat-next" hidden>下一句</button><button id="chat-auto" aria-pressed="true" aria-label="自动对话">自动开</button><button id="chat-stop" hidden aria-label="结束对话">×</button>
+  </div>
+  <button class="town-control" id="forecast" aria-expanded="false" aria-controls="climate">正午 · 晴天 ▾</button>
+  <div id="walk-guide" class="sheet" hidden><span role="status"></span><button id="suggest">推荐地点</button><button id="cancel-walk">取消</button></div>
+  <section class="sheet" id="climate" hidden aria-label="小镇环境">
+    <strong>小镇环境</strong><button class="close" id="climate-close" aria-label="关闭小镇环境">×</button>
+    <label>时段<select id="daytime"><option value="auto">自动 · 4 分钟一天</option><option value="0">清晨</option><option value="1">正午</option><option value="2">黄昏</option><option value="3">夜晚</option></select></label>
+    <label>天气<select id="weather"><option value="auto">自动变化</option><option value="0">晴天</option><option value="1">阴天</option><option value="2">小雨</option><option value="3">飘雪</option></select></label>
+    <label>海浪与雨声<input type="checkbox" id="ambience"></label><label>背景音乐<input type="checkbox" id="bgm"></label>
+    <label>居民自动散步<input type="checkbox" checked id="auto-walk"></label>
+    <button id="return-all">请大家回原位</button>
+    <span id="sound-state" role="status"></span><audio id="town-music" loop preload="none"></audio>
+  </section>
+  <button class="town-control" id="play" type="button" aria-label="暂停动画" title="暂停动画（空格）">Ⅱ</button>
+  <aside class="profile sheet" hidden role="region" aria-labelledby="profile-name">
+    <header class="profile-header">
+      <div class="portrait-wrap"><canvas class="portrait" width="192" height="192" aria-hidden="true"></canvas></div>
+      <div><h2 id="profile-name" tabindex="-1"></h2><p id="profile-tag"></p></div>
+      <button class="close" type="button" aria-label="关闭人物档案">×</button>
+    </header>
+    <div class="profile-body">
+      <button class="replay walk-invite" hidden></button>
+      <button class="replay walk-home" hidden>回到原位</button>
+      <blockquote id="profile-quote"></blockquote>
+      <p id="profile-style"></p>
+      <dl><dt>喜欢</dt><dd id="profile-likes"></dd><dt>不喜欢</dt><dd id="profile-dislikes"></dd><dt>小习惯</dt><dd id="profile-habit"></dd></dl>
+      <h3>小镇轶事</h3><p class="story" id="profile-story"></p>
+      <button class="replay visit-book" style="margin-bottom:10px" type="button">查看完整图鉴 →</button>
+      <button class="replay chat-invite" style="margin-bottom:10px"></button>
+      <button class="replay replay-action" type="button"></button>
+    </div>
+  </aside>
+</main>
+<section class="directory" aria-labelledby="directory-title">
+  <h2 id="directory-title">小镇居民</h2><p>点选一位居民，翻开角色图鉴</p>
+  <div class="directory-grid"></div>
+</section>
+<dialog class="site-panel sheet" aria-labelledby="site-panel-title">
+  <div class="panel-header"><div class="panel-heading"><button class="panel-back" type="button" hidden>← 玩法</button><h2 id="site-panel-title" tabindex="-1"></h2></div><button class="panel-close" type="button" aria-label="关闭窗口">×</button></div>
+  <div class="panel-body">
+    <section data-panel="stories" hidden><div class="story-list"></div></section>
+    <section data-panel="works" hidden><div class="art-grid"></div></section>
+    <section data-panel="play" hidden>
+      <div class="theater-intro play-card">
+        <img class="theater-art" alt="月下疑局剧场的日间场景">
+        <div><h3>月下疑局</h3><p>比特灵感的第一个原创玩法。十二位居民在剧场中扮演不同的身份。每位 AI 玩家只知道自己手里的线索，却要在发言、试探与投票中决定谁能留下。</p><p>你坐在观众席，听完一圈发言，猜猜谁在编故事。再切换上帝视角，看看谁早就识破了谎言。</p><button class="enter-theater panel-enter" id="enter-theater" type="button">进入剧场<span aria-hidden="true">→</span></button><div class="subnav"><button type="button" data-play-page="roles">身份图鉴</button><button type="button" data-play-page="guide">观战指南</button></div></div>
+      </div>
+    </section>
+    <section data-panel="roles" hidden><p>身份在每局开场重新分配，点击身份卡查看规则。</p><div class="role-grid"></div></section>
+    <section data-panel="guide" hidden>
+      <div class="guide-list">
+        <details><summary>第一次看，怎么开局？</summary><p>进入剧场后，在大厅选择「观看演示局」。演示无需 API Key，使用真实模型开局则可能产生费用。</p></details>
+        <details><summary>6 人、9 人和 12 人局，怎么选？</summary><p>初次观战推荐 6 人局，先从两名狼人、两名村民、预言家和女巫的发言里寻找矛盾。9 人局加入猎人，12 人局可选择标准局或白狼王局。</p></details>
+        <details><summary>能看到玩家底牌和内心独白吗？</summary><p>观众视角只展示公开信息。切换上帝视角可查看身份、夜间行动和内心独白。想自己破案的话，先记下判断再揭晓底牌。</p></details>
+        <details><summary>错过关键发言，如何回看？</summary><p>对局中可以暂停，沿记录回到某次发言或投票。离开剧场后，在大厅的「本机档案」找到保存过的对局并回放。</p></details>
+      </div>
+      <button class="enter-theater panel-enter" type="button">进入剧场<span aria-hidden="true">→</span></button>
+    </section>
+    <section class="offline-note" data-panel="offline" hidden><h3>月下疑局剧场</h3><p>独立预览可以体验小镇、角色与作品。实际对局需启动月下疑局项目服务，再进入剧场。</p><button class="enter-theater offline-guide" type="button">先看看观战指南<span aria-hidden="true">→</span></button></section>
+  </div>
+</dialog>
+<script type="module" src="./environment.js"></script>
+</html>

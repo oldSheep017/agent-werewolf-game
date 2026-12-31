@@ -17,8 +17,8 @@ function cleanPresets(input: unknown): Preset[] {
       throw new Error("预设名称重复或阵容不合法");
     seen.add(p.name);
     // Only include the fields used by the lineup editor, including nested seats.
-    const { mode, board, size, rounds, calls, seats } = p.setup as Setup;
-    return { name: p.name, setup: { mode, board, size, rounds, calls, seats: resizeSeats(seats, size) } };
+    const { mode, board, size, rounds, calls, seats, winRule } = p.setup as Setup;
+    return { name: p.name, setup: { mode, board, size, rounds, calls, ...(winRule ? { winRule } : {}), seats: resizeSeats(seats, size) } };
   });
 }
 

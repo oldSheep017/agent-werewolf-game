@@ -63,3 +63,22 @@
 .match-advanced summary span { margin-left:10px; color:var(--soft-ink); font-weight:500; }
 .match-roster p { margin-top:7px; }
 .match-advanced .match-limits { margin-top:12px; }
+
+.match-victory { min-width:0; margin:14px 0; padding:0; border:0; }
+.match-victory legend { padding:0; margin-bottom:5px; }
+.match-victory > div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.match-victory label { position:relative; cursor:pointer; }
+.match-setup .match-victory input[type=radio] {
+  position:absolute; width:1px; height:1px; padding:0; opacity:0;
+}
+.match-victory label span {
+  display:flex; align-items:center; justify-content:center; min-height:40px;
+  border:1px solid var(--edge); border-radius:7px; background:var(--room);
+}
+.match-victory label:hover span,.match-victory input:checked + span {
+  border-color:var(--accent); color:var(--accent); background:var(--selection);
+}
+.match-victory input:checked + span { font-weight:700; }
+.match-victory input:checked + span::before { content:""; width:6px; height:6px; margin-right:7px; background:currentColor; transform:rotate(45deg); }
+.match-victory input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+.match-victory p { margin:6px 0 0; }

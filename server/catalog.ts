@@ -1,3 +1,5 @@
+import { actionStatuses } from "./admission";
+import { actionLabels, summarizeAdmission } from "../shared/action-admission";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -44,16 +46,16 @@ function normalize(value: unknown) {
   return url.href.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
 }
 
-function envBase() {
-  try { return normalize(process.env.MODEL_BASE_URL); } catch { return ""; }
+function envBase(env = process.env) {
+  try { return normalize(env.MODEL_BASE_URL); } catch { return ""; }
 }
 
-function defaults(): AgentSpec[] {
-  if (!envBase() || !process.env.MODEL_API_KEY) return [];
-  if (process.env.MODEL_PROVIDER === "siliconflow") return pool.agents as AgentSpec[];
-  const modelId = process.env.MODEL_ID;
+function defaults(env = process.env): AgentSpec[] {
+  if (!envBase(env) || !env.MODEL_API_KEY) return [];
+  if (env.MODEL_PROVIDER === "siliconflow") return pool.agents as AgentSpec[];
+  const modelId = env.MODEL_ID;
   return modelId ? [{ id: "env-model", label: modelId, brand: "custom", modelId,
-    jsonMode: process.env.MODEL_JSON_MODE === "true" }] : [];
+    jsonMode: env.MODEL_JSON_MODE === "true" }] : [];
 }
 
 export class ModelCatalog {
@@ -132,22 +134,36 @@ export class ModelCatalog {
     this.settings = settings;
   }
   entry(id: string) { return this.settings.entries.find(e => e.agent.id === id); }
-  all() { return [...defaults().filter(a => !this.settings.removed?.includes(a.id)), ...this.settings.entries.map(e => e.agent)]
+  // The observatory needs only current, endpoint-scoped decisions, never credentials or health text.
+  qualityAdmissions(env = process.env) {
+    return this.all(defaults(env)).flatMap(agent => {
+      if (!agent.modelId) return [];
+      const base = this.entry(agent.id)?.base ?? envBase(env);
+      return [{model:agent.modelId, actions:actionStatuses(this.dir,base,agent.modelId)}];
+    });
+  }
+  all(builtins = defaults()) { return [...builtins.filter(a => !this.settings.removed?.includes(a.id)), ...this.settings.entries.map(e => e.agent)]
     .map(a => this.settings.windows?.[a.id] ? {...a, contextWindow: this.settings.windows[a.id]} : a); }
   setWindow(id: unknown, value: unknown) {
     const agent = this.requireAgent(id);
     this.save({...this.settings, windows: {...this.settings.windows, [agent.id]: validWindow(value)}});
   }
-  active() { return this.all().filter(a => !this.settings.disabled.includes(a.id)); }
+  private admission(a: AgentSpec) {
+    const actions = actionStatuses(this.dir, this.entry(a.id)?.base ?? envBase(), a.modelId ?? "");
+    return { actions, ...summarizeAdmission(actions) };
+  }
+  active() { return this.all().filter(a => !this.settings.disabled.includes(a.id) && this.admission(a).status !== "blocked"); }
   info() {
     return {
       defaultBase: envBase(), hasDefaultKey: !!envBase() && !!process.env.MODEL_API_KEY,
       removedDefaults: defaults().filter(a => this.settings.removed?.includes(a.id)),
       connections: this.all().map(agent => {
         const entry = this.entry(agent.id);
+        const {actions, status} = this.admission(agent);
         return {
           agent, base: entry?.base ?? envBase(),
-          enabled: !this.settings.disabled.includes(agent.id),
+          admission: actions.vote, actionAdmissions: actions,
+          enabled: !this.settings.disabled.includes(agent.id) && status !== "blocked",
           builtin: !entry,
           hasKey: !!(entry?.key ?? process.env.MODEL_API_KEY),
           health: this.settings.checks?.[agent.id],
@@ -158,6 +174,10 @@ export class ModelCatalog {
   toggle(id: unknown, enabled: unknown) {
     if (typeof id !== "string" || typeof enabled !== "boolean" || !this.all().some(a => a.id === id))
       throw new Error("模型不存在或状态无效");
+    if (enabled) {
+      const {blocked} = this.admission(this.requireAgent(id));
+      if (blocked.length) throw new Error(blocked.map(k => actionLabels[k]).join("、") + "协议未通过，暂不可入席");
+    }
     if (enabled && this.entry(id) && !this.entry(id)?.agent.verifiedAt && !this.settings.checks?.[id]?.ok) throw new Error("请先编辑连接并通过测试");
     const disabled = new Set(this.settings.disabled);
     if (enabled) disabled.delete(id);
@@ -271,6 +291,10 @@ export function modelPool(): AgentSpec[] {
 }
 
 export function connectionFor(agent?: AgentSpec) {
+  // Archived seats and postgame interviews can retain a model outside the active pool.
+  const modelId = agent?.modelId ?? process.env.MODEL_ID;
+  if (pool.excluded.some(item => item.blockRequests && item.modelId === modelId))
+    throw new Error(`模型配置已暂停使用 ${modelId}，请更换模型`);
   const ctx = context.getStore();
   if (agent?.id.startsWith("custom-")) {
     const entry = ctx?.probe?.agent.id === agent.id ? ctx.probe : ctx?.pinned?.get(agent.id) ?? ctx?.catalog.entry(agent.id);

@@ -1,3 +1,4 @@
+import { DEFAULT_WIN_RULE, victory, WIN_RULES } from "../../shared/victory";
 import { StageSelect } from "./StageSelect";
 import { BRANDS } from "../../shared/agents";
 import { useEffect, useState } from "react";
@@ -42,6 +43,7 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useState("");
   const { size, mode, board, seats } = draft;
+  const winRule = draft.winRule ?? DEFAULT_WIN_RULE;
   const agents = config?.agents ?? [];
   const models = agents.filter(a => a.modelId);
   const demo = mode === "demo";
@@ -52,7 +54,9 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
     (s.model && !models.some(a => a.modelId === s.model)));
   const problem = !demo && !config?.ready ? "请切换到演示，或先在模型接入中启用模型" :
     missing ? "标红的席位已失效，请重新选择或改为随机" :
-    !validSetup(draft) ? "轮数须为 1–12 的整数，预算须为 1–200 的整数" : "";
+    !validSetup(draft) ? "请检查轮数、请求次数及 Token / 金额预算" :
+    !demo && draft.maxTokens!==undefined && config?.requestBudgetDefaults && draft.maxTokens>config.requestBudgetDefaults.tokens ? "Token 预算超出服务端上限" :
+    !demo && draft.maxCny!==undefined && config?.requestBudgetDefaults?.costMicros!==undefined && draft.maxCny*1e6>config.requestBudgetDefaults.costMicros ? "金额预算超出服务端上限" : "";
   const title = name.trim();
   const exists = presets.some(p => p.name === title);
   function update(patch: Partial<Setup>) {
@@ -93,6 +97,17 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
           update({ size, board: king ? "wolfKing" : "standard", seats: resizeSeats(seats, size) });
         }} /></div>
     </div>
+    <fieldset className="match-victory">
+      <legend>胜负规则</legend>
+      <div>
+        {WIN_RULES.map(rule => <label key={rule}>
+          <input type="radio" name="winRule" checked={rule === winRule} value={rule}
+            onChange={() => update({ winRule: rule })} />
+          <span>{victory[rule].label}</span>
+        </label>)}
+      </div>
+      <p aria-live="polite">狼人获胜需{victory[winRule].goal}。{winRule === "edge" && board === "standard" && size === 12 && "翻牌后仍存活的白痴计入神职。"}</p>
+    </fieldset>
     <details className="match-roster">
       <summary>查看身份构成</summary>
       <p>{rosterFor(size, board).map(r => r.name + " × " + r.count).join(" · ")}。身份随机发放。</p>
@@ -102,7 +117,7 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
     <div className="match-presets">
       <StageSelect label="载入预设" value="" disabled={!presets.length}
         options={[{ value: "", label: presets.length ? "载入预设" : "暂无预设", disabled: true },
-          ...presets.map(p => ({ value: p.name, label: p.name, detail: p.setup.size + " 人 · " + (p.setup.mode === "demo" ? "演示" : "真实模型") }))]}
+          ...presets.map(p => ({ value: p.name, label: p.name, detail: p.setup.size + " 人 · " + victory[p.setup.winRule ?? DEFAULT_WIN_RULE].label + " · " + (p.setup.mode === "demo" ? "演示" : "真实模型") }))]}
         onChange={value => {
           const preset = presets.find(p => p.name === value);
           if (preset) { setDeleting(false); setDraft(preset.setup); setName(preset.name); setNotice("已载入预设"); }
@@ -119,9 +134,17 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
     <div className="match-rules match-limits">
       <label>最长轮数<input type="number" min={1} max={12} value={draft.rounds || ""}
         onChange={e => update({ rounds: Number(e.target.value) })} /></label>
-      <label>请求预算（次）<input type="number" min={1} max={200} value={draft.calls || ""}
+      <label>模型请求上限（次）<input type="number" min={1} max={200} value={draft.calls || ""}
         onChange={e => update({ calls: Number(e.target.value) })} /></label>
     </div>
+    {!demo && <div className="match-rules match-limits">
+      <label>单局 Token 上限<input type="number" min={1} max={config?.requestBudgetDefaults?.tokens??1500000} step={1}
+        placeholder={String(config?.requestBudgetDefaults?.tokens??1500000)} value={draft.maxTokens??""}
+        onChange={e=>update({maxTokens:e.target.value===""?undefined:Number(e.target.value)})}/></label>
+      <label>单局预计费用上限（元，可选）<input type="number" min={0.000001} step="any"
+        placeholder={config?.requestBudgetDefaults?.costMicros!==undefined?String(config.requestBudgetDefaults.costMicros/1e6):"需已核验模型单价"}
+        value={draft.maxCny??""} onChange={e=>update({maxCny:e.target.value===""?undefined:Number(e.target.value)})}/></label>
+    </div>}
     <div className="match-count"><h3>席位安排</h3><span>指定 {fixed} 人{!demo && " · 绑定 " + bound + " 席模型"}</span>
       <button disabled={!fixed && !bound} onClick={() => update({ seats: resizeSeats([], size) })}>全部随机</button>
     </div>

@@ -176,3 +176,68 @@ test("移除和恢复内置配置不改动原始设置，恢复后默认停用",
   assert.deepEqual(reopened.active(), [agent]);
   assert.doesNotMatch(JSON.stringify(reopened.info()), /private-key/);
 });
+
+test("暂停的 GLM 5.3 不能入席、续局或发送赛后请求，其他 GLM 版本可用", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "moon-suspended-"));
+  const env = { ...process.env };
+  t.after(() => {
+    process.env = env;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.env.MODEL_PROVIDER = "siliconflow";
+  process.env.MODEL_API_KEY = "test-only";
+  process.env.MODEL_BASE_URL = "https://example.invalid/v1";
+  const network = t.mock.method(globalThis, "fetch", async () => Response.error());
+  const catalog = new ModelCatalog(dir);
+  const old = {id:"glm-53", brand:"glm", label:"GLM 5.3", modelId:"zai-org/GLM-5.3", jsonMode:false} as const;
+  const active = catalog.active();
+  assert.ok(!active.some(a => a.modelId === old.modelId));
+  for (const model of ["zai-org/GLM-4.5-Air", "zai-org/GLM-5.2"])
+    assert.ok(active.some(a => a.modelId === model));
+  const { Game } = await import("../server/engine");
+  const { recoveryPlan } = await import("../server/recovery");
+  const { modelProvider } = await import("../server/provider");
+  const g = new Game("model", undefined, active);
+  g.s.players[0].agent = old;
+  g.begin();
+  await catalog.run(async () => {
+    assert.equal(recoveryPlan(g.s, 1, g.s.id, catalog, true).seats[0].missing, true);
+    await assert.rejects(modelProvider(g.packet(), new AbortController().signal, undefined, old), /暂停使用/);
+    await assert.rejects(completeChat(old, "system", "review"), /暂停使用/);
+  });
+  assert.equal(network.mock.callCount(), 0);
+});
+
+test("星辰 Preview 从内置池走硅基流动 JSON 发言协议", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "moon-xing-"));
+  const env = { ...process.env };
+  t.after(() => {
+    process.env = env;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  process.env.MODEL_PROVIDER = "siliconflow";
+  process.env.MODEL_API_KEY = "test-only";
+  process.env.MODEL_BASE_URL = "https://example.invalid/v1";
+  const catalog = new ModelCatalog(dir);
+  const model = "XingChenAGI/Xing4.1-Preview";
+  const agent = catalog.active().find(a=>a.modelId === model);
+  assert.ok(agent);
+  const action = {type:"speak",text:"我先说说我的判断。",strategySummary:"观察",
+    assessment:{intent:"观察",trusted:[],suspects:[]}};
+  const network = t.mock.method(globalThis, "fetch", async (_url: URL, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    assert.equal(body.model,model);
+    assert.equal(body.stream,true);
+    assert.equal(body.enable_thinking,false);
+    assert.deepEqual(body.response_format,{type:"json_object"});
+    return Response.json({choices:[{message:{content:JSON.stringify(action)}}]});
+  });
+  const { Game } = await import("../server/engine");
+  const { modelProvider } = await import("../server/provider");
+  const g = new Game("model",undefined,[agent]);
+  g.s.stage="day";
+  const packet = g.packet({playerId:"p1",kind:"speak"});
+  const reply = await catalog.run(()=>modelProvider(packet,new AbortController().signal,undefined,agent));
+  assert.deepEqual(reply.action,action);
+  assert.equal(network.mock.callCount(),1);
+});

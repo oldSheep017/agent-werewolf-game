@@ -74,3 +74,18 @@ test("player names stay on the cast personas while model labels stay on the agen
       assert.equal(mate.name, g.name(mate.id));
   }
 });
+
+test("图鉴和详情卡说明同守同救、猎人开枪条件及白痴的一次性免放逐", () => {
+  for (const role of ["guard", "witch", "hunter", "fool"] as const) {
+    const text = IDENTITY_CARDS[role].summary;
+    assert.ok(renderToStaticMarkup(<RoleCard role={role} detail />).includes(text));
+    if (role === "fool") {
+      assert.match(text, /首次.*失去投票权.*再次.*出局/);
+    } else if (role === "hunter") {
+      assert.match(text, /未分胜负.*开枪/);
+      assert.match(text, /毒.*奶穿.*白狼王.*不能开枪/);
+    } else {
+      assert.match(text, /同守同救.*奶穿.*死亡/);
+    }
+  }
+});

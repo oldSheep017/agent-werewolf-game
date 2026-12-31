@@ -1,3 +1,4 @@
+export const CALL_LIMIT_ERROR = "本局剩余模型请求不足，已暂停。未发出超额请求。";
 // Only fixed options reach the model prompt. Old saves omit this entire block.
 export const defaultAI = {
   timeoutMs: 45000, retries: 2, speechLength: "natural", speechFocus: "persona",

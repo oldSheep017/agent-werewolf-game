@@ -51,3 +51,12 @@ test("a seat number beside the same player's name is one mention", () => {
     { kind: "text", text: "很积极" },
   ]);
 });
+
+test("自带 @ 或全角 ＠ 的点名只生成一次前缀，指向对应玩家", () => {
+  const seats = [{ id: "p2", aliases: ["2号", "休伊"] }, { id: "p12", aliases: ["12号"] }];
+  assert.deepEqual(splitMentions("@2号休伊和＠12号", seats), [
+    { kind: "mention", text: "2号休伊", id: "p2" },
+    { kind: "text", text: "和" },
+    { kind: "mention", text: "12号", id: "p12" },
+  ]);
+});

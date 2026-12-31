@@ -50,7 +50,7 @@ function clauses(text: string): string[] {
     .filter(Boolean);
 }
 
-const identity = /^(?:我(?:的身份)?(?:就是|是|真是)|我跳|我这边是|我底牌是|我的底牌是)(?:一名|一个|一张|真|普通)?(白狼王|狼人|预言家|女巫|守卫|猎人|白痴|村民)(?:牌|身份)?(?:了|啊)?$/u;
+const identity = /^(?:我(?:的身份)?(?:就是|才是|是|真是)|我跳|我认|我这边是|我底牌是|我的底牌是)(?:一名|一个|一张|真|普通)?(白狼王|狼人|预言家|女巫|守卫|猎人|白痴|村民)(?:牌|身份)?(?:了|啊)?$/u;
 type Roster = readonly Pick<Player, "id" | "name">[];
 const pledge = /^(?:(?:今天|这轮|本轮|这一轮)?我(?:(?:今天|这轮|本轮|决定|一定|就|会|决定要)?(?:投给|投|票给|锁票)|(?:的票|这一票|这票|票)(?:就|决定)?(?:投给|投|给|挂给|挂在|挂|压))|这票我(?:投|给|压)|我的票定了[：:]|(?:今天)?我的票很明确必须投)(1[0-2]|[1-9])号(.*)$/u;
 function promisedTarget(part: string, roster: Roster) {
@@ -88,7 +88,9 @@ export function publicDeclarations(events: readonly Event[], roster: Roster): De
     const playerId = e.playerId!;
     const parts = clauses(e.text);
     for (const quote of parts) {
-      const matched = quote.match(identity)?.[1];
+      // An explicit account of using one's own antidote is a public claim only.
+      const selfSave = /^我(?:首夜|昨夜|昨晚|第一夜)?(?:确实)?(?:用(?:了)?解药)?自救(?:了|成功)?$/u.test(quote);
+      const matched = selfSave ? "女巫" : quote.match(identity)?.[1];
       const role = roleNames.find(([, name]) => name === matched)?.[0];
       if (role) result.push({ ...ref(e), playerId, quote, kind: "role", claimedRole: role });
     }
@@ -210,17 +212,39 @@ export function seatReview(
 // 索引说法，不把报验当作查验。仅保留每位发言者对同一目标的最后一次说法。
 type Report = Reference & { playerId: string; targetId: string; claimed: "good" | "wolf" };
 // 口语报验常把目标、名字和结果拆成两段。省略主语只接受紧接本人亮身份的句式。
-function spokenReports(text: string, roster: Roster) {
+export function spokenReports(text: string, roster: Roster) {
   const lines = text.replace(/“[^”]*”|‘[^’]*’|「[^」]*」|"[^"]*"/gu, "…")
     .replace(/\*\*|[ \t]+/gu, "").split(/(?<=[。！？!?；;])|\n/u);
   const found: Pick<Report,"targetId"|"claimed">[] = [];
+  const record = (targetId:string, claimed:"wolf"|"good") => {
+    if (!found.some(r => r.targetId === targetId && r.claimed === claimed))
+      found.push({targetId,claimed});
+  };
   for (const line of lines) {
     if (/如果|假如|假设|倘若|要是|除非|可能|或许|也许|假装|比如|原话|转述|据说|[?？吗]|(?:他说|她说|你说|号(?:玩家)?说|他讲|他表示|他声称)[，,：:]|[“”‘’「」"]/u.test(line)) continue;
-    const parts = line.replace(/[。！!；;]$/u, "").split(/[，,]/u);
+    // Ellipsis is common at the table. Require a report marker or an
+    // inspection verb, never infer a report from a bare accusation.
+    if (/(?:听说|听到|听见|有人说|复述|引用|(?:他|她|你|他们|她们|[0-9]+号(?:玩家)?)(?:刚才|刚刚|之前)?(?:说|报|跳|表示|声称|提到|认为))/.test(line)) continue;
+    const body = line.replace(/[。！!；;]$/u, "");
+    const parts = body.split(/[，,]/u);
+    const marked = body.match(/^(?:我(?:先)?报验[：:,，]|报验[：:,，])?(1[0-2]|[1-9])号(?:玩家)?(?:是|为)?(?:我的)?(金水|查杀)(?:[，,]报验)?$/u);
+    if (marked && /报验|我的(?:金水|查杀)/.test(body) && roster.some(x=>x.id==="p"+marked[1]))
+      record("p"+marked[1],marked[2]==="查杀"?"wolf":"good");
+    // Explicit first-person results with the target before the verb or after a dash.
+    // A bare accusation such as “3号是狼” is never an inspection.
+    const reverse=line.match(/^(1[0-2]|[1-9])号([^，,。！!]{0,12})[，,](?:昨晚|昨夜|首夜)?我(?:查验|验)(?:过|了)[，,](狼人|查杀|好人|金水)[。！!]?$/u);
+    const forward=line.match(/^(?:昨夜|昨晚|首夜)(?:验人结果出来了[，,]我直接说|我验的就是)[—：:]+(1[0-2]|[1-9])号([^，,。！!]{0,12})[，,](狼人|查杀|好人|金水)[，,。！!]/u);
+    const resultLine=reverse??forward;
+    if(resultLine) {
+      const seat=roster.find(r=>r.id==="p"+resultLine[1]);
+      if(seat && (!resultLine[2] || resultLine[2]===seat.name))
+        record(seat.id,/^(狼|查杀)/.test(resultLine[3])?"wolf":"good");
+    }
     for (const [i, part] of parts.entries()) {
       const intro = /^(?:我是预言家|我跳预言家|我就是预言家)$/u.test(parts[i-1] ?? "");
-      const direct = part.replace(/^(?:我明确表态|我先报身份|先把[^，,：:]{1,10}摆出来)[：:]/u, "");
-      const phrase = intro && /^(?:首夜|第一夜|昨夜|昨晚)/u.test(direct) ? "我" + direct : direct;
+      const direct = part.replace(/^(?:先说一件我确认的事|我要说的是自己的视角|我明确表态|我先报身份|先把[^，,：:]{1,10}摆出来)[：:]/u, "");
+      const own = intro || i === 0 || /^(?:不过|但|所以)?我(?:倒是)?(?:决定)?(?:站出来了|报验|直接报验|报一下验人结果)$/.test(parts[i-1]);
+      const phrase = own && /^(?:首夜|第一夜|昨夜|昨晚)(?:查验|验|查)/u.test(direct) ? "我" + direct : direct;
       const m = phrase.match(/^(?:我的查验结果[：:]|(?:我(?:首夜|第一夜|昨夜|昨晚)?|(?:首夜|第一夜|昨夜|昨晚)我)(?:查验|验|查)(?:了|的就是|的是|的)?)(1[0-2]|[1-9])号(?:玩家)?(.*)$/u);
       if (!m) continue;
       const target = roster.find(p => p.id === "p" + m[1]);
@@ -228,9 +252,9 @@ function spokenReports(text: string, roster: Roster) {
       let tail = m[2];
       if (target.name && tail.startsWith(target.name)) tail = tail.slice(target.name.length);
       const result = (tail || parts[i+1] || "").replace(/^——/u, "")
-        .replace(/^(?:的)?结果/u,"").replace(new RegExp("^" + m[1] + "号"),"");
+        .replace(/^(?:的)?结果(?:非常明确|很明确|明确)?/u,"").replace(new RegExp("^" + m[1] + "号"),"");
       const answer = result.match(/^(?:是|为|就是)?(狼人|狼|好人|金水|查杀|金水（好人）|查杀（狼人）)$/u);
-      if (answer) found.push({targetId:target.id, claimed:/^(狼|查杀)/u.test(answer[1]) ? "wolf" : "good"});
+      if (answer) record(target.id,/^(狼|查杀)/u.test(answer[1]) ? "wolf" : "good");
     }
   }
   return found;

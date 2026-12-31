@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>角色图鉴 · 比特灵感</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{--ink:#422e29;--paper:#fff2ce;--wood:#77462c;--green:#39644b;--gold:#ffd278}
+body{margin:0;color:var(--ink);font:16px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;background:#235f85;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:url(backgrounds/seaside-market.png) center/cover;image-rendering:pixelated}
+button,a{font:inherit;font-weight:700;color:inherit;text-decoration:none;cursor:pointer;touch-action:manipulation}
+button{padding:0;background:none;border:0}
+button:focus-visible,a:focus-visible{outline:3px solid #f99327;outline-offset:3px}
+button:hover,a:hover{filter:brightness(1.08)}
+button:active{translate:0 2px}
+main{width:min(1160px,94%);margin:auto;padding:clamp(18px,4vh,50px) 0 42px}
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:0 0 20px}
+h1,h2,h3,p,figure,blockquote,dd,dl{margin:0}
+h1{font-size:clamp(25px,3vw,42px);color:#fff7cd;letter-spacing:.1em;line-height:1.4;paint-order:stroke fill;-webkit-text-stroke:5px #543227;text-shadow:0 5px #543227}
+.wood,.arrow,.tabs button,.controls button,.close{border:2px solid var(--ink);background:#f9dda0;box-shadow:inset 0 3px #fff0bf,inset 0 -4px #d6a269,0 3px #553628;padding:7px 14px;line-height:1.6;font-size:15px}
+.wood{justify-self:start;color:#fff4c7;background:#925934;box-shadow:inset 0 3px #c48b4e,inset 0 -4px #714128,0 3px #442925;text-shadow:1px 2px #513023}
+.walk{justify-self:end;display:flex;gap:8px}.arrow{width:40px;padding:6px 0;font-size:18px}
+.book{background:#ac7041;border:4px solid #452925;padding:10px;box-shadow:inset 0 4px #dda65f,inset 0 -5px #824628,0 6px #482c25,0 12px 0 #30201742}
+nav{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;margin:2px 0 12px}
+nav a{min-width:0;display:grid;justify-items:center;background:#f1d6a3;border:2px solid #643b29;box-shadow:inset 0 -4px #c89760;padding:3px 0 6px;font-size:14px;transition:transform .15s}
+nav a:hover{transform:translateY(-3px)}
+nav :is(canvas,img){width:90%;max-width:72px;aspect-ratio:1;image-rendering:pixelated}
+nav a[aria-current],.tabs button[aria-pressed=true],.controls button[aria-pressed=true]{background:#39644b;color:#fff6d1;box-shadow:inset 0 3px #82a263,inset 0 -4px #234c3e;outline:2px solid #ffda77;outline-offset:-3px}
+article{background:var(--paper);border:3px solid #623923;display:grid;grid-template-columns:49% 51%;align-items:start}
+.visual{padding:clamp(12px,1.7vw,22px);background:#f2d9a4;align-self:stretch;border-right:4px double #b28855}
+.tabs,.controls{display:flex;gap:6px}.tabs{margin-bottom:15px}.tabs button{flex:1;white-space:nowrap;padding:7px 2px;font-size:14px}
+figure{position:relative;aspect-ratio:1;display:grid;place-items:center;background:#bddece;border:3px solid #583728;overflow:hidden}
+figure img,figure canvas{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+figure canvas,.film canvas{image-rendering:pixelated}
+#zoom{position:absolute;bottom:12px;right:12px;padding:5px 11px;background:#32252ae6;color:#fff2cb;font-size:13px;border:2px solid #ffdf9b}
+.bio{padding:clamp(18px,2.5vw,36px)}
+.name{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h2{font-size:clamp(32px,3.5vw,52px);line-height:1.2;letter-spacing:.08em}
+#tag{font-size:17px;color:#775134;font-weight:700;margin-top:6px}
+#mini{width:clamp(88px,10vw,132px);image-rendering:pixelated;display:block}
+blockquote{margin:12px 0 18px;padding:12px 14px;background:#f6dfa9;border-left:5px solid var(--green);font-weight:700;color:#435237}
+.bio p,dd{font-size:15px;line-height:1.85}
+dl{display:grid;grid-template-columns:4em 1fr;gap:8px 12px;margin:18px 0}
+dt,h3{font-weight:750;color:#76502f}
+h3{font-size:18px;margin-bottom:5px}
+.controls{margin:15px 0 10px;align-items:center;flex-wrap:wrap}.controls button{font-size:13px;padding:5px 10px}
+output{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+.film{display:flex;gap:4px}.film button{flex:1;min-width:0;background:#ffeac1;border:2px solid #b78851}.film canvas{width:100%;display:block}.film [aria-pressed=true]{border-color:#345934;background:#b7d99d}
+dialog{padding:0;border:4px solid #edc783;background:#234640;max-width:94vw;max-height:94dvh}
+dialog::backdrop{background:#14151ada}dialog img,dialog canvas{display:block;max-width:90vw;width:min(86vh,980px);height:86vh;object-fit:contain}dialog canvas:not(#face-view){image-rendering:pixelated}.close{position:absolute;right:8px;top:8px}
+@media(max-width:900px){nav{grid-template-columns:repeat(6,1fr)}nav a{display:flex;justify-content:center;align-items:center;gap:2px;padding:3px 0 5px}nav :is(canvas,img){width:48%}.tabs button{font-size:13px}.bio{padding:16px}.bio p,dd{font-size:14px}}
+@media(max-width:720px){article{display:block}.visual{border:0}.book{padding:6px}main{width:96%;padding-top:16px}header{margin:0 4px 16px}.wood{font-size:12px;padding:7px}.arrow{font-size:15px;width:32px}.walk{gap:4px}nav{gap:3px;margin-bottom:8px}nav a{display:grid;font-size:12px;line-height:1.3}nav :is(canvas,img){width:85%;max-width:54px}.bio{padding:17px}.tabs{gap:4px}.tabs button{font-size:12px}.name{position:relative}#mini{width:86px}figure{max-width:470px;margin:auto}h1{font-size:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.notes{margin-top:12px;background:var(--paper);border:3px solid #623923;padding:clamp(12px,3vw,32px)}
+.notes h3{margin:12px 0;color:#395840}
+.notes small,#line{font-size:13px;color:#73492c}
+#voice{width:100%;height:36px;display:block;margin-top:10px}
+.folio{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px}
+.strip{aspect-ratio:3;overflow:hidden;border:2px solid #aa7746;background:#ffedc4}
+.strip img{display:block;width:100%}
+#palette,#faces,.history{display:grid;gap:6px;text-align:center}
+#palette{grid-template-columns:repeat(5,1fr);font:bold clamp(9px,1.1vw,13px) monospace}
+#palette span{background:#fffae6;padding:4px 0}
+#faces{grid-template-columns:repeat(6,1fr)}
+#faces button{background:#f5dca9;border:2px solid #a47247;padding:6px;font-size:14px}
+#faces canvas,.history img,.history canvas{display:block;width:100%;aspect-ratio:1;object-fit:contain}
+.history{grid-template-columns:repeat(3,1fr);font-size:13px}
+.history canvas{image-rendering:pixelated}
+#ties div{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:6px 0;background:linear-gradient(#c29359,#c29359) center/100% 1px no-repeat}
+#ties a{background:#efd09a;border:2px solid #805437;padding:3px 8px;min-width:60px;text-align:center}
+#ties a[aria-current]{background:#386047;color:white}
+#ties span{background:var(--paper);padding:0 6px}
+#pin{position:absolute;width:17px;height:17px;transform:translate(-50%,-50%);border:3px solid white;box-shadow:0 0 0 2px #522;background:#e44;border-radius:50%;pointer-events:none}
+@media(max-width:780px){.folio{display:block}#faces{grid-template-columns:repeat(3,1fr)}}
+</style>
+<main>
+<header><a class="wood" href="index.html">← 比特灵感</a><h1>角色图鉴</h1><div class="walk"><button class="arrow" id="prev" aria-label="上一位角色">←</button><button class="arrow" id="next" aria-label="下一位角色">→</button></div></header>
+<div class="book">
+<nav aria-label="选择角色"></nav>
+<article>
+<div class="visual">
+<div id="status" role="status"></div><div class="tabs" role="group" aria-label="形象版本"><button>场景插画</button><button>角色立绘</button><button>夜间形象</button><button>像素动画</button></div>
+<figure><img id="art" alt=""><canvas id="sprite" width="192" height="192" hidden></canvas><i id="pin" hidden></i><button id="zoom">放大查看</button></figure>
+<div id="player" hidden><div class="controls"><button id="pause">暂停</button><button id="idle">待机</button><button id="walk" hidden>散步</button><button id="hello"></button><output></output></div><div class="controls"><button id="back">上一帧</button><button id="forth">下一帧</button><button id="rate">1×</button><button id="anchor">脚底锚点</button></div><div class="film" role="group" aria-label="选择动画帧"></div>
+<details><summary>角色工作室 · 试播本地动画</summary>
+<small>同时选择本角色的 idle.json 和 idle.png。只在此页预览，切换角色后恢复。</small>
+<input style="max-width:100%" type="file" multiple accept=".json,.png" id="studio" aria-label="选择工作室文件">
+<button id="restore" hidden>恢复原版</button></details></div>
+</div>
+<div class="bio">
+<div class="name"><div><h2 aria-live="polite"></h2><p id="tag"></p></div><button id="pixel" title="查看像素动画" aria-label="查看像素动画"><canvas id="mini" width="192" height="192"></canvas></button></div>
+<blockquote></blockquote><audio controls preload="none" id="voice" aria-label="角色原声"></audio><div id="line"></div><p id="style"></p>
+<dl><dt>喜欢</dt><dd id="likes"></dd><dt>不喜欢</dt><dd id="dislikes"></dd><dt>小习惯</dt><dd id="habit"></dd></dl>
+<h3>小镇轶事</h3><p id="story"></p>
+</div></article>
+<section class="notes">
+<div class="folio"><div><h3>形象研究 · 正面 / 侧面 / 背面</h3><div class="strip"><img id="turn" alt=""></div>
+<small>AI 生成的三视参考稿，服饰细节和比例以正式立绘为准。</small></div>
+<div><h3>设计手记</h3><p id="note"></p><h3>建议配色</h3><div id="palette"></div></div></div>
+<h3>表情册 <small>点击放大</small></h3><div id="faces"></div>
+<div class="folio"><div><h3>形象沿革</h3><div class="history"><div><img id="early" alt="">早期海报</div><div><img id="now" alt="">当前插画</div><div><canvas id="current" width="192" height="192"></canvas>小镇像素版</div></div></div>
+<div><h3>小镇关系图 <small>点名字拜访</small></h3><div id="ties"></div></div></div>
+</section></div></main>
+<dialog aria-label="放大查看"><img alt=""><canvas width="192" height="192"></canvas><canvas id="face-view" hidden></canvas><button class="close">关闭</button></dialog>
+<script type="module" src="./gallery.js"></script>
+</html>

@@ -1,3 +1,5 @@
+import type { State } from "./engine";
+import { acquireExecutionLock, gameLockPath, type ExecutionLock } from "./execution-lock";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,6 +11,27 @@ import { CharacterEngine } from "./character-engine";
 import { addArt, personal, placeImage, profile, restorePersonal, updateHistory } from "./transfer";
 import { Changes, check, files, gameName, hash, imageKey, inspectGame, LocalIndex, pack, unpack, voiceFile } from "./data-files";
 import { reviewing } from "./review-voices";
+
+// Restoring an older backup under the same paid game ID must not refund
+// requests or erase accepted actions. Explicit cross-device reconciliation
+// is separate from importing an archive for local resume.
+function preventBudgetRollback(current:Buffer,incoming:Buffer) {
+  const next:State=JSON.parse(incoming.toString()).frames.at(-1);
+  let old:State;
+  try {old=JSON.parse(current.toString()).frames.at(-1);}
+  catch {if(next.mode==="model")throw Error("旧模型档案损坏，无法核对历史费用，拒绝覆盖");return;}
+  if(old?.mode!=="model" && next.mode!=="model")return;
+  const valid=(x:unknown):x is number=>Number.isSafeInteger(x)&&Number(x)>=0;
+  check(old?.mode===next.mode && valid(old.usage?.calls) && valid(next.usage?.calls) &&
+    next.usage.calls>=old.usage.calls && Array.isArray(old.events) && next.events.length>=old.events.length &&
+    Array.isArray(old.audits) && next.audits.length>=old.audits.length,"禁止用较旧或不一致的模型档案覆盖已消费的对局");
+  if(old.requestBudget) {
+    const a=old.requestBudget,b=next.requestBudget;
+    check(b && (["calls","known","uncertain","unknown","anomalies","costMicros","unpriced","reviewedUnknown","reviews"] as const)
+      .every(k=>valid(a[k])&&valid(b[k])&&b[k]>=a[k]),"禁止回退请求预算账本");
+    check(!a.stop||!!b.stop||b.reviews>a.reviews||b.policy.calls>a.policy.calls,"禁止通过旧备份解除预算熔断");
+  }
+}
 
 export class DataCenter {
   private index: LocalIndex;
@@ -53,6 +76,8 @@ export class DataCenter {
     };
     if (sections.includes("people")) {
       data.people = chosen.map(profile);
+      const map=this.book.read().voiceBindings;
+      data.voiceBindings=Object.fromEntries(chosen.filter(p=>map?.[p.id]).map(p=>[p.id,map![p.id]]));
       for (const c of chosen) { image(c.portrait); addArt(data,c); }
     }
     if (sections.includes("history")) {
@@ -82,6 +107,7 @@ export class DataCenter {
     const cast = new Map(state.people.map(c => [c.id,c]));
     if (sections.includes("people")) {
       check(Array.isArray(data.people));
+      const voiceBindings={...this.book.read().voiceBindings};
       const seen = new Set<string>();
       let replaced = 0;
       for (const raw of data.people) {
@@ -90,12 +116,20 @@ export class DataCenter {
         seen.add(c.id);
         if (cast.has(c.id)) replaced++;
         if (imageKey.test(c.portrait)) placeImage(data,c.portrait,changes);
+        const bindings=data.voiceBindings?.[c.id];
+        if(bindings!==undefined){
+          check(bindings && typeof bindings==="object" && !Array.isArray(bindings) &&
+            Object.keys(bindings).length<=32 && Object.entries(bindings).every(([key,value])=>
+            /^[a-z][a-z0-9_-]{0,39}$/.test(key) && typeof value==="string" && /^[a-zA-Z0-9 _.:-]{1,100}$/.test(value)), "音色映射无效");
+          voiceBindings[c.id]={...voiceBindings[c.id],...bindings};
+        }
+        if(raw.voice===undefined && cast.has(c.id)) c.voice=cast.get(c.id)!.voice;
         cast.set(c.id,c);
       }
       const people = [...cast.values()];
       check(new Set(people.map(p => p.name)).size === people.length &&
         !people.some(p => originalCast.some(c => c.id !== p.id && c.name === p.name)), "存在同名不同人物，请先改名");
-      changes.set(".characters",JSON.stringify({people,revision:this.book.read().revision+1}));
+      changes.set(".characters",JSON.stringify({people,voiceBindings,revision:this.book.read().revision+1}));
       notes.push("人物 " + seen.size + " 位，覆盖同编号 " + replaced + " 位");
     }
     if (sections.includes("history")) {
@@ -127,6 +161,7 @@ export class DataCenter {
         total += bytes.length;
         check(total <= 4 * 1024 ** 3,"请分批恢复档案");
         const info = inspectGame(row.id,bytes);
+        if(state.list.has(file)) preventBudgetRollback(readFileSync(join(this.dir,file)),bytes);
         info.portraits.forEach(key => placeImage(data,key,changes));
         changes.set(file,() => unpack(row.br));
         const voice = row.id + ".voices.json";
@@ -197,8 +232,18 @@ export class DataCenter {
       this.confirmation = { fingerprint, token: randomUUID(), expiry:Date.now()+180000 };
       return { message, token:this.confirmation.token };
     }
-    changes.commit(this.dir);
-    if (action === "factory") this.release();
+    const leases:ExecutionLock[]=[];
+    try {
+      // An import/delete must not overwrite an archive another process is
+      // executing. The locally active factory-reset game is already leased.
+      for (const id of changes.gameIds().sort()) {
+        if(id===state.active && action==="factory") continue;
+        leases.push(acquireExecutionLock(gameLockPath(this.dir,id)));
+      }
+      check(this.snapshot().revision===revision,"数据有变化，请重新刷新后操作");
+      changes.commit(this.dir);
+      if (action === "factory") this.release();
+    } finally {for(const lease of leases.reverse())lease.release();}
     if (["factory","clearPeople"].includes(action) || op.sections?.includes("people")) this.book.reload();
     if (["factory","clearModels"].includes(action) || op.sections?.includes("models")) this.catalog.reload();
     return { message, done:true };

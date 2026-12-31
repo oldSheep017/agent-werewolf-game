@@ -133,3 +133,8 @@
 @media(max-width:360px) {
   .lobby-opening-actions button svg,.lobby .lobby-nav button.is-primary::before,.lobby .lobby-nav button.is-primary::after { display:none; }
 }
+
+@media(max-width:420px) {
+  .lobby > .lobby-tools { flex-wrap:wrap; gap:4px; }
+  .lobby .lobby-tools button { padding-inline:6px; }
+}

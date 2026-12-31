@@ -13,10 +13,10 @@
 .theatre-dialog .modal-intro {
   margin-top: 12px;
 }
-.theatre-dialog .dialog-close {
+.MuiDialog-paper.theatre-dialog > .dialog-close.MuiIconButton-root {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 10px;
+  right: 10px;
   z-index: 2;
   color: var(--soft-ink);
 }
@@ -166,3 +166,19 @@ button.MuiButtonBase-root:focus-visible {
 .theatre-dialog .Mui-disabled {
   cursor: not-allowed;
 }
+
+:is(.app, .theatre-dialog) button.seat-mention {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  border-radius: 4px;
+  color: inherit;
+}
+:is(.app, .theatre-dialog) button.seat-mention:is(:hover, :focus-visible) {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+:is(.app, .theatre-dialog) button.seat-mention:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

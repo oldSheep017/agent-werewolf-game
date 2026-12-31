@@ -1,0 +1,108 @@
+.cinema .camera-tools {
+  position:absolute; top:9px; left:10px; z-index:32; display:flex; gap:2px;
+  padding:3px; background:var(--key-tray); border:1px solid var(--key-line);
+  box-shadow:0 2px var(--key-base),0 4px 14px #08183240; border-radius:9px;
+}
+.cinema .camera-tools button {
+  padding:5px 9px; border:0; border-radius:6px; background:transparent; color:var(--key-text);
+  font:600 12px/1.5 var(--font-ui); white-space:nowrap;
+}
+.cinema .camera-tools button:disabled { opacity:.55; cursor:not-allowed; }
+.cinema .camera-tools button:enabled:hover { background:var(--key-face); color:var(--key-text); }
+.cinema .camera-tools button[aria-pressed=true] { background:var(--key-active); color:var(--key-active-ink); }
+.cinema .camera-tools button:focus-visible { outline:2px solid var(--key-focus); }
+.camera-choices {
+  position:absolute; top:calc(100% + 7px); left:0; padding:6px; display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr)); width:min(260px,86cqw);
+  gap:4px; border:1px solid var(--key-line); background:var(--key-tray);
+  border-radius:9px; box-shadow:0 3px var(--key-base),0 8px 24px #11182755;
+}
+.cinema .camera-choices button { text-align:left; background:var(--key-face); overflow:hidden; text-overflow:ellipsis; }
+.cinema .camera-choices button:hover { box-shadow:inset 0 0 0 1px var(--key-line); }
+.camera-shot {
+  position:absolute; inset:0; isolation:isolate; overflow:hidden;
+  display:flex; align-items:stretch; justify-content:center;
+  background:linear-gradient(#0e142339,transparent 38%,#0a152a91);
+}
+.camera-shot::before {
+  content:""; position:absolute; inset:-5%; z-index:-1;
+  background:var(--backdrop) center 20% / cover; filter:blur(4px) brightness(.8);
+}
+.camera-shot::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(transparent 74%,#0913239c);
+  box-shadow:inset 0 0 0 2px #ffe0a759,inset 0 0 11cqw #0a11276b;
+}
+.cinema .camera-shot .lens {
+  position:relative; flex:1; padding:0; margin:0; border:0; background:none;
+  overflow:hidden; border-radius:0; cursor:pointer;
+}
+.camera-shot .lens-art {
+  position:absolute; inset:6% 0 -10%; display:grid; place-items:center;
+  filter:drop-shadow(4px 5px 8px #0b10284d);
+}
+.camera-shot .lens-art :is(.cel-body > img,.lens-art > img) {
+  display:block; width:100%; height:100%; object-fit:contain; object-position:center bottom;
+}
+.camera-shot .lens-art > img { position:absolute; inset:0; }
+.camera-shot .lens-art > .portrait { width:min(34cqw,48cqh); height:min(34cqw,48cqh); }
+.camera-shot .lens-label {
+  position:absolute; z-index:2; bottom:8%; left:50%; transform:translateX(-50%);
+  padding:6px 1em; width:max-content; max-width:92%; border-block:1px solid #e5b879;
+  background:linear-gradient(90deg,#10192dc9,#172642,#10192dc9); color:#fff3d9;
+  font:600 clamp(15px,3.6cqh,28px)/1.3 var(--stage-heading); letter-spacing:.05em;
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+.lens-label small { margin-right:.8em; color:#f9d793; font:600 .7em var(--font-ui); }
+.shot-duet .lens + .lens { box-shadow:inset 2px 0 #e9c88d; background:#1c25453d; }
+.shot-duet .lens + .lens .lens-art { transform:scaleX(-1); }
+.shot-farewell .lens-art { filter:sepia(.2) saturate(.68); }
+@container (width < 650px) {
+  .cinema .camera-tools button { font-size:11px; padding:4px 6px; }
+  .camera-shot .lens-art { inset:10% -8% 0; }
+  .shot-duet .lens-art { inset:5% -44% 0 -66%; }
+  .shot-duet .lens + .lens .lens-art { inset:5% -66% 0 -44%; }
+  .camera-shot .lens-label { font-size:14px; }
+}
+.cinema.is-immersive .camera-tools, .cinema .replay-banner + .arena .camera-tools {
+  top:auto; bottom:9px; left:auto; right:9px;
+}
+/* Keep the subtitle text stationary when the speaker already fills the stage. */
+.caption-medallion { display:none; }
+.cinema .arena:has(.shot-speaker,.shot-duet,.shot-farewell,.shot-fixed .is-talking)
+  + .speech-caption.has-bust > button {
+  align-self:center;
+  height:auto;
+  margin:0;
+}
+.cinema .arena:has(.shot-speaker,.shot-duet,.shot-farewell,.shot-fixed .is-talking)
+  + .speech-caption.has-bust > button > :not(.caption-medallion) { display:none; }
+.cinema .arena:has(.shot-speaker,.shot-duet,.shot-farewell,.shot-fixed .is-talking)
+  + .speech-caption.has-bust > button > .caption-medallion {
+  display:block; margin:auto; width:min(76%, var(--caption-height) * .64);
+  height:auto; aspect-ratio:1; object-fit:cover; object-position:center top;
+  border-radius:50%; border:2px solid #e4c18a; background:var(--key-tray);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .camera-shot[data-animate=true]:not(.shot-fixed) { animation:lens-in .32s ease-out both; }
+  .camera-shot[data-animate=true]:is(.shot-speaker,.shot-farewell) .lens-art {
+    animation:lens-push 6s ease-out both;
+  }
+  @keyframes lens-in { from { filter:brightness(.78); } }
+  @keyframes lens-push { from { scale:1; } to { scale:1.08; } }
+}
+.cinema.is-immersive .camera-choices, .cinema .replay-banner + .arena .camera-choices {
+  top:auto; bottom:calc(100% + 7px); left:auto; right:0;
+}
+
+/* Keep a paused close-up still and the reaction control reachable above the caption. */
+.camera-shot[data-animate=true][data-playing=false] .lens .lens-art { animation-play-state:paused; }
+.cinema .camera-shot .lens:focus-visible { outline:3px solid #ffe6a2; outline-offset:-5px; }
+@container (width < 720px) {
+  .cinema .arena .camera-tools { left:5px; top:4px; }
+  .cinema .camera-shot .lens-label { bottom:15%; }
+  .cinema .camera-shot .lens-art { top:12%; }
+  .cinema.is-immersive .arena .camera-tools, .cinema .replay-banner + .arena .camera-tools {
+    top:auto; left:auto; right:5px; bottom:4px;
+  }
+}

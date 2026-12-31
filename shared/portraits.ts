@@ -16,7 +16,7 @@ export function portraitUrl(name: string, expression: Expression | "bust" | "idl
 export function bustFor(name: string, expression: Expression = "idle") {
   return {
     url: portraitUrl(name, expression === "speaking" ? "bust" : "idle-bust"),
-    flip: name === "肖恩",
+    flip: false,
   };
 }
 

@@ -1,3 +1,4 @@
+import { isWinRule } from "../shared/victory";
 import type { RecoveryPlan } from "../shared/recovery";
 import { connectionFor, type ModelCatalog } from "./catalog";
 import { rolesFor, SIZES, type GameSize, type State } from "./engine";
@@ -13,7 +14,7 @@ export function validateArchive(frames: State[], id: string) {
       !["ready", "day", "night", "tie"].includes(state.stage) ||
       !["standard", "wolfKing"].includes(state.board ?? "standard") ||
       rolesFor(size, state.board).sort().join() !== state.players.map(p => p.role).sort().join() ||
-      !state.usage || !state.limits || !state.night || !Array.isArray(state.audits) ||
+      !state.usage || !state.limits || (state.limits.winRule !== undefined && !isWinRule(state.limits.winRule)) || !state.night || !Array.isArray(state.audits) ||
       !Array.isArray(state.tasks) || state.tasks.some(t => !ids.has(t.playerId)))
     throw new Error("存档缺少完整的裁判状态，不能续局");
   return state;

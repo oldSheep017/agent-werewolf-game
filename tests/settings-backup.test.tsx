@@ -66,3 +66,9 @@ test("数据和关于面板有档案入口、备份范围说明及诊断操作",
   assert.match(about, /仅本次生效/);
   assert.match(about, /复制诊断信息/);
 });
+
+test("预设导出与导入保留胜负规则，兼容旧预设", () => {
+  const data = makeBackup(defaults, [first, { name: "屠城局", setup: { ...setup, winRule: "city" } }]);
+  const plan = previewBackup(JSON.stringify(data), defaults, []);
+  assert.deepEqual(plan.merged.map(p => p.setup.winRule), [undefined, "city"]);
+});

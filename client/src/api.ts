@@ -1,7 +1,10 @@
-import type { AgentSpec } from "../../shared/agents";
+import type { ActionMatrix } from "../../shared/action-admission";
+import type { AgentSpec, VoteStatus } from "../../shared/agents";
 
 export type Health = { ok: boolean; elapsedMs: number; checkedAt: string; error?: string };
 export type Connection = {
+  admission?: VoteStatus;
+  actionAdmissions?: ActionMatrix;
   agent: AgentSpec; base: string; enabled: boolean; health?: Health; builtin?: boolean; hasKey?: boolean;
 };
 
@@ -17,6 +20,7 @@ export type Config = {
   priced: boolean;
   priceDate: string | null;
   rules: string[][];
+  requestBudgetDefaults?: import("../../server/request-budget").BudgetPolicy;
 };
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {

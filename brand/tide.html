@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#03080f">
+<title>比特灵感 — BIT INSPIRATION</title>
+<meta name="description" content="比特灵感是一家独立创意科技工作室，围绕原创角色开发互动游戏与创作工具。">
+<style>
+/* FONTS */
+/* STYLE */
+</style></head>
+<body id="top">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute"><defs>
+<symbol id="logo" viewBox="0 0 60 54"><path d="M12 30 27 16 39 11 46 6 60 3 58 11 48 14 39 20ZM2 45 42 24 60 22 59 29ZM0 52 60 37 57 46Z"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M2 12h20m-8-8 8 8-8 8"/></symbol>
+<symbol id="ne" viewBox="0 0 24 24"><path d="M4 20 20 4M5 4h15v15"/></symbol>
+</defs></svg>
+<header class="wrap">
+<a class="mark" href="#top"><svg><use href="#logo"/></svg>比特灵感<small>BIT INSPIRATION</small></a>
+<nav id="nav"><a href="#top" aria-current="page">首页</a><a href="#works">作品</a><a href="#lab">实验室</a><a href="#notes">手记</a><a href="#about">关于</a></nav>
+<button id="menu" aria-label="菜单" aria-controls="nav" aria-expanded="false"></button>
+<button class="contact">联系我们 <svg class="icon"><use href="#ne"/></svg></button>
+</header>
+<main>
+<section class="hero" aria-label="互动生成艺术">
+<canvas id="field" aria-label="朱红几何线条与石墨色粒子的动态雕塑"></canvas>
+<div class="copy">
+<div class="overline"><i></i>INDEPENDENT CREATIVE STUDIO</div>
+<h1 class="name">让每一个比特，<br>都拥有灵感<i></i></h1>
+<p class="tag">我们用 AI、游戏和原创角色，创造有趣的数字体验。</p>
+<div class="actions"><a class="explore" href="#works">探索作品 <svg class="icon"><use href="#ne"/></svg></a>
+<button id="reel"><i></i>工作室短片</button></div>
+</div>
+<div class="rail">
+<a href="#works">向下滚动 <svg class="icon"><use href="#arr"/></svg></a>
+<div class="chooser"><span id="count">01</span> / <span>03</span><i></i><span id="scene" aria-live="polite">粒子潮汐</span>
+<button aria-label="上一件作品" id="prev"><svg class="icon"><use href="#arr"/></svg></button>
+<button aria-label="下一件作品" id="next"><svg class="icon"><use href="#arr"/></svg></button></div>
+</div>
+</section>
+<div class="wrap">
+<section id="works" aria-labelledby="works-title">
+<div class="section-head">
+<h2 id="works-title">精选作品 <small>SELECTED WORKS</small></h2>
+<div class="layout" role="group" aria-label="作品布局">
+<button aria-label="画廊视图" title="画廊视图" aria-pressed="true"><svg viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="2" width="7" height="7" rx="1"/><rect x="11" y="2" width="7" height="7" rx="1"/><rect x="2" y="11" width="7" height="7" rx="1"/><rect x="11" y="11" width="7" height="7" rx="1"/></svg></button>
+<button aria-label="列表视图" title="列表视图" aria-pressed="false"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M2 4h16M2 10h16M2 16h16"/></svg></button>
+</div></div>
+<div class="projects">
+<article class="piece town-entry">
+<a href="#town" aria-label="进入像素小镇">
+<div class="stage townscape"><img src="@@town@@" alt="海滨集市和十二位居民"></div>
+<div class="caption"><span class="worktype">原创角色 · 互动世界</span><span class="worktitle">像素小镇</span><span class="go"><svg class="icon"><use href="#ne"/></svg></span></div>
+</a>
+<p>十二位原创角色生活的海滨小镇。</p>
+</article>
+<article class="piece">
+<div class="stage board">
+<div class="editor">
+<div class="ed-head"><svg viewBox="0 0 24 24" width="20" stroke="#ed501d" fill="none" stroke-width="2"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Joey <span>/</span> Idle <output id="frameNo">01　/　06</output></div>
+<div class="ed-canvas"><canvas id="crab" width="192" height="192" aria-label="乔伊的待机动画"></canvas></div>
+<div class="timeline" role="group" aria-label="乔伊逐帧预览"><button id="run"></button></div>
+</div>
+</div>
+<button class="caption" data-view="studio"><span class="worktype">创作工具 · 概念预览</span><span class="worktitle">角色工作室</span><span class="go"><svg class="icon"><use href="#ne"/></svg></span></button>
+<p>从眨眼到挥钳，逐帧查看乔伊的待机动画。</p>
+</article>
+</div></section>
+<section id="lab"><div class="section-head"><h2>实验室 <small>LAB</small></h2></div>
+<div class="list" id="experiments"></div></section>
+<section id="notes"><div class="section-head"><h2>工作手记 <small>JOURNAL</small></h2></div>
+<div class="list"><button data-view="making" class="row"><small class="meta">DESIGN  /  01</small><span>为什么乔伊要背着一个家？</span><svg class="icon" aria-hidden="true"><use href="#ne"/></svg></button><button class="row" data-view="motion"><small class="meta">CODE  /  02</small><span>从一条线开始，画出流动的粒子</span><svg class="icon" aria-hidden="true"><use href="#ne"/></svg></button></div></section>
+<section id="about"><div class="section-head"><h2>关于我们 <small>ABOUT</small></h2><button class="contact">联系我们 <svg class="icon" aria-hidden="true"><use href="#ne"/></svg></button></div>
+<div class="about"><h3>比特灵感<span style="color:var(--red)">.</span></h3><p>如果乔伊从海滨集市走进一场推理游戏，他还会记得小镇上的朋友吗？<br><br>我们从这个问题出发，创作了十二位居民。在像素小镇里，他们有各自的生活。在《月下疑局》里，他们围坐在同一张桌旁，试着从彼此的发言里找出狼人。</p></div></section>
+</div></main>
+<footer class="wrap"><a href="#top" class="mark"><svg><use href="#logo"/></svg>比特灵感<small>BIT INSPIRATION</small></a><a href="#top">回到顶部　↑</a></footer>
+<dialog aria-labelledby="modal-title"><header><span class="meta" id="label"></span><button id="close" aria-label="关闭">×</button></header><div id="detail"></div></dialog>
+<section id="townPage" hidden><header class="wrap"><a href="#works">← 返回精选作品</a><span>比特灵感</span></header>
+<iframe title="像素小镇"></iframe></section>
+<script type="application/json" id="worlds">@@worlds@@</script>
+<script>
+/* FIELD */
+/* SITE */
+</script>
+</body></html>

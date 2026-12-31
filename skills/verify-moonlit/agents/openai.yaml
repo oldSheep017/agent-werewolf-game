@@ -1,0 +1,4 @@
+interface:
+  display_name: "月下疑局验收"
+  short_description: "按本次改动验证狼人杀规则、视角隔离、AI 发言和剧场演出，列出可复现证据"
+  default_prompt: "用 $verify-moonlit 验收《月下疑局》本次改动，列出实测结果、失败复现步骤和未覆盖项。"

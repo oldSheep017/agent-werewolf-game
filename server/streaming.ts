@@ -1,4 +1,5 @@
 /** Extract only the root JSON `text` string; never stream private JSON fields. */
+import { StreamInterrupted } from "./model-transport";
 import { ContextOverflow, isOverflow } from "./context-window";
 import { MAX_SPEECH_CHARS } from "./engine";
 export function speechText(source: string): string {
@@ -49,20 +50,62 @@ export function speechText(source: string): string {
   return [...result].slice(0, MAX_SPEECH_CHARS).join("");
 }
 export type CompletionBody = {
-  choices?: {message?: {content?: string}; finish_reason?: string}[];
-  usage?: {prompt_tokens?: number; completion_tokens?: number};
+  multipleChoices?: boolean;
+  choices?: {index?: number; message?: {content?: string}; finish_reason?: string}[];
+  usage?: {prompt_tokens?: number; completion_tokens?: number; total_tokens?: number};
 };
-export async function readCompletion(response: Response, onText?: (text: string) => void): Promise<CompletionBody> {
-  if (!response.headers.get("content-type")?.includes("text/event-stream")) {
-    const body = await response.json() as CompletionBody;
+export function multipleActionChoices(body: CompletionBody) {
+  return !!body.multipleChoices || (body.choices?.length ?? 0) > 1 ||
+    (body.choices?.[0]?.index != null && body.choices[0].index !== 0);
+}
+// Count decoded HTTP body bytes even when Content-Length is absent or compressed.
+// A slow upstream cancellation must never delay an already completed action.
+async function* chunks(response: Response, signal?: AbortSignal, onBytes?: (bytes: Uint8Array) => void) {
+  if (!response.body) throw new Error("模型响应没有正文");
+  const reader = response.body.getReader();
+  const abort = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener("abort", abort, { once: true });
+  let bytes = 0;
+  try {
+    signal?.throwIfAborted();
+    while (true) {
+      const chunk = await reader.read();
+      signal?.throwIfAborted();
+      if (chunk.done) return;
+      onBytes?.(chunk.value);
+      bytes += chunk.value.byteLength;
+      if (bytes > 8 * 1024 * 1024) throw new Error("模型响应超过安全长度");
+      yield chunk.value;
+    }
+  } finally {
+    signal?.removeEventListener("abort", abort);
+    abort();
+    reader.releaseLock();
+  }
+}
+
+export async function readModelText(response: Response, signal?: AbortSignal, onBytes?: (bytes: Uint8Array) => void) {
+  const decoder = new TextDecoder();
+  let text = "";
+  for await (const chunk of chunks(response, signal, onBytes))
+    text += decoder.decode(chunk, { stream: true });
+  return text + decoder.decode();
+}
+
+export async function readCompletion(response: Response, onText?: (text: string) => void, onContent?: () => void, signal?: AbortSignal, onBytes?: (bytes: Uint8Array) => void): Promise<CompletionBody> {
+  if (response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "text/event-stream") {
+    const body = JSON.parse(await readModelText(response, signal, onBytes)) as CompletionBody;
     if ("error" in body && isOverflow(JSON.stringify(body.error))) throw new ContextOverflow();
-    const text = speechText(body.choices?.[0]?.message?.content ?? "");
-    if (text) onText?.(text);
+    const content = body.choices?.[0]?.message?.content ?? "";
+    if (typeof content !== "string" || content.length > 64000) throw new Error("模型正文格式或长度异常");
+    if (content) onContent?.();
+    const text = speechText(content);
+    if (text && !multipleActionChoices(body)) onText?.(text);
     return body;
   }
-  if (!response.body) throw new Error("流式响应没有正文");
-  const reader = response.body.getReader(), decoder = new TextDecoder();
+  const decoder = new TextDecoder();
   let pending = "", content = "", finish: string | undefined, usage: CompletionBody["usage"], done = false, lastText = "";
+  let multipleChoices = false;
   const event = (block: string) => {
     const data = block.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trimStart()).join("\n");
     if (!data) return;
@@ -72,25 +115,42 @@ export async function readCompletion(response: Response, onText?: (text: string)
     if (x.error) throw new Error("流式接口返回异常");
     if (x.usage) usage = x.usage;
     const choice = x.choices?.[0];
-    if (typeof choice?.delta?.content === "string") content += choice.delta.content;
-    if (content.length > 64000) throw new Error("流式正文超过安全长度");
-    if (choice?.finish_reason) finish = choice.finish_reason;
-    // reasoning_content is intentionally neither emitted nor stored.
-    const next = speechText(content);
-    if (next !== lastText) { lastText = next; onText?.(next); }
-  };
-  try {
-    while (!done) {
-      const chunk = await reader.read();
-      if (chunk.done) { pending += decoder.decode(); break; }
-      pending += decoder.decode(chunk.value, {stream: true});
-      pending = pending.replace(/\r\n/g, "\n");
-      if (pending.length > 100000) throw new Error("流式事件超过安全长度");
-      let end: number;
-      while ((end = pending.indexOf("\n\n")) >= 0) { const block = pending.slice(0, end); pending = pending.slice(end + 2); event(block); if (done) break; }
+    if (x.choices?.length > 1 || (choice?.index != null && choice.index !== 0)) multipleChoices = true;
+    if (!multipleChoices && typeof choice?.delta?.content === "string" && choice.delta.content.length) {
+      onContent?.();
+      content += choice.delta.content;
     }
-    if (pending.trim() && !done) event(pending);
-    if (!done) throw new Error("流式响应中断，未完成行动");
-    return {choices: [{message: {content}, finish_reason: finish}], usage};
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+    if (content.length > 64000) throw new Error("流式正文超过安全长度");
+    if (choice?.finish_reason != null && (finish === undefined || finish === "stop"))
+      finish = choice.finish_reason;
+    // Never let a later stop overwrite an earlier explicit truncation/filter.
+    // Keep reasoning_content out of gameplay, captions and game archives.
+    const next = speechText(content);
+    if (!multipleChoices && next !== lastText) { lastText = next; onText?.(next); }
+  };
+  for await (const chunk of chunks(response, signal, onBytes)) {
+    pending += decoder.decode(chunk, { stream: true });
+    pending = pending.replace(/\r\n/g, "\n");
+    let end: number;
+    while ((end = pending.indexOf("\n\n")) >= 0) {
+      if (end > 100000) throw new Error("流式事件超过安全长度");
+      event(pending.slice(0, end));
+      pending = pending.slice(end + 2);
+      if (done) break;
+    }
+    if (done) break;
+    if (pending.length > 100000) throw new Error("流式事件超过安全长度");
+  }
+  pending += decoder.decode();
+  if (pending.trim() && !done) {
+    try { event(pending); }
+    catch (error) {
+      // An unterminated final event may end mid-JSON. Complete malformed
+      // events still fail immediately in the loop above.
+      if (error instanceof SyntaxError) throw new StreamInterrupted();
+      throw error;
+    }
+  }
+  if (!done) throw new StreamInterrupted();
+  return {choices: [{message: {content}, finish_reason: finish}], usage, ...(multipleChoices ? {multipleChoices} : {})};
 }

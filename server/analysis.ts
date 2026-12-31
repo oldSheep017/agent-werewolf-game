@@ -1,3 +1,4 @@
+import { DEFAULT_WIN_RULE, victory } from "../shared/victory";
 import { publicDeclarations, seatReview, type SeatReview } from "./cognition";
 import { seatQuality, sumQuality, type Quality } from "./quality";
 import { displayName, ROLE_NAMES, type Event, type Player, type Role, type State } from "./engine";
@@ -237,7 +238,7 @@ function buildDays(state: State): AnalysisDay[] {
         const target = eventData<{ targetId?: string }>(event)?.targetId;
         return `${nameOf(state.players, event.playerId)} → ${nameOf(state.players, target)}`;
       }).join("，")}。`);
-    for (const type of ["wolfChoice", "inspect", "potion", "guardSaved"]) {
+    for (const type of ["wolfChoice", "inspect", "potion", "guardSaved", "guardPierced"]) {
       for (const event of events.filter((item) => item.type === type)) {
         const actor = type === "inspect" ? `预言家 ${nameOf(state.players, event.playerId)}：`
           : type === "potion" ? `女巫 ${nameOf(state.players, event.playerId)}：` : "";
@@ -252,7 +253,7 @@ function buildDays(state: State): AnalysisDay[] {
       if (event.type === "sheriff" && /开始|上警|当选|没有警长|继续竞选|决定从/.test(event.text))
         day.push(event.text);
       if (event.type === "wolfBomb" && event.audience !== "public") continue;
-      if (["tie", "votes", "exile", "hunterTrigger", "hunterShoot", "wolfBomb"].includes(event.type))
+      if (["tie", "votes", "exile", "hunterTrigger", "hunterShoot", "wolfBomb", "badge"].includes(event.type))
         day.push(event.text);
     }
     const lastWords = events.filter((event) => event.type === "lastWords");
@@ -407,7 +408,7 @@ export function buildPostgameAnalysis(state: State): PostgameAnalysis {
   const totalSpeeches = state.events.filter((event) => event.type === "speech").length;
   const quality = sumQuality(analyses.map(p => p.quality));
   const resultLabel = RESULT_LABELS[state.result];
-  const summary = `${state.players.length} 位玩家共同完成 ${state.round} 轮赛程，产生 ${totalSpeeches} 人次公开发言与 ${quality.votes} 张非弃权放逐票。${resultLabel}。${state.result === "aborted" ? "本局未产生阵营胜负，评分仅用于复盘已发生的决策。" : "下列评分依据完整身份、夜间行动和投票结果事后计算，不等于模型自评。"}`;
+  const summary = `本局采用${victory[state.limits.winRule ?? DEFAULT_WIN_RULE].label}规则。${state.players.length} 位玩家共同完成 ${state.round} 轮赛程，产生 ${totalSpeeches} 人次公开发言与 ${quality.votes} 张非弃权放逐票。${resultLabel}。${state.result === "aborted" ? "本局未产生阵营胜负，评分仅用于复盘已发生的决策。" : "下列评分依据完整身份、夜间行动和投票结果事后计算，不等于模型自评。"}`;
 
   return {
     gameId: state.id,

@@ -1,8 +1,7 @@
+import { durableWrite } from "./durable-file";
 import {
   mkdirSync,
   readFileSync,
-  writeFileSync,
-  renameSync,
   readdirSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -44,8 +43,7 @@ class LocalArchiveStore implements ArchiveStore {
   }
   save(id: string, text: string, _meta?: SaveMeta) {
     const file = this.path(id);
-    writeFileSync(file + ".tmp", text, { mode: 0o600 });
-    renameSync(file + ".tmp", file);
+    durableWrite(file,text);
   }
   async read(id: string): Promise<State[]> {
     const data = JSON.parse(readFileSync(this.path(id), "utf8"));

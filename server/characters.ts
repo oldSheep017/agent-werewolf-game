@@ -1,29 +1,70 @@
+import { voiceDefaults } from "../shared/voices";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { initialSoul } from "./souls";
-import { CAST } from "./engine";
+import { residents } from "../shared/residents";
+import { legacyResidents } from "./legacy-residents";
 import { characterFields, type CastBook, type Character, type CharacterField } from "../shared/characters";
 
-const stories: Record<string, [string, string, string, string, string]> = {
-  肖恩: ["雨声、苦咖啡和旧地图", "有人替他把话说完", "拿不准时，把杯柄转到正对自己的位置。", "这件事，你亲眼见过吗？", "他给村里的小路画过一张地图。通往山顶的那条路，他故意少画了最后一段，想让人自己发现那片星空。"],
-  琳赛: ["酸樱桃、骑马和迎面吹来的风", "绕着弯子道歉", "一有主意，就把马尾重新扎紧。", "我先说我的，错了我认。", "赛马那天她第一个出发，最后一个到。半路上她遇见一只怎么也不肯过桥的小羊，索性抱着它走了回来。"],
-  休伊: ["修钟表、肉桂卷、猜谜", "钟声慢半拍", "听见前后矛盾的说法，会捻两下胡子。", "等会儿，你刚才可不是这么说的。", "全村的钟都是他修的。只有面包铺的钟总快五分钟，因为他想第一个吃到热肉桂卷。"],
-  卢克: ["烤土豆、劈柴和老民谣", "湿袜子", "讲一件事之前，总要先想起那天的天气。", "慢一点，咱们从头捋。", "每年初雪，他都会在门口多放一捆干柴。邻居们知道那是给晚归的人留的，从来没人特意道谢。"],
-  温蒂: ["晒过太阳的床单、薄荷茶", "冷掉的争吵和冷掉的汤", "给人倒茶时，会把杯子推到对方惯用手那边。", "我听懂啦，不过我有一点不同意。", "她家窗台上有十二只不同花纹的杯子。哪怕隔了整整一个冬天，她也记得你上次用的是哪只。"],
-  乔伊: ["折纸、石子打水漂、青苹果", "开了半天会还没动手", "想到办法就随手抓张纸画给人看。", "不如试一下，马上就知道了。", "他折了一百只纸船，想知道溪水流到哪儿。第二天，磨坊主拎着满满一筐船来敲他的门。"],
-  杰西: ["溪边散步、手编绳结", "被催着立刻选边", "别人争得越凶，她说话越轻。", "还有谁没说？我想听听。", "集市上两家摊主为树荫吵了一夏天。她搬来一张长凳，两家人从此坐在一起剥豆子。"],
-  苏珊: ["伯爵茶、旧首饰和侦探小说", "翻书直接看结局", "发现疑点时会轻轻碰一下耳坠。", "有意思。你怎么偏偏漏了这一句？", "她替邻居找回过一枚失踪的戒指。线索是窗外的喜鹊，那天它难得没来偷她的银茶匙。"],
-  盖文: ["装订书册、冬夜壁炉", "没有日期的信", "记事总留一行空白，方便日后补上另一种说法。", "先后顺序颠倒了，故事就变了。", "他保管着村里几十年的节庆记录。翻到女儿出生那页，整整一天只写了四个字，天气很好。"],
-  崔西: ["雷雨、柠檬糖、没走过的小路", "一句「向来如此」", "遇到死胡同，喜欢把手里的地图倒过来看。", "要是我们一开始就猜反了呢？", "她把废弃的风车改成了露天剧场。首演那晚下了暴雨，观众挤进磨坊，反而成了全村最难忘的一场戏。"],
-  艾伦: ["棋谱、黑莓果酱和清晨的安静", "掷硬币做决定", "思考时会把桌上的面包屑排成一列。", "先把不可能的划掉。", "村里没人下棋赢过他，除了贝拉。她每次都带着刚烤好的面包，他总说那香味会干扰计算。"],
-  贝拉: ["烤面包、听旅人讲故事", "有人空着肚子回家", "听到有趣的事，会不知不觉揉起围裙角。", "别着急，我还在听呢。", "她把每位旅人教给她的食谱抄在账本背面。如今食谱比账目厚了三倍，倒是从来没算错过钱。"],
+export const originalCast: Character[] = residents.map(person => ({
+  ...person, soul: initialSoul(person.id), portrait: person.name,
+}));
+
+// Upgrade only values shipped with the previous Joey; preserve personal edits.
+const oldJoey = {
+  tag: "一件斗篷里的三只鼠",
+  style: "栗子敢押，奶酪爱挑错，豆豆总怕押错。常用「我们仨」起头，话到一半自己拆台，最后由一张嘴给出一个决定。",
+  likes: "奶酪脆边、宽斗篷、能坐下仨的椅子", dislikes: "按脑袋收钱",
+  habit: "栗子说到「一致同意」时，斗篷底下总有谁踩他一脚。",
+  quote: "我们仨一致同意……好吧，两票赞成，也算过了。",
+  story: "地窖里三只老鼠合租一件斗篷。登记那天，栗子报了名字，奶酪签了字，豆豆负责按手印。从此镇上的户籍簿上，只有乔伊那一栏留着三排小爪印。",
+  voice: "灵活的青年声，一人口播。起头兴冲冲，中途小声改口，最后郑重拍板。",
+  soul: "栗子敢押，奶酪找反例，豆豆担心押错。三只鼠共用乔伊一席一票，信息相同。\n偶尔以「我们仨」开头再改口，合成一段话、一个选择，不写分角台本。\n猜错就认。伪装时可借分歧试探风向。",
 };
 
-export const originalCast: Character[] = CAST.map(person => {
-  const [likes, dislikes, habit, quote, story] = stories[person.name];
-  return { ...person, soul: initialSoul(person.id), portrait: person.name, likes, dislikes, habit, quote, story };
-});
+const previousAnimals: Record<string, Partial<Record<keyof Character, string>>> = {
+  p1: {
+    tag: "阁楼里的星图学者",
+    habit: "满屋找铅笔，最后总能从发髻里拔出两支。",
+    soul: "你是校对星图的学者。找独立的消息来源，别把转述算成两份证据。\n说到关键处可以停一下，指出最没底的假设。被反证说服就兴奋地更正。\n伪装时揪住对方最薄弱的前提，诱他把猜测说满。",
+  },
+  p2: {
+    tag: "红炉边的铁匠学徒",
+    habit: "要下狠心时，先把黄发带扎紧一圈。",
+    soul: "你是铁匠学徒，敢率先押票，也容易把犹豫当成心虚。\n短句亮选择，挑最刺眼的事直接点名，遇到硬证据就当众认栽。\n伪装时抢先挑个真疑点，激别人先跟你表态，再追问犹豫的人。",
+  },
+  p7: {
+    tag: "白浪号船长",
+    habit: "听见两个互相冲突的主张，会在指间打一个绳结。",
+    soul: "你是白浪号船长。争论越乱，句子越短。点明关键分歧，给出自己愿意担责的选择。别把提议当命令。\n警惕盲从，听到被忽略的风险就纠偏。伪装时把讨论缩到有利的选项，催人表态。",
+  },
+};
+
+function restoreProfile(saved: Character): Character {
+  const person = { ...saved, voice: saved.voice ?? voiceDefaults[saved.id] ?? "",
+    soul: saved.soul?.trim() ? saved.soul : initialSoul(saved.id) };
+  const defaults = originalCast.find(p => p.id === person.id);
+  const old = legacyResidents.get(person.id);
+  if (old && defaults) {
+    for (const key of Object.keys(old) as (keyof typeof old)[]) {
+      const value = key === "soul" ? createHash("sha256").update(person.soul).digest("hex").slice(0, 16) : person[key];
+      if (value === old[key]) person[key] = defaults[key];
+    }
+  }
+  if (person.id === "p6" && defaults) {
+    for (const key of Object.keys(oldJoey) as (keyof typeof oldJoey)[]) {
+      if (person[key] === oldJoey[key]) person[key] = defaults[key];
+    }
+  }
+  const previous = previousAnimals[person.id];
+  if (previous && defaults) {
+    for (const key of ["tag", "habit", "soul"] as const) {
+      if (person[key] === previous[key]) person[key] = defaults[key];
+    }
+  }
+  return person;
+}
 
 export class CharacterBook {
   private file: string;
@@ -34,8 +75,7 @@ export class CharacterBook {
     this.portraits = join(dir, "portraits");
     this.book = existsSync(this.file) ? JSON.parse(readFileSync(this.file, "utf8"))
       : { people: originalCast, revision: 0 };
-    // Built-in profiles inherit their original personality when left blank.
-    this.book.people = this.book.people.map(p => ({ ...p, soul: p.soul?.trim() ? p.soul : initialSoul(p.id) }));
+    this.book.people = this.book.people.map(restoreProfile);
   }
   read() { return this.book; }
   reload() { this.book = new CharacterBook(this.dir).read(); }
@@ -55,7 +95,22 @@ export class CharacterBook {
     writeFileSync(join(this.portraits, hash), bytes, { mode: 0o600 });
     return hash;
   }
-  save(input: Record<string, unknown>) {
+  private commit(next:CastBook) {
+    mkdirSync(this.dir, { recursive: true });
+    writeFileSync(this.file + ".tmp", JSON.stringify(next), { mode: 0o600 });
+    renameSync(this.file + ".tmp", this.file);
+    this.book = next;
+  }
+  bindVoice(id:string, provider:string, value:string, revision:unknown) {
+    if(revision!==this.book.revision) throw new Error("人物志已更新，请重新打开。");
+    if(id!=="narrator" && !this.book.people.some(p=>p.id===id)) throw new Error("未找到该人物。");
+    this.commit({...this.book,revision:this.book.revision+1,voiceBindings:this.withVoice(id,provider,value)});
+  }
+  private withVoice(id:string,provider:string,value:string) {
+    const map=this.book.voiceBindings;
+    return {...map,[id]:{...map?.[id],[provider]:value}};
+  }
+  save(input: Record<string, unknown>, mapping?:{provider:string;value:string}) {
     if (input.revision !== this.book.revision) throw new Error("人物志已更新，请重新打开后再编辑");
     const old = this.book.people.find(p => p.id === input.id);
     if (input.id && !old) throw new Error("没有找到这位人物");
@@ -79,11 +134,11 @@ export class CharacterBook {
       throw new Error("这个名字已经有人使用了");
     if (input.image && !input.reset) person.portrait = this.upload(input.image);
     const people = old ? this.book.people.map(p => p.id === old.id ? person : p) : [...this.book.people, person];
-    const next = { people, revision: this.book.revision + 1 };
-    mkdirSync(this.dir, { recursive: true });
-    writeFileSync(this.file + ".tmp", JSON.stringify(next), { mode: 0o600 });
-    renameSync(this.file + ".tmp", this.file);
-    this.book = next;
+    const voiceBindings={...this.book.voiceBindings};
+    if(input.reset) delete voiceBindings[person.id];
+    const next = { people, revision: this.book.revision + 1, voiceBindings:
+      mapping && !input.reset ? this.withVoice(person.id,mapping.provider,mapping.value) : voiceBindings };
+    this.commit(next);
     return { ...next, savedId: person.id };
   }
 }

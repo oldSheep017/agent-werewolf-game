@@ -41,7 +41,7 @@ export function prepareContext(raw: Packet, windowSize: number | undefined,
   // Only the engine's seat-visible packet is available here. Never query global state.
   const keep = new Set<number>();
   const refs = new Set<number>();
-  for (const match of JSON.stringify([raw.cognition, raw.coordination]).matchAll(/(?:#|"eventId":|"relatedId":)(\d+)/g))
+  for (const match of JSON.stringify([raw.cognition, raw.coordination, raw.goodRead, raw.exchange]).matchAll(/(?:#|"eventId":|"relatedId":)(\d+)/g))
     refs.add(Number(match[1]));
   const focus = new Set([...(raw.mind?.suspects ?? []), ...(raw.mind?.trusted ?? [])].map(x => x.playerId));
   // Cognition already contains the newest declarations, including vote outcomes.
@@ -51,10 +51,14 @@ export function prepareContext(raw: Packet, windowSize: number | undefined,
     claims: claims.map(({quote, ...d}) => d),
   }};
   const mentions = [...focus].map(id => new RegExp("(^|[^0-9])" + Number(id.slice(1)) + "号"));
+  // Always preserve the entire preceding public speech, including late reversals.
+  const lastSpeech = raw.task.type === "speak"
+    ? [...raw.memory].reverse().find(e => e.type === "speech" && e.audience === "public")
+    : undefined;
   const candidates = [];
   for (const e of raw.memory) {
     const source = e.source ?? memorySource(e);
-    if (source === "publicFact" || source === "privateFact") {
+    if (e === lastSpeech || source === "publicFact" || source === "privateFact") {
       keep.add(e.id);
       packet.memory.push(e);
       continue;
@@ -62,13 +66,14 @@ export function prepareContext(raw: Packet, windowSize: number | undefined,
     const related = refs.has(e.id) || focus.has(e.playerId ?? "") ||
       mentions.some(pattern => pattern.test(e.text));
     const recent = e.round === raw.round;
-    const priority = source === "inference" ? 0 : recent ? 4 : refs.has(e.id) ? 3 : related ? 2 : 1;
+    const direct = e.id===raw.exchange?.eventId || e.id===raw.exchange?.relatedId;
+    const priority = direct ? 5 : source === "inference" ? 0 : recent ? 4 : refs.has(e.id) ? 3 : related ? 2 : 1;
     candidates.push({ e, priority, retrieve: related && !recent && source === "statement" });
   }
   // Give each current speaker space before expanding individual speeches.
   const excerpts = new Map<number, Packet["memory"][number]>();
   for (const {e, priority} of candidates) {
-    if (priority !== 4) continue;
+    if (priority < 4) continue;
     const chars = [...e.text];
     excerpts.set(e.id, chars.length <= 80 ? e : {...e,
       text: chars.slice(0,40).join("") + "〔中间省略〕" + chars.slice(-32).join("")});

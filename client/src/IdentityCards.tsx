@@ -1,5 +1,5 @@
 import React from "react";
-import { WOLF_KING_RULE, type Role } from "../../shared/boards";
+import { FOOL_RULE, GUARD_WITCH_RULE, hunterRule, WOLF_KING_RULE, type Role } from "../../shared/boards";
 export const IDENTITY_CARDS: Record<
   Role,
   { name: string; camp: string; summary: string; count: number }
@@ -13,7 +13,7 @@ export const IDENTITY_CARDS: Record<
   witch: {
     name: "女巫",
     camp: "好人阵营",
-    summary: "解药、毒药各一瓶，每夜最多使用一种，仅首夜可以自救。",
+    summary: "解药、毒药各一瓶，每夜最多用一种，也可不用。解药尚在时能看到刀口，仅首夜可以自救。" + GUARD_WITCH_RULE,
     count: 1,
   },
   seer: {
@@ -31,19 +31,19 @@ export const IDENTITY_CARDS: Record<
   guard: {
     name: "守卫",
     camp: "好人阵营",
-    summary: "每夜守护一名存活玩家（可守护自己），不能连续两夜守护同一人，被守护者当夜免于狼人袭击。",
+    summary: "每夜守护一名存活玩家，可以自守，不能连续两夜守同一人。守护能挡狼刀，不能挡毒药。" + GUARD_WITCH_RULE,
     count: 1,
   },
   hunter: {
     name: "猎人",
     camp: "好人阵营",
-    summary: "无主动夜间行动；被放逐或被狼人夜杀时开枪带走一名存活玩家（被女巫毒杀不触发）。",
+    summary: hunterRule(true),
     count: 1,
   },
   fool: {
     name: "白痴",
     camp: "好人阵营",
-    summary: "无主动夜间行动；被放逐时翻牌免于放逐但失去投票权，被夜杀或毒杀时正常死亡。",
+    summary: FOOL_RULE,
     count: 1,
   },
   wolfKing: {

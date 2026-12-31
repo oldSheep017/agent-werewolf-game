@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { History, Memory } from "../../shared/character-history";
 import type { Character } from "../../shared/characters";
 import { api } from "./api";
-import { portraitUrl } from "./portraits";
+import { galleryPortrait } from "./portraits";
 
 export function CharacterHistory({ id, people, journal }: { id: string; people: Character[]; journal: boolean }) {
   const [history, setHistory] = useState<History>();
@@ -56,7 +56,7 @@ export function HistoryPage({ history, people, journal }: { history: History; pe
     <div className="cast-history" tabIndex={0} aria-label="人际关系">
       {history.relationships.map(r => {
         const portrait = byId.get(r.peer)?.portrait;
-        const url = portrait && portraitUrl(portrait);
+        const url = portrait && galleryPortrait(portrait);
         return <details className="cast-tie" key={r.peer}>
           <summary>
             {url ? <img src={url} alt="" /> : <i>{name(r.peer)[0]}</i>}

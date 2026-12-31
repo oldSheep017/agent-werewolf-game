@@ -6,7 +6,7 @@ import { Monologues } from "./Monologues";
 import { AssessmentTimeline } from "./Assessments";
 import { CognitionPanel } from "./Cognition";
 import { IDENTITY_CARDS, RoleCard } from "./IdentityCards";
-import { Emphasized } from "./speech-mark";
+import { Emphasized, type MentionProps } from "./speech-mark";
 import { naturalSeats } from "./viewpoint";
 import type { View } from "./view-types";
 
@@ -17,11 +17,12 @@ type Props = {
   seeking: boolean;
   replay: boolean;
   tasks: Record<string, string>;
+  mentions?: MentionProps;
   renderEvent: (event: View["events"][number]) => ReactNode;
 };
 
 export function PlayerProfile({
-  view: v, player, god, seeking, replay, tasks, renderEvent,
+  view: v, player, god, seeking, replay, tasks, renderEvent, mentions,
 }: Props) {
   const id = useId();
   const [page, setPage] = useState("public");
@@ -78,7 +79,7 @@ export function PlayerProfile({
           {speeches.length ? <ol className="profile-lines">
             {speeches.map(e => <li key={e.id}>
               <small>第 {e.round} 天 · {e.type === "lastWords" ? "遗言" : e.stage === "tie" ? "平票发言" : "发言"}</small>
-              <p><Emphasized text={naturalSeats(e.text)} /></p>
+              <p><Emphasized text={naturalSeats(e.text)} mentions={mentions} /></p>
             </li>)}
           </ol> : <p className="profile-empty">{seeking ? "正在定位回放…" : `${player.name}还没有公开发言。`}</p>}
           {declarations.length > 0 && <CognitionPanel declarations={declarations} />}
@@ -116,6 +117,13 @@ export function PlayerProfile({
             <summary>第 {a.packet.round} 轮 · {tasks[a.kind]} · {a.modelId ?? "演示"}
               {a.error ? (a.response ? " · 判断未采纳" : " · 请求未成功") : ""}
             </summary>
+            {a.timing && <p className="help">
+              耗时 {(a.elapsedMs / 1000).toFixed(2)} 秒 · 上限 {a.timing.timeoutMs / 1000} 秒
+              {a.timing.headersMs != null && " · 响应头 " + a.timing.headersMs + " ms"}
+              {a.timing.firstContentMs != null && " · 首段正文 " + a.timing.firstContentMs + " ms"}
+              {a.timing.lastContentMs != null && " · 末段正文 " + a.timing.lastContentMs + " ms"}
+            </p>}
+            {a.error && <p className="help">{a.error}</p>}
             {a.context && <p className="help">
               {a.context.blocked ? "容量不足，未发送" : a.context.compressed ? "已压缩" : "完整上下文"}{a.context.retry && " · 缩减重试"}
               {" · 预估输入 "}{a.context.original} → {a.context.estimated} tokens

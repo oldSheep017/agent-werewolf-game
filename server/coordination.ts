@@ -1,9 +1,9 @@
+import { validPlan, wolfStrategy, strategyBrief, type Proposal } from "./wolf-plan";
 import type { Packet } from "./engine";
 
 // 只从席位已有的事件重建。续局无须另存计划，也不给好人额外的私聊频道。
-type Context = Pick<Packet, "player" | "task" | "memory" | "teammates" | "roster" | "round" | "cognition">;
+type Context = Pick<Packet, "winRule" | "player" | "task" | "memory" | "teammates" | "roster" | "round" | "cognition" | "turn">;
 type Question = { from: string; to: string; eventId: number; nextSpeech?: number };
-type Proposal = { from: string; eventId: number; attack?: string; hook?: string };
 
 function publicExchange(p: Context) {
   const questions: Question[] = [];
@@ -54,7 +54,7 @@ function singleTarget(parts: string[], pattern: RegExp, allowed: Set<string>) {
 function wolfCouncil(p: Context) {
   const team = new Set([p.player.id, ...(p.teammates ?? []).map(x => x.id)]);
   const alive = new Set(p.roster.filter(x => x.alive).map(x => x.id));
-  const active = [...team].filter(id => alive.has(id));
+  const active = [...alive].filter(id => team.has(id));
   const proposals: Proposal[] = [];
   for (const e of p.memory) {
     if (e.round !== p.round || e.type !== "wolfDiscuss" || !e.playerId || !team.has(e.playerId) ||
@@ -64,7 +64,14 @@ function wolfCouncil(p: Context) {
       .flatMap(s => s.split(/[，,]/u));
     const attack = singleTarget(parts, /^(?:我建议|我们|咱们)?(?:今晚|今夜)?(?:就|一起|统一)?刀(1[0-2]|[1-9])号(?:玩家)?$/u, alive);
     const hook = singleTarget(parts, /^(?:我|明天我)?倒钩查杀(1[0-2]|[1-9])号(?:玩家)?$/u, team);
-    proposals.push({from:e.playerId, eventId:e.id, ...(attack && {attack}),
+    const input=(e.data as {wolfPlan?:unknown} | undefined)?.wolfPlan;
+    // A death at dawn invalidates that target, not the speaker's entire plan.
+    const plan=validPlan(input,new Set(p.roster.map(x=>x.id)),e.playerId) ? input : undefined;
+    const knife=plan?.attack ?? attack;
+    proposals.push({from:e.playerId, eventId:e.id,
+      ...(plan && {duty:plan.duty}),
+      ...(knife && alive.has(knife) && {attack:knife}),
+      ...(plan?.push && alive.has(plan.push) && {push:plan.push}),
       ...(hook && hook !== e.playerId && alive.has(hook) && alive.has(e.playerId) && {hook})});
   }
   // 只标记实际公开过的同一条报验，不把另一个人或上一轮的说法算作计划落地。
@@ -74,7 +81,10 @@ function wolfCouncil(p: Context) {
       r.playerId === plan.from && r.targetId === plan.hook && r.claimed === "wolf");
     return report ? [{from: plan.from, target: plan.hook, eventId: report.eventId}] : [];
   });
-  return {active, proposals, ...(airedHooks.length ? {airedHooks} : {})};
+  const strategy=active.length>1 && active.includes(p.player.id) &&
+    ["wolfDiscuss","wolfVote","speak","vote","wolfBomb"].includes(p.task.type)
+    ? wolfStrategy(p,active,proposals) : undefined;
+  return {active, proposals, ...(strategy && {strategy}), ...(airedHooks.length ? {airedHooks} : {})};
 }
 
 export function coordination(p: Context) {
@@ -100,6 +110,7 @@ export function coordinationBrief(p: Packet) {
     hints.push("blocs 是最近一次已揭晓的首轮放逐同票组，核对各人给出的独立理由，不能由同票推定同阵营。");
   const council = c?.council;
   if (council) {
+    hints.push(strategyBrief(p));
     hints.push("council 仅供自己参考。active 为仍在场的狼队席位，proposals 按 eventId 索引本夜私聊，attack 是提议的夜间目标，hook 是提议倒钩查杀的同伴。提取可能遗漏，回看原话，区分提议、异议和已谈妥的分工。");
     if (council.airedHooks) hints.push("airedHooks 标记本轮提议者已公开报出的同伴查杀，仍需核对其后续发言。");
     if (task.type === "wolfBomb")

@@ -180,7 +180,7 @@
   }
 }
 .cinema .night-ritual { --soft-ink: #c5ccda; }
-.cinema .night-ritual .ritual-mascot { position: static; height: 64px; animation: none; }
+.cinema .night-ritual .ritual-mascot { position: relative; inset: auto; height: 64px; animation: none; }
 .cinema .ritual-title strong, .cinema .ritual-foot > span { color: #ffe7bf; font-size: 15px; }
 .cinema .ritual-foot { padding: 0; border: 0; }
 .night-order { order: 3; margin-left: auto; }

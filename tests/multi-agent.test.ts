@@ -409,7 +409,8 @@ test("wolf requests distinguish public daylight speech from private night discus
   const villager = g.s.players.find(p => p.role === "villager")!;
   g.s.stage = "day";
   const villagerDay = messages(g.packet({kind: "speak", playerId: villager.id}))[0].content;
-  assert.ok(villagerDay.includes("任何身份都可以跳"));
+  assert.ok(villagerDay.includes("只能跳本局配置中的身份"));
+  assert.doesNotMatch(villagerDay, /任何身份都可以跳/);
   assert.ok(villagerDay.includes("暂时不锁票"));
   assert.ok(villagerDay.includes("跳预言家把夜间的刀引开"));
   assert.ok(!villagerDay.includes("一个投票倾向"));

@@ -59,7 +59,7 @@ test("拒绝失效人物、重复人物、未启用模型、无效预设和非�
   seats.pop();
   assert.throws(start, /席位数量/);
   assert.ok(validSetup(JSON.parse(JSON.stringify(fixture()))));
-  for (const bad of [{ calls: 0 }, { rounds: 13 }, { size: 9 }, { seats: [null] }, { mode: "demo" }])
+  for (const bad of [{ winRule: "invalid" }, { calls: 0 }, { rounds: 13 }, { size: 9 }, { seats: [null] }, { mode: "demo" }])
     assert.ok(!validSetup({ ...fixture(), ...bad }));
 });
 
@@ -73,6 +73,12 @@ test("配置中心渲染席位、预设与失效提示，演示隐藏模型选�
   assert.equal(html.match(/号人物"/g)?.length, 12);
   assert.equal(html.match(/号模型"/g)?.length, 12);
   assert.match(html, /保存预设/);
+  assert.equal(html.match(/name="winRule"/g)?.length, 3);
+  assert.match(html, /存活狼人数量达到或超过/);
+  setup.winRule = "edge";
+  assert.match(render(), /村民全部出局，或让神职全部出局/);
+  setup.winRule = "city";
+  assert.match(render(), /让所有好人出局/);
   assert.equal(html.match(/role="combobox"/g)?.length, 27);
   assert.doesNotMatch(html, /<select[ >]/);
   assert.match(html, /aria-disabled="true"[^>]*aria-label="载入预设"/);
