@@ -3,8 +3,9 @@ import type { History, Memory } from "../../shared/character-history";
 import type { Character } from "../../shared/characters";
 import { api } from "./api";
 import { galleryPortrait } from "./portraits";
+import { CharacterRelationshipPreview } from "./ui-v2/CharacterWorkspace";
 
-export function CharacterHistory({ id, people, journal }: { id: string; people: Character[]; journal: boolean }) {
+export function CharacterHistory({ id, people, journal, preview }: { id: string; people: Character[]; journal: boolean; preview?: { onSelect: (id: string) => void; onRead: () => void } }) {
   const [history, setHistory] = useState<History>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -15,7 +16,8 @@ export function CharacterHistory({ id, people, journal }: { id: string; people: 
     return () => { active = false; };
   }, [id]);
   if (!history) return <p role="status">{error || "正在翻阅手札…"}</p>;
-  return <HistoryPage history={history} people={people} journal={journal} />;
+  return preview ? <CharacterRelationshipPreview history={history} people={people} {...preview}/>
+    : <HistoryPage history={history} people={people} journal={journal} />;
 }
 
 export function HistoryPage({ history, people, journal }: { history: History; people: Character[]; journal: boolean }) {

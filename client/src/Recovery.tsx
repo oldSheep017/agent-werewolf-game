@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import type { RecoveryPlan } from "../../shared/recovery";
 import { StageSelect } from "./StageSelect";
 import { api } from "./api";
+import { ArchiveFrame, ArchiveWorkspace, ArchiveLoadMessage, type ArchiveWorkspaceNav, type ArchiveLoadState, type ArchiveNavigationState } from "./ui-v2/ArchiveWorkspace";
 
 const VideoStudio = lazy(() => import("./studio/VideoStudio"));
 
@@ -12,6 +13,7 @@ export type RecordItem = {
   round: number;
   result: string | null;
   frameCount: number;
+  source?: "local" | "oss";
 };
 
 type Props = {
@@ -20,8 +22,14 @@ type Props = {
   god?: boolean;
   direct?: string;
   running?: boolean;
+  studio?: boolean;
   busy: boolean;
-  onReplay: (id: string) => void;
+  moon?: ArchiveWorkspaceNav;
+  loadState?: ArchiveLoadState;
+  memory?: ArchiveNavigationState;
+  onRemember?: (state:ArchiveNavigationState)=>void;
+  onRetry?: () => void;
+  onReplay: (id: string, cursor?: number) => void;
   onResume: (plan: RecoveryPlan, changes: Record<string, string>) => Promise<void>;
   onConfig: () => void;
 };
@@ -29,24 +37,35 @@ type Props = {
 export function ArchivePanel(props: Props) {
   const [movie, setMovie] = useState<string>();
   const [selected, select] = useState(props.direct);
+  if (props.moon && !props.studio && !props.direct) return <ArchiveFrame nav={props.moon} busy={props.busy || !!movie}>
+    <div className="moon-archive-catalogue" hidden={!!selected}>
+      <ArchiveWorkspace records={props.records} results={props.results} busy={props.busy || !!movie} running={props.running}
+        active={props.moon.active && !selected && !movie} loadState={props.loadState} onRetry={props.onRetry} memory={props.memory} onRemember={props.onRemember} onReplay={props.onReplay} onVideo={setMovie} onResume={select} onReturn={props.moon.onReturn}/>
+    </div>
+    {selected && <div className="moon-archive-recovery"><Recovery key={selected} {...props} id={selected} back={() => select(undefined)}/></div>}
+    {movie && <Suspense fallback={<p className="moon-archive-studio-loading" role="status">正在打开制作室…</p>}>
+      <VideoStudio id={movie} close={() => setMovie(undefined)}/>
+    </Suspense>}
+  </ArchiveFrame>;
   if (selected) return <Recovery key={selected} {...props} id={selected} back={() => select(undefined)} />;
   return <section className="archive-panel">
-    <h2>本机档案</h2>
+    <h2>{props.studio ? "制作室" : "本机档案"}</h2>
     {movie && <Suspense fallback={<p role="status">正在打开制作室…</p>}>
       <VideoStudio id={movie} close={() => setMovie(undefined)} />
     </Suspense>}
-    <p>回放只读。未完结的对局可以从最后保存的位置续局，确认后仍保持暂停。</p>
-    {!props.records.length && <p>还没有存档。开始一局后即可在这里制作视频。</p>}
+    <p>{props.studio ? "选择已有对局的公开记录，进入视频制作室。" : "回放只读。未完结的对局可以从最后保存的位置续局，确认后仍保持暂停。"}</p>
+    {props.loadState && props.loadState !== "ready" && <ArchiveLoadMessage state={props.loadState} onRetry={props.onRetry}/>}
+    {(!props.loadState || props.loadState === "ready") && !props.records.length && <p>还没有存档。开始一局后即可在这里制作视频。</p>}
     {props.running && <p>暂停现场后即可制作视频。</p>}
-    {props.records.map(r => <article key={r.id}>
+    {(!props.loadState || props.loadState === "ready") && props.records.map(r => <article key={r.id}>
       <div>
         <b>{new Date(r.createdAt).toLocaleString("zh-CN", { hour12: false })}</b>
         <small>{r.mode === "demo" ? "演示局" : "模型局"} · 第 {r.round} 轮 · {r.frameCount} 帧 · {r.result ? props.results[r.result] : "未完结"}</small>
       </div>
       <button disabled={props.busy || r.frameCount < 2 || props.running} title={props.running ? "请先暂停现场" : r.frameCount < 2 ? "开始对局后即可制作" : "从公开记录制作视频"}
         onClick={() => setMovie(r.id)}>制作视频</button>
-      <button disabled={props.busy} onClick={() => props.onReplay(r.id)}>回放</button>
-      {!r.result && <button className="resume-primary" disabled={props.busy} onClick={() => select(r.id)}>续局</button>}
+      {!props.studio && <button disabled={props.busy} onClick={() => props.onReplay(r.id)}>回放</button>}
+      {!props.studio && !r.result && <button className="resume-primary" disabled={props.busy} onClick={() => select(r.id)}>续局</button>}
     </article>)}
   </section>;
 }

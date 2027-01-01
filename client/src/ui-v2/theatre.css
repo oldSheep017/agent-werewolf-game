@@ -1,0 +1,303 @@
+/* Theatre UI 2.0 for day and night. These selectors never recolour voting, settlement,
+   legacy URL or immersive presentation. All game controls remain mounted. */
+.app.cinema.moon-v2-theatre[data-scene] {
+  --ink: var(--moon-ink); --soft-ink: var(--moon-muted); --paper: var(--moon-surface);
+  --room: var(--moon-inset); --edge: var(--moon-edge); --accent: var(--moon-focus);
+  --key-face: var(--moon-surface); --key-text: var(--moon-ink); --key-icon: var(--moon-ink);
+  --key-line: var(--moon-edge); --key-base: var(--moon-edge); --key-shine: transparent;
+  --key-tray: var(--moon-inset); --key-active: var(--moon-action); --key-active-ink: var(--moon-onAction);
+  --key-active-line: var(--moon-action); --key-active-base: var(--moon-edge); --key-focus: var(--moon-focus);
+  --moon-reading-size: clamp(17px,1.4vw,23px);
+  background: var(--moon-ground); color: var(--moon-ink); font-family: var(--moon-font-body);
+  min-height: var(--moon-viewport-height,100dvh); padding: 0; gap: 0; display: flex; flex-direction: column;
+}
+html[data-reading=small] .moon-v2-theatre { --moon-reading-size: 16px; }
+html[data-reading=large] .moon-v2-theatre { --moon-reading-size: clamp(21px,1.6vw,27px); }
+.app.cinema.moon-v2-theatre .film-header { order: 0; flex: none; display: flex; flex-wrap: wrap;
+  align-items: center; gap: 16px; min-height: 60px; padding: 7px clamp(14px,2.3vw,36px);
+  border-bottom: 1px solid var(--moon-edge); background: var(--moon-ground); }
+.moon-v2-theatre .film-header h1 { flex: none; }
+.app.cinema.moon-v2-theatre .film-header h2 { flex: 1; text-align: left; font: 600 clamp(17px,1.8vw,26px)/1.3 var(--moon-font-display); letter-spacing: 0; min-width: max-content; }
+.moon-v2-theatre .film-header h2 .phase-swap { display: inline-block; }
+.app.cinema.moon-v2-theatre .film-header .back-to-lobby { display: flex; gap: 9px; flex-direction: row; align-items:center; min-height: 38px; color: var(--moon-ink); border: 0; padding: 0; box-shadow:none; background: transparent; }
+.moon-v2-theatre .back-to-lobby .theatre-wordmark { width: clamp(104px,12vw,190px); height: auto; max-height: 46px; object-fit: contain; }
+.moon-v2-theatre .back-to-lobby small { font-size: 11px; color: var(--moon-muted); white-space: nowrap; }
+.app.cinema.moon-v2-theatre .film-actions { margin-left: auto; width: auto; flex-wrap: nowrap; gap: 11px; color:var(--moon-ink); font-weight: 500; }
+.app.cinema.moon-v2-theatre .film-actions .stage-select.MuiInputBase-root { width: 129px; height: 34px; background: var(--moon-surface); color: var(--moon-ink); border-color: var(--moon-edge); }
+.app.cinema.moon-v2-theatre .film-actions .stage-select .MuiSelect-icon { color: var(--moon-muted); }
+.app.cinema.moon-v2-theatre .film-actions .film-options { border:0; box-shadow:none; color:var(--moon-ink); background:none; }
+.app.cinema.moon-v2-theatre #theatre-tools { color: var(--moon-ink); background: var(--moon-surface); border-color: var(--moon-edge); }
+
+.app.cinema.moon-v2-theatre > .theatre-layout { order: 1; flex: 1 1 auto; display: grid;
+  grid-template-columns: minmax(0, 56fr) minmax(365px, 44fr); min-height: 0;
+  padding: 0 clamp(14px,2.1vw,32px); gap: clamp(12px,2vw,25px); align-items: stretch; }
+.app.cinema.moon-v2-theatre > .theatre-layout.log-collapsed { grid-template-columns: minmax(0,1fr); }
+.app.cinema.moon-v2-theatre .theatre-layout .stage-panel { min-width: 0; display: flex; flex-direction: column; gap: 0; min-height: 0; position: relative; }
+.app.cinema.moon-v2-theatre .stage-panel .arena[data-seats] {
+  flex: 1 1 auto; height: auto; min-height: 205px; width: 100%; max-width:none;
+  aspect-ratio: 2/1; margin: 0; overflow: hidden; border-radius: 0 0 8px 8px;
+  isolation:isolate; container-type:size; }
+.app.cinema.moon-v2-theatre .stage-panel .arena[data-seats]::before { background-size:cover; background-position:center 50%; }
+.app.cinema.moon-v2-theatre .stage-panel .arena[data-seats]::after { box-shadow:none; background:none; }
+.app.cinema.moon-v2-theatre .stage-panel .arena .scene-art { object-fit:cover; }
+.app.cinema.moon-v2-theatre .camera-shot { background: none; }
+.app.cinema.moon-v2-theatre .camera-shot::before { background: var(--backdrop) center 38%/cover; filter:brightness(var(--art-light,1)); inset:0; }
+.app.cinema.moon-v2-theatre .camera-shot::after { background:linear-gradient(transparent 82%,#24160d40); box-shadow:none; }
+.app.cinema.moon-v2-theatre .camera-shot .lens-art { inset: 0 0 -3%; }
+.app.cinema.moon-v2-theatre .camera-shot.shot-duet .lens-art { inset: 0 -12% -3%; }
+.app.cinema.moon-v2-theatre .camera-shot.shot-duet .lens+.lens { background:none; box-shadow:none; }
+.app.cinema.moon-v2-theatre .camera-shot .lens-label { bottom: 5%; padding: 5px 15px; max-width:96%; border:1px solid #f8e7bcad; border-radius:100px; background:#152e2cdd; color:#fff6e1; font:600 clamp(13px,2.6cqh,21px)/1.4 var(--moon-font-display); letter-spacing:0; }
+.app.cinema.moon-v2-theatre .camera-shot .lens.is-talking .lens-label { background:#683337e8; color:#fff4e7; }
+.app.cinema.moon-v2-theatre .camera-shot .lens-label small { font-size:.78em; }
+.app.cinema.moon-v2-theatre .arena[data-seats] .player { --face:clamp(36px,min(10.2cqw,17cqh),102px); }
+.app.cinema.moon-v2-theatre .arena[data-seats="12"] .player { --face:clamp(31px,min(8.4cqw,15.6cqh),85px); }
+.app.cinema.moon-v2-theatre .arena[data-seats="9"] .player { --face:clamp(34px,min(9.3cqw,16.5cqh),92px); }
+.app.cinema.moon-v2-theatre .stage-panel .replay-banner { top: 7px; z-index: 45; }
+.app.cinema.moon-v2-theatre > .theatre-layout.log-collapsed .arena[data-seats] { min-height: 245px; aspect-ratio: 2.5/1; }
+.app.cinema.moon-v2-theatre .stage-panel :is(.speech-caption,.scene-caption) { color:var(--moon-ink); background:var(--moon-surface); min-height: 106px; }
+.app.cinema.moon-v2-theatre .stage-panel .speech-caption p { max-height: 7em; }
+
+.moon-cast-rail { flex: none; display: grid; min-width: 0; grid-template-columns: repeat(var(--rail-columns),minmax(0,1fr)); grid-auto-rows: minmax(0,1fr);
+  padding: 5px 0 9px; gap: 0; background: var(--moon-ground); }
+.moon-cast-rail[data-count="9"] { grid-template-columns: repeat(10,minmax(0,1fr)); }
+.moon-cast-rail[data-count="9"]>.moon-cast-seat { grid-column: span 2; }
+.moon-cast-rail[data-count="9"]>.moon-cast-seat:nth-child(6) { grid-column: 2/span 2; }
+.moon-cast-seat { position: relative; min-width: 0; border:0; border-right:1px solid color-mix(in srgb,var(--moon-edge),transparent 40%);
+  border-bottom:1px solid color-mix(in srgb,var(--moon-edge),transparent 30%);
+  border-radius:0; background:transparent; color:var(--moon-ink); padding:3px 5px 7px;
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:0;
+  font-family:var(--moon-font-display); cursor:pointer; overflow:hidden; }
+.moon-cast-seat:hover { background: color-mix(in srgb,var(--moon-surface),transparent 20%); }
+.moon-cast-seat:focus-visible { outline:2px solid var(--moon-focus); outline-offset:-3px; z-index:2; }
+.moon-cast-seat::after { content:""; position:absolute; bottom:1px; left:9%; right:9%; height:3px; border-radius:2px; pointer-events:none; }
+.moon-cast-seat[data-speaker=true]::after { background:var(--moon-wolf); }
+.moon-cast-seat[data-speaker=true] .moon-cast-name { color:var(--moon-wolf); }
+.moon-cast-seat[data-active=true]:not([data-speaker=true])::after { background:var(--moon-action); }
+.moon-cast-seat[data-named=true] .moon-cast-name { color:var(--moon-accent); }
+.moon-cast-figure { height:clamp(64px,calc(10.9 * var(--moon-dvh,1dvh)),113px); width:100%; display:grid; place-items:end center; position:relative; }
+.moon-cast-rail[data-count="6"] .moon-cast-figure { height:clamp(76px,calc(15 * var(--moon-dvh,1dvh)),145px); }
+.moon-cast-bust { width:100%; height:100%; display:block; object-fit:contain; object-position:center bottom; }
+.moon-cast-seat[data-alive=false] .moon-cast-bust { filter:grayscale(1) opacity(.78); }
+.moon-cast-seat .moon-cast-figure .portrait { width:min(76%,80px); height:auto; aspect-ratio:1; margin:auto; }
+.moon-cast-seat .moon-cast-role { width:clamp(16px,2vw,29px); height:auto; aspect-ratio:2/3; object-fit:cover; position:absolute; left:0; bottom:2px; border:1px solid var(--moon-edge); border-radius:3px; }
+.moon-cast-badge,.moon-cast-out { position:absolute; right:1px; bottom:1px; font:600 11px/1.3 var(--moon-font-body); border-radius:4px; padding:2px 4px; color:#4a310d; background:#f8d48c; }
+.moon-cast-out { color:#fff8ed; background:#4b514f; }
+.moon-cast-badge:has(+.moon-cast-out) { bottom:20px; }
+.moon-cast-name { font:600 clamp(13px,1.25vw,18px)/1.4 var(--moon-font-display); text-align:center; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; min-height:1.4em; }
+.moon-cast-name b { font-weight:650; font-variant-numeric:tabular-nums; }
+.moon-cast-action { font:500 10px/1.2 var(--moon-font-body); color:var(--moon-muted); white-space:nowrap; position:absolute; top:2px; left:2px; background:var(--moon-surface); border-radius:3px; padding:1px 3px; }
+.moon-cast-seat[data-speaker=true] .moon-cast-action { background:var(--moon-wolf); color:var(--moon-ground); }
+.moon-v2-theatre.is-night .moon-cast-seat[data-speaker=true] .moon-cast-action { color:var(--moon-ground); }
+
+.app.cinema.moon-v2-theatre .theatre-layout .chronicle { display:flex; flex-direction:column; contain:none; height:auto; min-height:0; min-width:0;
+  margin:0; padding:0 0 0 clamp(10px,1.1vw,17px); align-self:stretch; border-radius:0; border:none; border-left:1px solid var(--moon-edge);
+  background:var(--moon-ground); color:var(--moon-ink);
+  --ink:var(--moon-ink);--soft-ink:var(--moon-muted);--room:var(--moon-inset);--paper:var(--moon-surface);--accent:var(--moon-focus);--edge:var(--moon-edge);
+}
+.app.cinema.moon-v2-theatre .theatre-layout.log-collapsed .chronicle { display:none; }
+.app.cinema.moon-v2-theatre .chronicle-heading { flex:none; min-height:36px; padding:6px 0 3px; gap:9px; align-items:center; }
+.app.cinema.moon-v2-theatre .chronicle-heading h2 { font:600 15px/1.4 var(--moon-font-display); color:var(--moon-muted); }
+.app.cinema.moon-v2-theatre .chronicle-heading button.log-toggle { margin-left:auto; background:transparent; color:var(--moon-muted); border:0; box-shadow:none; min-height:28px; padding:0 6px; }
+.app.cinema.moon-v2-theatre .chronicle-tabs { flex:none; min-height:43px; border-bottom:1px solid var(--moon-edge); padding:0; }
+.app.cinema.moon-v2-theatre .chronicle-tabs .MuiTab-root { min-height:40px; min-width:0; padding:8px 14px;
+  color:var(--moon-muted); font:600 clamp(13px,1.2vw,18px)/1.4 var(--moon-font-display); letter-spacing:0; text-transform:none; }
+.app.cinema.moon-v2-theatre .chronicle-tabs .MuiTab-root.Mui-selected { background:var(--moon-action); color:var(--moon-onAction); border-radius:9px 9px 0 0; }
+.app.cinema.moon-v2-theatre .chronicle-tabs .MuiTabs-indicator { background:var(--moon-wolf); height:3px; }
+.app.cinema.moon-v2-theatre .chronicle-tabs .MuiTabScrollButton-root { width:26px; color:var(--moon-ink); }
+.app.cinema.moon-v2-theatre .log-scroll { flex:1 1 auto; min-height:0; max-height:none; padding:10px 6px 10px 0; overflow:auto; }
+.app.cinema.moon-v2-theatre .chronicle .referee { flex:none; padding:7px 10px 9px; border:0; border-top:1px solid var(--moon-edge); background:transparent; color:var(--moon-muted); margin:0; font-size:12px; }
+.app.cinema.moon-v2-theatre .chronicle .referee p { margin:1px 0; font-size:11px; line-height:1.45; }
+.moon-day-reader { display:flex; flex:1 1 0; min-height:0; min-width:0; flex-direction:column; }
+.moon-reader-speaker { display:flex; align-items:center; gap:12px; flex:none; padding:14px 3px 10px; }
+.moon-reader-portrait { flex:none; display:grid; gap:0; place-items:center; width:clamp(42px,4.2vw,61px); aspect-ratio:1; border-radius:50%; border:1px solid var(--moon-edge); padding:0; overflow:hidden; cursor:pointer; background:var(--moon-inset); }
+.moon-reader-portrait .portrait,.moon-reader-portrait .cast-avatar,.moon-reader-portrait .agent-avatar { width:100%; height:100%; }
+.moon-reader-name { min-width:0; flex:1; display:flex; flex-direction:column; gap:3px; }
+.moon-reader-name strong { color:var(--moon-wolf); font:600 clamp(21px,2.05vw,31px)/1.2 var(--moon-font-display); }
+.moon-reader-name small { color:var(--moon-muted); font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.moon-reader-state { flex:none; display:flex; align-items:center; gap:6px; font-size:clamp(12px,1.1vw,15px); color:var(--moon-muted); font-weight:600; }
+.moon-reader-state i { width:9px; height:9px; border-radius:50%; background:var(--moon-muted); }
+.moon-reader-state[data-live=true] { color:var(--moon-wolf); }
+.moon-reader-state[data-live=true] i { background:var(--moon-wolf); }
+.moon-reader-scroll { flex:1 1 0; min-height:0; min-width:0; overflow:auto; padding:2px 12px 20px 1px; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--moon-edge) transparent; }
+.moon-reader-scroll:focus-visible { outline:2px solid var(--moon-focus); outline-offset:-2px; }
+.moon-reader-text { font-size:var(--moon-reading-size); font-weight:450; font-family:var(--moon-font-body); line-height:1.82; color:var(--moon-ink); white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; user-select:text; }
+.moon-reader-text .speech-em { color:var(--moon-focus); font-weight:650; }
+.moon-reader-text .seat-mention { font:inherit; font-weight:650; display:inline; padding:0; margin:0; border:0; box-shadow:none; background:transparent; color:var(--moon-focus); vertical-align:baseline; white-space:normal; cursor:pointer; }
+.moon-reader-text .seat-mention-face { display:none; }
+.moon-reader-text .seat-mention-text { color:inherit; }
+.moon-reader-text .seat-mention:hover { text-decoration:underline; text-underline-offset:3px; }
+.moon-reader-text .stream-caret { background:var(--moon-wolf); }
+.moon-reader-scroll .inner-quote { margin-top:20px; color:var(--moon-private); background:color-mix(in srgb,var(--moon-private) 8%,var(--moon-surface)); padding:12px; border-radius:8px; font-size:calc(var(--moon-reading-size) * .85); white-space:pre-wrap; }
+.moon-reader-scroll .thinking-line { font-size:var(--moon-reading-size); color:var(--moon-muted); line-height:1.8; }
+.moon-reader-footer { flex:none; display:flex; align-items:center; justify-content:flex-end; gap:10px; min-height:42px; border-top:1px solid var(--moon-edge); padding:5px 0; }
+.moon-follow-toggle,.moon-reader-resume { display:inline-flex; align-items:center; gap:9px; background:transparent; border:0; padding:5px; color:var(--moon-ink); cursor:pointer; font:600 13px/1.4 var(--moon-font-body); }
+.moon-follow-toggle>span { position:relative; display:block; width:38px; height:21px; border-radius:20px; border:1px solid var(--moon-edge); background:var(--moon-inset); }
+.moon-follow-toggle>span>i { position:absolute; left:3px; top:3px; width:13px; height:13px; background:var(--moon-muted); border-radius:50%; }
+.moon-follow-toggle[aria-checked=true]>span { background:var(--moon-action); border-color:var(--moon-action); }
+.moon-follow-toggle[aria-checked=true]>span>i { left:20px; background:var(--moon-onAction); }
+.moon-reader-resume { color:var(--moon-focus); margin-right:auto; font-size:12px; }
+.moon-reader-empty { flex:1; min-height:180px; display:grid; align-content:center; justify-items:center; gap:13px; padding:25px; text-align:center; color:var(--moon-muted); }
+.moon-reader-empty strong { font:600 24px/1.3 var(--moon-font-display); color:var(--moon-ink); }
+.moon-reader-empty p { margin:0; }
+.app.cinema.moon-v2-theatre > .timeline { order:2; flex:none; background:var(--moon-ground); margin:0; padding:0 clamp(14px,2.1vw,32px); border:0; }
+.app.cinema.moon-v2-theatre .chapter-rail { padding:3px 0 5px; gap:6px; }
+.app.cinema.moon-v2-theatre .chapter-rail button { border:1px solid var(--moon-edge); background:var(--moon-surface); color:var(--moon-muted); box-shadow:none; height:25px; font-size:11px; }
+.app.cinema.moon-v2-theatre .chapter-rail button.is-current { background:var(--moon-action); color:var(--moon-onAction); }
+.app.cinema.moon-v2-theatre[data-scene]>.control-bar { order:3; flex:none; padding:9px clamp(14px,2.1vw,32px); gap:9px; position:relative; z-index:31;
+  background:#173F39; color:#FFFAEF; --ink:#FFFAEF; --soft-ink:#C9D8D2; --edge:#FFFFFF45; --room:#294F49;
+  --key-face:#24534B; --key-text:#FFFAEF; --key-icon:#FFFAEF; --key-line:#FFFFFF6B; --key-base:transparent;
+  --key-active:#F6E9CE; --key-active-ink:#153D37; --key-tray:#315951; --key-focus:#F7DAA6; }
+.app.cinema.moon-v2-theatre.is-night[data-scene]>.control-bar { background:#16292D; }
+.app.cinema.moon-v2-theatre .control-bar .playback-controls { overflow:visible; min-width:0; flex-wrap:wrap; gap:7px; padding:0; }
+.app.cinema.moon-v2-theatre .control-bar .playback-controls button,.app.cinema.moon-v2-theatre .control-bar .timeline-scrub button { border:1px solid var(--key-line); background:transparent; color:var(--key-text); box-shadow:none; height:34px; font:600 12px/1.3 var(--moon-font-body); }
+.app.cinema.moon-v2-theatre .control-bar .playback-controls button.play-action:not(:disabled) { background:var(--key-active); color:var(--key-active-ink); }
+.app.cinema.moon-v2-theatre .control-bar .playback-controls button.play-action:not(:disabled) svg { color:var(--key-active-ink); }
+.app.cinema.moon-v2-theatre .control-bar .timeline-scrub .MuiSlider-root { color:#F5DFB7; }
+.app.cinema.moon-v2-theatre .timeline-scrub .MuiSlider-thumb::before { background:#F6E9CE; border:0; border-radius:50%; transform:none; box-shadow:0 1px 4px #0004; }
+.app.cinema.moon-v2-theatre .timeline-scrub .MuiSlider-rail { background:#FFFFFF48; border:0; }
+.moon-camera-host { flex:none; position:relative; }
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-tools { position:relative; inset:auto; box-shadow:none; background:transparent; border:1px solid var(--key-line); padding:0; border-radius:7px; }
+.app.cinema.moon-v2-theatre .moon-camera-host .moon-camera-trigger { padding:7px 9px; color:var(--key-text); font-size:12px; min-height:32px; }
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices { inset:auto auto 100% 0; margin-bottom:8px; width:min(285px,80vw); padding:7px; z-index:50; background:var(--moon-surface); color:var(--moon-ink); border:1px solid var(--moon-edge); box-shadow:0 4px 20px #0003; }
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices button { color:var(--moon-ink); background:var(--moon-inset); border:0; white-space:nowrap; }
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices button[aria-pressed=true] { background:var(--moon-action); color:var(--moon-onAction); }
+.app.cinema.moon-v2-theatre .page-footer { order:4; flex:none; margin:0; padding:3px clamp(14px,2.1vw,32px); color:var(--moon-muted); font-size:10px; }
+:where(html[data-moon-viewport~="w-min-1001"][data-moon-viewport~="h-min-680"]) {
+  .app.cinema.moon-v2-theatre[data-scene] { height:var(--moon-viewport-height,100dvh); min-height:0; }
+  .app.cinema.moon-v2-theatre > .theatre-layout { flex:1 1 0; }
+  .app.cinema.moon-v2-theatre .stage-panel .arena[data-seats] { aspect-ratio:auto; }
+  .app.cinema.moon-v2-theatre > .theatre-layout.log-collapsed .stage-panel .arena { aspect-ratio:auto; }
+}
+:where(html[data-moon-viewport~="w-max-1000"]) {
+  .app.cinema.moon-v2-theatre > .theatre-layout { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .app.cinema.moon-v2-theatre .stage-panel .arena[data-seats] { flex:none; aspect-ratio:1.9; height:auto; min-height:205px; }
+  .app.cinema.moon-v2-theatre .theatre-layout .chronicle { height:clamp(430px,calc(73 * var(--moon-dvh,1dvh)),700px); border-left:0; border-top:1px solid var(--moon-edge); padding:7px 0 0; }
+  .moon-cast-figure { height:clamp(68px,13vw,112px); }
+  .app.cinema.moon-v2-theatre .film-actions { gap:7px; }
+  .app.cinema.moon-v2-theatre .film-header h2 { min-width:0; }
+}
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .app.cinema.moon-v2-theatre .film-header { gap:5px 10px; padding:7px 12px; }
+  .app.cinema.moon-v2-theatre .film-header .back-to-lobby small { display:none; }
+  .app.cinema.moon-v2-theatre .film-header h2 { text-align:right; }
+  .app.cinema.moon-v2-theatre .film-actions { margin-left:0; width:100%; justify-content:space-between; }
+  .app.cinema.moon-v2-theatre .film-actions .stage-select.MuiInputBase-root { width:114px; }
+  .app.cinema.moon-v2-theatre > .theatre-layout { padding:0 9px; }
+  .app.cinema.moon-v2-theatre .stage-panel .arena[data-seats] { aspect-ratio:1.55; min-height:220px; }
+  .app.cinema.moon-v2-theatre .stage-panel .arena[data-seats]::before { background-size:cover; }
+  .moon-cast-rail[data-count="6"],.moon-cast-rail[data-count="9"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .moon-cast-rail[data-count="12"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .moon-cast-rail[data-count="9"]>.moon-cast-seat,.moon-cast-rail[data-count="9"]>.moon-cast-seat:nth-child(6) { grid-column:auto; }
+  .moon-cast-rail[data-count="6"] .moon-cast-figure,.moon-cast-figure { height:clamp(57px,16vw,85px); }
+  .moon-cast-seat { padding-inline:3px; }
+  .moon-cast-name { font-size:13px; }
+  .moon-cast-action { font-size:9px; }
+  .moon-cast-role { width:18px!important; }
+  .moon-cast-out,.moon-cast-badge { font-size:9px; }
+  .app.cinema.moon-v2-theatre .chronicle { min-height:420px; }
+  .moon-reader-speaker { padding:9px 3px; }
+  .moon-reader-text { font-size:max(var(--moon-reading-size),16px); line-height:1.8; }
+  .app.cinema.moon-v2-theatre[data-scene]>.control-bar { gap:9px; padding:8px 10px; }
+  .app.cinema.moon-v2-theatre .timeline-scrub { flex-basis:100%; }
+  .app.cinema.moon-v2-theatre .page-footer { flex-wrap:wrap; }
+}
+:where(html[data-moon-viewport~="w-min-1001"][data-moon-viewport~="h-max-679"]) {
+  .app.cinema.moon-v2-theatre .theatre-layout { min-height:510px; }
+  .app.cinema.moon-v2-theatre .stage-panel .arena { aspect-ratio:auto; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .moon-v2-theatre .camera-shot,.moon-v2-theatre .cast-bust { animation:none!important; }
+}
+.app.cinema.moon-v2-theatre .control-bar .playback-controls { width:auto; flex:0 1 auto; }
+.moon-control-speed { width:76px; flex:none; }
+.app.cinema.moon-v2-theatre .moon-control-speed .stage-select.MuiInputBase-root { height:34px; background:transparent; border-color:var(--key-line); color:var(--key-text); border-radius:7px; }
+.app.cinema.moon-v2-theatre .moon-control-speed .stage-select .MuiSelect-icon { color:var(--key-text); }
+html[data-motion=full] .moon-v2-theatre .moon-camera-host .camera-choices { --menu-offset:10px; transform-origin:bottom left; }
+
+/* Night: the stage, identity register, and private reading pane are distinct
+   surfaces, not translucent panels placed over the artwork. */
+.app.cinema.moon-night-theatre.is-night[data-scene]>.control-bar {
+  background:#131e30; --key-face:#263247; --key-tray:#263247; --key-active:#e4d4ed;
+  --key-active-ink:#252032; --key-text:#faf3e7; --key-icon:#faf3e7;
+}
+.app.cinema.moon-night-theatre .stage-panel .arena[data-seats] {
+  border:1px solid var(--moon-edge); border-top:0;
+  background-color:#101a2c; min-height:218px;
+}
+.app.cinema.moon-night-theatre .camera-shot::before { background-position:center 48%; filter:brightness(.74); }
+.app.cinema.moon-night-theatre .camera-shot::after { background:linear-gradient(180deg,#050b1a37,transparent 25%,transparent 67%,#09102079); box-shadow:inset 0 0 55px #0b12243b; }
+.app.cinema.moon-night-theatre .camera-shot:is(.shot-night-action,.shot-night-group) { padding:0 3%; }
+.app.cinema.moon-night-theatre .shot-night-group .lens { overflow:visible; }
+.app.cinema.moon-night-theatre .shot-night-group .lens-art { inset:10% -19% -4%; filter:drop-shadow(2px 3px 4px #080e1b66); }
+.app.cinema.moon-night-theatre .shot-night-group[data-count="4"] .lens-art { inset:15% -25% -2%; }
+.app.cinema.moon-night-theatre .camera-shot .lens-label { display:flex; flex-direction:column; align-items:center; gap:2px; bottom:6%; border:1px solid #8d9eb36b; border-radius:5px; background:#172439ed; color:#f4eddf; font-size:clamp(13px,2.3cqh,20px); line-height:1.3; padding:5px 10px; }
+.app.cinema.moon-night-theatre .camera-shot .lens-label small { margin:0; color:#c4cbd9; font-size:11px; }
+.app.cinema.moon-night-theatre .camera-shot .lens.is-talking .lens-label { background:#713440ed; border-color:#dba1a9; }
+.app.cinema.moon-night-theatre .camera-shot .lens.is-talking .lens-label small { color:#ffe1e1; }
+.moon-night-scene-label { position:absolute; z-index:5; left:12px; top:13px; display:flex; align-items:center; gap:8px; padding:6px 10px; border:1px solid #8d9eb35c; background:#111d30de; color:#f7edde; border-radius:5px; font:600 13px/1.35 var(--moon-font-body); pointer-events:none; }
+.moon-night-scene-label small { color:#d8c8f4; font-size:11px; padding-left:8px; border-left:1px solid #7d7293; }
+.moon-night-theatre .moon-cast-rail { gap:3px; padding:7px 0 5px; }
+.moon-night-theatre .moon-cast-seat { background:color-mix(in srgb,var(--moon-surface),transparent 38%); border:1px solid var(--moon-edge); border-radius:4px; padding:3px 3px 5px; }
+.moon-night-theatre .moon-cast-seat:hover { background:var(--moon-surface); }
+.moon-night-theatre .moon-cast-seat[data-speaker=true] { border-color:var(--moon-wolf); }
+.moon-night-theatre .moon-cast-seat[data-active=true]:not([data-speaker=true]) { border-color:var(--moon-private); }
+.moon-night-theatre .moon-cast-figure { height:clamp(62px,calc(10.2 * var(--moon-dvh,1dvh)),108px); }
+.moon-night-theatre .moon-cast-rail[data-count="6"] .moon-cast-figure { height:clamp(78px,calc(14 * var(--moon-dvh,1dvh)),144px); }
+.moon-night-theatre .moon-cast-figure:has(.moon-night-role-card) { display:grid; grid-template-columns:minmax(0,1fr) minmax(30px,39%); gap:1px; align-items:end; }
+.moon-night-theatre .moon-cast-figure:has(.moon-night-role-card) .moon-cast-bust { min-width:0; }
+.moon-night-role-card { --role-line:#bca677; min-width:0; display:flex; flex-direction:column; gap:2px; align-self:end; width:100%; border:1px solid var(--role-line); border-radius:3px; overflow:hidden; background:#1a2331; color:#f6e9c9; }
+.moon-night-role-card[data-role="wolf"],.moon-night-role-card[data-role="wolfKing"] { --role-line:#bd7282; color:#f5bac0; }
+.moon-night-role-card[data-role="seer"] { --role-line:#85a9d8; color:#bad7ff; }
+.moon-night-role-card[data-role="witch"] { --role-line:#ab8dc6; color:#e1cbf7; }
+.moon-night-role-card[data-role="guard"],.moon-night-role-card[data-role="hunter"] { --role-line:#8ba894; color:#d2e9d8; }
+.moon-night-role-card img { width:100%; aspect-ratio:2/3; object-fit:cover; display:block; min-height:0; max-height:calc(clamp(62px,calc(10.2 * var(--moon-dvh,1dvh)),108px) - 18px); }
+.moon-night-role-card strong { text-align:center; white-space:nowrap; font:600 clamp(9px,.72vw,12px)/1.4 var(--moon-font-body); padding:1px 0 2px; letter-spacing:0; }
+.moon-night-theatre .moon-cast-seat[data-alive=false] .moon-night-role-card { filter:saturate(.35); }
+.moon-night-theatre .moon-cast-out { right:auto; left:1px; bottom:1px; background:#343c4bea; border:1px solid #929aa6; }
+.moon-night-theatre .moon-cast-name { font-size:clamp(12px,1.1vw,16px); }
+.moon-night-seat-status { min-height:15px; display:flex; align-items:center; justify-content:center; }
+.moon-night-badge { font:600 10px/1.3 var(--moon-font-body); color:#e4c17b; white-space:nowrap; }
+.moon-night-theatre.is-day .moon-night-badge { color:#946b24; }
+.moon-night-theatre .moon-cast-action { z-index:2; }
+.moon-night-theatre .chronicle-tabs .MuiTabs-indicator { background:var(--moon-private); }
+.moon-night-action-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; font:600 15px/1.4 var(--moon-font-display); padding:12px 3px 8px; color:var(--moon-ink); }
+.moon-night-private { display:inline-flex; align-items:center; gap:4px; border:1px solid color-mix(in srgb,var(--moon-private),transparent 62%); color:var(--moon-private); background:color-mix(in srgb,var(--moon-private) 8%,var(--moon-ground)); border-radius:4px; padding:4px 7px; font:500 11px/1.4 var(--moon-font-body); white-space:nowrap; }
+.moon-night-theatre .moon-reader-speaker { border-bottom:1px solid var(--moon-edge); padding-top:6px; margin-bottom:11px; }
+.moon-night-theatre .moon-reader-text .seat-mention,.moon-night-theatre .moon-reader-text .speech-em { color:var(--moon-private); }
+.moon-night-action-current { display:flex; align-items:center; gap:12px; border-block:1px solid var(--moon-edge); padding:13px 0; }
+.moon-night-action-current h3 { margin:0; color:var(--moon-ink); font:600 clamp(21px,2vw,29px)/1.4 var(--moon-font-display); }
+.moon-night-action-current p,.moon-night-waiting { margin:4px 0 0; color:var(--moon-muted); font-size:14px; line-height:1.6; }
+.moon-night-completed { margin-top:20px; }
+.moon-night-record-caption { color:var(--moon-private); font-size:13px; font-weight:600; margin:0 0 11px; }
+.app.cinema.moon-night-theatre .stage-panel .night-ritual {
+  background:var(--moon-surface); color:var(--moon-ink); padding:5px 10px; min-height:48px; gap:6px 10px;
+  border:1px solid var(--moon-edge); border-radius:5px; flex-wrap:wrap; flex:none; z-index:5;
+}
+.moon-night-theatre .night-ritual .ritual-mascot { height:32px; }
+.moon-night-theatre .night-ritual .ritual-moon { width:26px; height:26px; }
+.moon-night-theatre .night-ritual .ritual-title strong,.moon-night-theatre .night-ritual .ritual-foot>span { font-size:11px; color:var(--moon-muted); }
+.moon-night-theatre .night-ritual .ritual-foot { flex:1; min-width:100px; }
+.moon-night-theatre .night-ritual .ritual-steps { z-index:40; background:var(--moon-surface); color:var(--moon-ink); --ink:var(--moon-ink); --soft-ink:var(--moon-muted); }
+.moon-night-theatre .stage-panel>.moon-night-action-reader { flex:none; min-height:115px; max-height:230px; }
+.moon-night-theatre .stage-panel>.moon-night-action-reader .moon-reader-scroll { flex:1 1 auto; }
+:where(html[data-moon-viewport~="w-min-1001"][data-moon-viewport~="h-max-820"]) {
+  .moon-night-theatre .moon-cast-figure { height:clamp(55px,calc(9.7 * var(--moon-dvh,1dvh)),82px); }
+  .moon-night-theatre .moon-cast-seat { padding:2px 3px 4px; }
+  .moon-night-seat-status { min-height:12px; }
+  .moon-night-role-card img { max-height:calc(calc(9.7 * var(--moon-dvh,1dvh)) - 18px); }
+}
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .moon-night-theatre .moon-cast-figure,.moon-night-theatre .moon-cast-rail[data-count="6"] .moon-cast-figure { height:clamp(64px,17vw,96px); }
+  .moon-night-role-card strong { font-size:9px; }
+  .moon-night-theatre .shot-night-group .lens-label { font-size:11px; padding:3px 4px; }
+  .moon-night-theatre .shot-night-group .lens-label small { font-size:9px; }
+  .moon-night-theatre .moon-night-scene-label { top:7px; left:7px; padding:4px 6px; font-size:11px; }
+}
+/* If the control strip wraps on a short desktop, favour page scrolling over
+   overlapping the persistent roster, stage or reader. */
+:where(html[data-moon-viewport~="w-min-1001"]) {
+  .app.cinema.moon-night-theatre > .theatre-layout { min-height:460px; }
+  .app.cinema.moon-night-theatre > .theatre-layout:has(.night-ritual) { min-height:510px; }
+  .app.cinema.moon-night-theatre:has(>.theatre-layout.log-collapsed) { height:auto; min-height:var(--moon-viewport-height,100dvh); }
+  .app.cinema.moon-night-theatre > .theatre-layout.log-collapsed { min-height:560px; }
+}

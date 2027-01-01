@@ -115,6 +115,7 @@ export function ModelConnections({ config, onChange }: { config: Config; onChang
   }
   async function probe(rows: Connection[]) {
     if (busy || !rows.length) return;
+    if (!window.confirm(rows.length===1?"将发送真实模型测试请求，可能产生费用。确认测试该连接？":`将测试 ${rows.length} 个已启用连接，最多发出 ${rows.length} 次请求，可能产生费用。确认批量测试？`)) return;
     setBusy("probe");
     setRemoving("");
     setError("");
@@ -154,6 +155,7 @@ export function ModelConnections({ config, onChange }: { config: Config; onChang
       </div>
       <form ref={form} onChange={reset} onSubmit={e => {
         e.preventDefault();
+        if (busy || !window.confirm("将向该模型发送一次真实测试请求，可能产生费用。确认测试？")) return;
         void run("test", { base, modelId, contextWindow, key, jsonMode, useDefault, keepKey, editId: editing?.agent.id });
       }}>
         <fieldset disabled={!!busy}>

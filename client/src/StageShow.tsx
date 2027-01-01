@@ -6,6 +6,8 @@ import { cardImage } from "./IdentityCards";
 import { portraitUrl } from "./portraits";
 import { api } from "./api";
 import type { View } from "./view-types";
+import { BallotResults, BallotVerdictStage, ballotById, ballotOutcome, ExileStage, FinaleStage, IdentityReveal } from "./ui-v2/DecisionTheatre";
+import { moonTheatreThemeStyle, theatreMaterials, type MoonTheme } from "./ui-v2/tokens";
 
 type Player = View["players"][number];
 type Show = { index:number; game: string; cue?: number; scenes: Scene[]; cursor: number; replay: boolean };
@@ -105,10 +107,12 @@ export function countVotes(scene:BallotScene, shown:number, sheriff:string|null)
   return [...totals].sort((a,b)=>b[1]-a[1]);
 }
 
-function BallotReveal({scene,v,simple,rate,directed}:{scene:BallotScene;v:View;simple:boolean;rate:number;directed:boolean}) {
+function BallotReveal({scene,v,simple,rate,directed,modern=false,art=true}:{scene:BallotScene;v:View;simple:boolean;rate:number;directed:boolean;modern?:boolean;art?:boolean}) {
   const [shown,setShown]=useState(0);
   const count=scene.votes.length;
-  const slow=directed && !simple && closeBallot(scene.votes,v.sheriff);
+  const ballot=modern?ballotById(v,scene.id):undefined;
+  const sheriff=ballot?ballot.sheriff:v.sheriff;
+  const slow=directed && !simple && closeBallot(scene.votes,sheriff);
   const [waiting,setWaiting]=useState(false);
   const suspense=slow && waiting && shown===count-1;
   useEffect(()=>{
@@ -121,7 +125,30 @@ function BallotReveal({scene,v,simple,rate,directed}:{scene:BallotScene;v:View;s
   const player=(id:string|null)=>v.players.find(p=>p.id===id);
   const voter=vote && player(vote.voter);
   const target=!suspense && vote && player(vote.target);
-  const weighted=!!target && voter?.id===v.sheriff;
+  const weighted=!!target && voter?.id===sheriff;
+  if(modern&&ballot){
+    const outcome=shown===count?ballotOutcome(ballot):undefined;
+    return <div className="moon-ceremony-grid">
+      <div className="moon-ceremony-stage">
+        {outcome&&"id" in outcome ? <ExileStage ballot={ballot} players={v.players} art={art}/> :
+          outcome ? <BallotVerdictStage ballot={ballot} players={v.players} revealed={shown} art={art}/> : <div className="moon-ceremony-turn">
+          <p>第 {scene.round} 天 · {scene.runoff?"平票重投":"放逐投票"}</p>
+          <h2>{shown===count?scene.result:suspense?"关键一票":"逐票揭晓"}</h2>
+          <div className="moon-ceremony-vote" key={suspense?"suspense":shown}>
+            {voter ? <><div><Portrait p={voter}/><strong>{seat(voter)} · {voter.name}</strong></div>
+              <span>{target&&voter.id===ballot.sheriff?"警长票 ×1.5":"投给"}<b aria-hidden="true">→</b></span>
+              <div>{suspense?<><b>?</b><strong>待揭晓</strong></>:target?<><Portrait p={target}/><strong>{seat(target)} · {target.name}</strong></>:<><b>—</b><strong>弃票</strong></>}</div></> : <MoonSeal/>}
+          </div>
+        </div>}
+        <div className="moon-ceremony-stubs vote-stubs" aria-label={`已揭晓 ${shown} / ${count} 票`}>
+          {scene.votes.map(({voter,target},i)=><div key={voter} className={i<shown?"opened":""}>
+            <small>{player(voter)?seat(player(voter)!):"?"}</small><b>{i>=shown?"✦":target&&player(target)?seat(player(target)!):"弃"}</b>
+          </div>)}
+        </div>
+      </div>
+      <aside className="moon-ceremony-reader"><h3>投票结果</h3><BallotResults ballot={ballot} players={v.players} revealed={shown} art={art}/></aside>
+    </div>;
+  }
   return <>
     <header><small>第 {scene.round} 日　·　{scene.runoff ? "平票重投" : "放逐投票"}</small>
       <h2>{shown===count ? scene.result : suspense ? "关键一票" : "逐票揭晓"}</h2></header>
@@ -180,8 +207,8 @@ export function SceneContent({scene,v,god,simple,rate,directed=false,hosted=fals
     <h2>{hosted ? (dawn ? "晨光初现" : "夜幕降临") : (dawn ? "天亮了，请睁眼" : "天黑请闭眼")}</h2></header>;
 }
 
-export function StageShow({show,next,v,god,simple,rate,done,directed=false,hosted=false}:{
-  hosted?:boolean;
+export function StageShow({show,next,v,god,simple,rate,done,directed=false,hosted=false,modern=false,theme="day",art=true}:{
+  modern?:boolean;theme?:MoonTheme;art?:boolean;hosted?:boolean;
   directed?:boolean;
   show:Show;next:(index?:number)=>void;v:View;god:boolean;simple:boolean;rate:number;done:()=>void;
 }) {
@@ -189,6 +216,8 @@ export function StageShow({show,next,v,god,simple,rate,done,directed=false,hoste
   const scene=show.scenes[index];
   const dialog=useRef<HTMLDialogElement>(null);
   const burst=scene.kind==="burst";
+  const publicBallot=modern&&scene.kind==="ballot"?ballotById(v,scene.id):undefined;
+  const sheriff=publicBallot?publicBallot.sheriff:v.sheriff;
   useLayoutEffect(()=>{
     const el=dialog.current;
     if (!el || burst) return;
@@ -199,18 +228,28 @@ export function StageShow({show,next,v,god,simple,rate,done,directed=false,hoste
     const timer=setTimeout(()=>{
       if (index+1===show.scenes.length) done();
       else next();
-    },scene.kind==="burst" && simple ? 0 : shotDuration(scene,simple,directed,v.sheriff)/rate);
+    },scene.kind==="burst" && simple ? 0 : shotDuration(scene,simple,directed,sheriff)/rate);
     return ()=>clearTimeout(timer);
-  },[scene,show,index,done,next,rate,simple,directed,v.sheriff]);
+  },[scene,show,index,done,next,rate,simple,directed,sheriff]);
   if (scene.kind==="burst") return null;
   const finale=show.scenes.findIndex(s=>s.kind==="victory");
   const skip=finale>index ? ()=>next(finale) : done;
-  return <dialog ref={dialog} className={"stage-show"+(simple ? " simple" : "")}
-    aria-label="对局演出" onCancel={e=>{e.preventDefault();skip();}} style={vars({"--rate":rate})}>
+  const modernBallot=!!publicBallot;
+  const modernDepartureBallot=modern&&scene.kind==="departure"&&scene.title==="投票放逐"
+    ? [...v.events].reverse().filter(e=>e.type==="votes"&&e.audience==="public"&&e.id<scene.id)
+      .map(e=>ballotById(v,e.id)).find(b=>b?.outcome?.id===scene.id) : undefined;
+  const modernVictory=modern&&scene.kind==="victory";
+  const modernScene=!!(modernBallot||modernVictory||modernDepartureBallot);
+  return <dialog ref={dialog} className={"stage-show"+(simple ? " simple" : "")+(modernScene?" moon-decision-show":"")}
+    data-material={modernScene?theatreMaterials[theme].material:undefined}
+    aria-label="对局演出" onCancel={e=>{e.preventDefault();skip();}} style={modernScene?{...moonTheatreThemeStyle(theme),...vars({"--rate":rate})}:vars({"--rate":rate})}>
     <section className={"show-scene show-"+scene.kind+(scene.kind==="victory" ? " "+scene.winner : "")+(directed && !simple ? " directed" : "")} key={index}>
       <div className="show-dust" aria-hidden="true">{Array.from({length:24},(_,i)=>
         <i key={i} style={vars({"--x":(i*37)%100+"%","--y":(i*61)%100+"%","--lag":-(i%7)*.35+"s"})}/>)}</div>
-      <SceneContent hosted={hosted} directed={directed} scene={scene} v={v} god={god} simple={simple} rate={rate}/>
+      {modernBallot && scene.kind==="ballot" ? <BallotReveal scene={scene} v={v} simple={simple} rate={rate} directed={directed} modern art={art}/>
+        : modernDepartureBallot ? <div className="moon-ceremony-grid"><div className="moon-ceremony-stage"><ExileStage ballot={modernDepartureBallot} players={v.players} art={art}/></div><aside className="moon-ceremony-reader"><h3>投票结果</h3><BallotResults ballot={modernDepartureBallot} players={v.players} art={art}/></aside></div>
+        : modernVictory ? <div className="moon-ceremony-grid"><div className="moon-ceremony-stage"><FinaleStage v={v} art={art}/></div><aside className="moon-ceremony-reader"><IdentityReveal v={v} art={art}/></aside></div>
+        : <SceneContent hosted={hosted} directed={directed} scene={scene} v={v} god={god} simple={simple} rate={rate}/>}
     </section>
     <button type="button" onClick={skip}>{scene.kind==="victory" ? "继续" : finale>index ? "查看胜方" : "跳过演出"} <span aria-hidden="true">»</span></button>
   </dialog>;

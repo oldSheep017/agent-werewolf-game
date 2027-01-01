@@ -1,7 +1,7 @@
 import IconButton from "@mui/material/IconButton";
 import DialogContent from "@mui/material/DialogContent";
 import { stageStyle } from "./stage-theme";
-import { useState } from "react";
+import { createContext, useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Dialog, { type DialogProps } from "@mui/material/Dialog";
 
 // MUI keeps the portal alive while fading out. Keep its last page (including
@@ -12,6 +12,16 @@ export function useExitContent(value: string | null) {
   return value || last;
 }
 
+const DismissGuard = createContext<RefObject<(()=>boolean)|null>|null>(null);
+/** Register an optional guard only for the dialog which owns this editor. */
+export function useDialogDismissGuard(guard:()=>boolean,enabled:boolean) {
+  const slot=useContext(DismissGuard);
+  useLayoutEffect(()=>{
+    if(!slot||!enabled)return;
+    slot.current=guard;
+    return ()=>{if(slot.current===guard)slot.current=null;};
+  },[slot,guard,enabled]);
+}
 type TheatreDialogProps = Pick<DialogProps, "open" | "children" | "fullWidth" | "maxWidth"> & {
   "aria-label": string;
   night: boolean;
@@ -29,8 +39,9 @@ export function TheatreDialog({
   open, children, night, busy, onDismiss, closeLabel = "关闭", onExited,
   width, panelClass = "", bodyClass = "", pageKey, "aria-label": label, ...props
 }: TheatreDialogProps) {
+  const guard=useRef<(()=>boolean)|null>(null);
   const dismiss = () => {
-    if (open && !busy) onDismiss();
+    if (open && !busy && (!guard.current || guard.current())) onDismiss();
   };
   return (
     <Dialog {...props} open={open} onClose={dismiss}
@@ -52,7 +63,7 @@ export function TheatreDialog({
         </svg>
       </IconButton>
       <DialogContent key={pageKey} className={("dialog-body " + bodyClass).trim()}>
-        {children}
+        <DismissGuard.Provider value={guard}>{children}</DismissGuard.Provider>
       </DialogContent>
     </Dialog>
   );

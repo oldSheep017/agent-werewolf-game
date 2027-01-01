@@ -1,0 +1,359 @@
+/* Phase 4D/5A: the verdict belongs to the same upholstered theatre.
+   The existing art, event stream, cue timing, and controls remain live. */
+:is(.moon-vote-theatre,.moon-finale-theatre) .moon-decision-scroll {
+  flex:1 1 0; min-height:0; min-width:0; overflow:auto; padding:5px 5px 8px 0;
+  overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--moon-edge) transparent;
+}
+.moon-final-disclosed {
+  font-size:12px; color:var(--moon-cloth-ink); white-space:nowrap;
+}
+.moon-ballot-result,.moon-identity-reveal { min-width:0; color:var(--moon-ink); text-align:left; }
+.moon-ballot-metrics {
+  display:flex; align-items:stretch; justify-content:space-between; gap:8px;
+  padding:12px 2px 14px; border-bottom:1px solid var(--moon-edge);
+}
+.moon-ballot-metrics>div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.moon-ballot-metrics>div:last-child { align-items:flex-end; text-align:right; }
+.moon-ballot-metrics small { font:550 12px/1.4 var(--moon-font-body); color:var(--moon-muted); }
+.moon-ballot-metrics strong {
+  font:650 clamp(29px,3.1vw,44px)/1.04 var(--moon-font-display);
+  color:var(--moon-wolf); font-variant-numeric:tabular-nums;
+}
+.moon-ballot-metrics strong span { font-size:.58em; color:var(--moon-ink); }
+.moon-ballot-metrics .moon-ballot-sheriff {
+  color:#77501d; font-weight:650; padding:2px 6px; border-radius:3px; background:#eadaba;
+}
+[data-material="baize"] .moon-ballot-metrics .moon-ballot-sheriff { color:#f7d69c; background:#694c2c; }
+.moon-ballot-ranking { display:flex; flex-direction:column; }
+.moon-ballot-row {
+  display:grid; grid-template-columns:25px minmax(0,1fr); gap:9px; padding:9px 1px 12px;
+  border-bottom:1px solid color-mix(in srgb,var(--moon-edge),transparent 18%);
+}
+.moon-ballot-rank {
+  display:grid; place-items:center; align-self:start; margin-top:10px; width:25px; height:29px;
+  border:1px solid var(--moon-edge); border-radius:5px;
+  font:650 16px/1 var(--moon-font-display); color:var(--moon-muted); background:var(--moon-inset);
+}
+.moon-ballot-row[data-leading="true"] .moon-ballot-rank { background:var(--moon-wolf); color:var(--moon-surface); border-color:var(--moon-wolf); }
+.moon-ballot-row-body { min-width:0; }
+.moon-ballot-row-title { display:flex; align-items:center; justify-content:space-between; gap:7px; }
+.moon-ballot-candidate { display:flex; align-items:center; gap:8px; min-width:0; color:var(--moon-ink); }
+button.moon-ballot-candidate { padding:0; text-align:left; background:transparent; border:0; box-shadow:none; cursor:pointer; }
+button.moon-ballot-candidate:hover b { text-decoration:underline; text-underline-offset:3px; }
+.moon-ballot-candidate b,.moon-ballot-row-title>b { font:650 clamp(17px,1.65vw,23px)/1.3 var(--moon-font-display); overflow-wrap:anywhere; }
+.moon-ballot-face {
+  width:clamp(39px,3.4vw,50px); height:clamp(39px,3.4vw,50px); flex:none;
+  display:grid; place-items:center; border:1px solid var(--moon-edge); border-radius:50%; overflow:hidden;
+  background:var(--moon-inset);
+}
+.moon-ballot-face img { width:100%; height:100%; object-fit:cover; }
+.moon-ballot-row-title>strong { font:650 clamp(23px,2.1vw,30px)/1 var(--moon-font-display); color:var(--moon-wolf); white-space:nowrap; }
+.moon-ballot-row-title>strong small { font:600 12px/1 var(--moon-font-body); }
+.moon-ballot-bar { height:7px; border-radius:4px; overflow:hidden; background:color-mix(in srgb,var(--moon-edge),transparent 40%); margin:5px 0 8px; }
+.moon-ballot-bar i {
+  display:block; width:var(--vote-width); height:100%; border-radius:4px; background:var(--row-tone,var(--moon-muted));
+  transition:width .25s ease; box-shadow:inset 0 1px 0 #ffffff38;
+}
+.moon-ballot-voters { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+.moon-ballot-voters small { color:var(--moon-muted); font-size:11px; margin-right:4px; }
+.moon-ballot-voters :is(span,button) {
+  display:inline-flex; align-items:center; justify-content:center; font:600 12px/1.3 var(--moon-font-body); min-width:27px;
+  padding:2px 5px; border-radius:4px; color:var(--moon-ink); border:1px solid var(--moon-edge); background:transparent;
+}
+.moon-ballot-voters button { cursor:pointer; }
+.moon-ballot-voters button:hover { background:var(--moon-inset); }
+.moon-ballot-voters [data-weighted="true"] { border-color:#af843e; color:#6e4713; background:#f3ddb1; }
+[data-material="baize"] .moon-ballot-voters [data-weighted="true"] { color:#ffe0a0; background:#55442f; }
+.moon-ballot-abstain { padding-block:12px; }
+.moon-ballot-abstain .moon-ballot-rank { margin-top:1px; border:0; background:none; font-size:23px; }
+.moon-ballot-abstain .moon-ballot-row-title>strong { color:var(--moon-muted); }
+.moon-ballot-verdict {
+  margin:12px 0 3px; padding:12px 10px; text-align:center; border:1px solid color-mix(in srgb,var(--moon-wolf),transparent 60%);
+  background:color-mix(in srgb,var(--moon-wolf) 9%,var(--moon-surface)); border-radius:7px;
+}
+.moon-ballot-verdict>small { color:var(--moon-muted); font-size:12px; }
+.moon-ballot-verdict strong { display:block; color:var(--moon-wolf); font:650 clamp(21px,2vw,30px)/1.35 var(--moon-font-display); padding:3px; }
+.moon-ballot-verdict p { margin:2px 0 0; color:var(--moon-ink); font:500 13px/1.55 var(--moon-font-body); }
+.moon-ballot-verdict[data-kind="fool"],.moon-ballot-verdict[data-kind="none"],.moon-ballot-verdict[data-kind="tie"] { background:var(--moon-inset); border-color:var(--moon-edge); }
+.moon-ballot-verdict:is([data-kind="fool"],[data-kind="none"],[data-kind="tie"]) strong { color:var(--moon-ink); }
+.moon-ballot-wait { display:grid; justify-items:center; align-content:center; min-height:240px; gap:10px; text-align:center; padding:24px; color:var(--moon-muted); }
+.moon-ballot-envelope { color:var(--moon-accent); font-size:44px; line-height:1; }
+.moon-ballot-wait h3 { font:650 24px/1.35 var(--moon-font-display); color:var(--moon-ink); margin:4px 0; }
+.moon-ballot-wait p,.moon-ballot-pending { font:500 13px/1.7 var(--moon-font-body); color:var(--moon-muted); margin:0; }
+.moon-ballot-pending { text-align:center; margin:12px; }
+.moon-ballot-history { margin:12px 0; border-top:1px solid var(--moon-edge); padding:10px 0; }
+.moon-ballot-history summary { font-size:13px; cursor:pointer; color:var(--moon-muted); padding:4px; }
+.moon-ballot-result button:focus-visible,.moon-identity-seat:focus-visible,.moon-exile-player:focus-visible,.moon-finale-winners button:focus-visible { outline:2px solid var(--moon-focus); outline-offset:2px; }
+
+/* The real character is foregrounded against the existing dusk illustration.
+   Keep a clear aperture on either side so the stage itself contributes depth. */
+.moon-exile-stage,.moon-finale-stage {
+  position:absolute; inset:0; overflow:hidden; isolation:isolate; display:flex; flex-direction:column; text-align:center;
+  color:#fff2dc; background:var(--moon-cloth-recess);
+}
+.moon-exile-stage::before,.moon-finale-stage::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:linear-gradient(0deg,#14271fbc,transparent 50%),url("/stage/dusk.webp") center/cover;
+  filter:brightness(var(--art-light,1));
+}
+.moon-decision-stage-tag {
+  position:absolute; top:12px; left:12px; z-index:3; padding:5px 8px; border-radius:4px; color:#fff3dc;
+  background:#16281fca; border:1px solid #efdcaa63; font:600 12px/1.35 var(--moon-font-body);
+}
+.moon-exile-player {
+  position:absolute; inset:6% 9% 7%; min-width:0; padding:0; border:0; background:none; display:grid;
+  grid-template-rows:minmax(0,1fr) auto; align-items:end; justify-items:center;
+  color:#fff6e6;
+}
+button.moon-exile-player { cursor:pointer; }
+.moon-exile-portrait { position:relative; display:grid; align-items:end; width:100%; height:100%; min-height:0; }
+.moon-exile-portrait img {
+  position:absolute; inset:0; width:100%; height:100%; min-height:0; object-fit:contain; object-position:bottom center; filter:drop-shadow(0 5px 9px #0b18196c);
+}
+.moon-exile-name {
+  position:relative; z-index:1; max-width:100%; padding:8px 16px; border-radius:5px;
+  background:#73363beF; border:1px solid #e8b98d; box-shadow:0 3px 9px #18151f75,inset 0 1px 0 #f7d2a53c;
+  font:650 clamp(19px,2.15vw,32px)/1.3 var(--moon-font-display);
+}
+.moon-exile-name em { font-style:normal; font-size:.72em; color:#ffe0a3; margin-left:12px; }
+.moon-exile-stage[data-kind="fool"] .moon-exile-name { background:#35564aee; }
+.moon-exile-score {
+  position:absolute; bottom:9%; right:3%; display:grid; gap:2px; padding:7px 12px 5px; border-radius:6px;
+  color:#fff0c5; background:#59292fee; border:1px solid #e8bc87; box-shadow:0 4px 10px #17111b74; pointer-events:none;
+}
+.moon-exile-score strong { font:650 clamp(23px,3vw,43px)/1.15 var(--moon-font-display); }
+.moon-exile-score small { font-size:.46em; }
+.moon-exile-score>span { font:600 11px/1.3 var(--moon-font-body); }
+.moon-decision-initial { display:grid; place-items:center; font:650 clamp(24px,4vw,52px) var(--moon-font-display); width:100%; height:100%; }
+.moon-finale-stage::before { background:linear-gradient(0deg,#121f25f5,transparent 48%,#101b29a6),url("/stage/day.webp") center 36%/cover; }
+.moon-finale-stage[data-winner="wolves"]::before { background:linear-gradient(0deg,#170d1af2,transparent 48%,#1e1124b8),url("/stage/night.webp") center/cover; }
+.moon-finale-stage:is([data-winner="draw"],[data-winner="aborted"])::before { background:linear-gradient(0deg,#172a22e6,#10202040 48%,#102020ad),url("/stage/dusk.webp") center/cover; }
+.moon-finale-title { z-index:1; color:#fff5dc; flex:1 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 12px 10px; text-shadow:0 2px 7px #0b171cbc; gap:4px; }
+.moon-finale-title>small { font:600 13px/1.4 var(--moon-font-body); letter-spacing:.12em; }
+.moon-finale-seal {
+  display:grid; place-items:center; width:clamp(48px,7cqh,80px); aspect-ratio:1; border:1px solid #eac78b95; border-radius:50%;
+  font:400 clamp(26px,4cqh,45px)/1 var(--moon-font-display); color:#ffe2a8; background:#19282e66;
+  box-shadow:0 0 20px #efc77f40,inset 0 0 0 4px #d5b77d26;
+}
+.moon-finale-title h2 {
+  color:#fff3d7; margin:6px 0 3px; font:650 clamp(30px,4.15vw,70px)/1.19 var(--moon-font-display);
+  letter-spacing:.04em; text-shadow:0 2px 2px #10201ccc,0 5px 20px #0b1726bf;
+}
+.moon-finale-title p { margin:0; font:600 clamp(13px,1.45vw,21px)/1.6 var(--moon-font-display); color:#ffe5b2; max-width:95%; }
+.moon-finale-stage[data-winner="wolves"] .moon-finale-title h2 { color:#ffe3c9; }
+.moon-finale-stage[data-winner="wolves"] .moon-finale-seal { color:#ffbaa4; border-color:#e2a7a1; box-shadow:0 0 24px #ba5e6766; }
+.moon-finale-winners {
+  position:relative; display:grid; grid-template-columns:repeat(var(--winners),minmax(0,1fr));
+  flex:0 1 57%; min-height:0; width:100%; gap:3px; padding:0 10px;
+}
+.moon-finale-winners:is([data-count="1"],[data-count="2"]) { max-width:72%; align-self:center; }
+.moon-finale-winners> :is(button,div) { display:grid; grid-template-rows:minmax(0,1fr) auto; min-height:0; min-width:0; color:#ffedca; padding:0; margin:0; background:none; border:0; border-radius:0; }
+.moon-finale-winners>button { cursor:pointer; }
+.moon-finale-portrait { position:relative; height:100%; min-height:0; width:100%; display:grid; align-items:end; }
+.moon-finale-portrait img { position:absolute; inset:0; width:100%; height:100%; min-height:0; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 6px 9px #0c151aaa); }
+.moon-finale-winners> :is(button,div)>span:last-child { font:650 clamp(11px,1.2vw,17px)/1.4 var(--moon-font-display); white-space:normal; overflow-wrap:anywhere; padding:5px 1px; border-top:1px solid #f6dca852; background:#122722bd; }
+.moon-finale-foot { display:flex; justify-content:space-between; gap:6px; padding:10px 15px; background:#122b26d6; color:#eddbb8; font:550 12px/1.4 var(--moon-font-body); border-top:1px solid #e8c98b45; margin-top:6px; }
+.moon-finale-stage[data-winner="wolves"] .moon-finale-foot { background:#2c1626d9; }
+.moon-finale-theatre .stage-panel .arena[data-seats] { min-height:320px; }
+.moon-finale-theatre .review-action { --icon-color:#273528; border:1px solid #c8af7a!important; background:#f1dcae!important; color:#303b29!important; box-shadow:0 2px 7px #111a1c45!important; }
+.moon-finale-theatre .review-action svg { color:#38472f!important; }
+.moon-identity-heading { display:flex; align-items:baseline; justify-content:space-between; gap:7px; padding:5px 0 10px; }
+.moon-identity-heading h3 { font:650 clamp(22px,2.15vw,31px)/1.3 var(--moon-font-display); color:var(--moon-ink); margin:0; }
+.moon-identity-heading small { color:var(--moon-muted); font-size:11px; white-space:nowrap; }
+.moon-identity-group { margin:0 0 10px; min-width:0; }
+.moon-identity-group h4 { display:flex; align-items:center; justify-content:space-between; gap:8px; font:650 14px/1.4 var(--moon-font-display); color:var(--moon-ink); padding:5px 7px; margin:0 0 5px; border-left:3px solid var(--moon-good); border-bottom:1px solid var(--moon-edge); background:color-mix(in srgb,var(--moon-good) 8%,var(--moon-surface)); }
+.moon-identity-group[data-camp="wolves"] h4 { border-left-color:var(--moon-wolf); background:color-mix(in srgb,var(--moon-wolf) 8%,var(--moon-surface)); }
+.moon-identity-group[data-camp="unknown"] h4 { border-left-color:var(--moon-muted); background:var(--moon-inset); }
+.moon-identity-group h4 span { font:550 11px/1.4 var(--moon-font-body); color:var(--moon-muted); }
+.moon-identity-grid { display:grid; grid-template-columns:repeat(var(--identity-cols),minmax(0,1fr)); gap:6px; }
+.moon-identity-seat {
+  min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:4px 3px 5px; color:var(--moon-ink);
+  background:color-mix(in srgb,var(--moon-inset) 48%,var(--moon-surface)); border:1px solid var(--moon-edge); border-radius:5px; box-shadow:inset 0 1px 0 #ffffff26;
+  font:600 12px/1.35 var(--moon-font-body); text-align:center;
+}
+button.moon-identity-seat { cursor:pointer; }
+button.moon-identity-seat:hover { border-color:var(--moon-focus); }
+.moon-identity-portrait { display:grid; align-items:end; position:relative; height:clamp(62px,10vh,116px); width:100%; }
+.moon-identity-portrait img { position:absolute; inset:0; width:100%; height:100%; min-width:0; object-fit:contain; object-position:center bottom; }
+.moon-identity-status { z-index:1; }
+.moon-identity-seat[data-alive="false"] .moon-identity-portrait img { filter:grayscale(1) opacity(.72); }
+.moon-identity-status { position:absolute; top:0; right:0; color:#fffdf1; background:#285b40; font:600 10px/1.2 var(--moon-font-body); padding:3px 5px; border-radius:3px; }
+.moon-identity-seat[data-alive="false"] .moon-identity-status { background:#59606a; }
+.moon-identity-seat strong { font:650 clamp(13px,1.1vw,17px)/1.35 var(--moon-font-display); overflow-wrap:anywhere; }
+.moon-identity-role { color:var(--moon-muted); font:600 12px/1.4 var(--moon-font-body); }
+.moon-identity-group[data-camp="wolves"] .moon-identity-role { color:var(--moon-wolf); }
+.moon-identity-badge { font-size:10px; color:#73511c; background:#f0dca8; padding:1px 5px; border-radius:3px; margin-top:2px; }
+:where(html[data-moon-viewport~="w-min-1001"][data-moon-viewport~="h-max-820"]) { .moon-identity-portrait { height:clamp(57px,calc(9.7 * var(--moon-dvh,1dvh)),82px); } }
+
+/* The existing modal cue is still the sole owner of reveal timing and
+   server release. Reuse the same panels in its top layer: no future
+   results or actual identities are drawn before the appropriate cue. */
+dialog.stage-show.moon-decision-show {
+  background-color:var(--moon-cloth); background-image:var(--moon-cloth-texture); background-size:630px; background-blend-mode:overlay;
+  font-family:var(--moon-font-body); color:var(--moon-cloth-ink);
+}
+.moon-decision-show .show-scene {
+  /* Give the skip/continue control its own dock, rather than overlaying
+     the bottom of the scrollable verdict on narrow screens. */
+  display:block; position:absolute; inset:0 0 50px; padding:12px 13px 5px; text-align:left; background:none;
+  animation:none; overflow:auto;
+}
+.moon-decision-show .show-scene::before,.moon-decision-show .show-scene::after,.moon-decision-show .show-dust { display:none; }
+.moon-decision-show .moon-ceremony-grid { height:100%; min-height:0; display:grid; grid-template-columns:minmax(0,56fr) minmax(340px,44fr); gap:12px; }
+.moon-ceremony-stage { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:center; align-items:center; min-height:0; padding:12px; border-radius:10px; border:1px solid var(--moon-cloth-seam); background-color:var(--moon-cloth-frame); background-image:var(--moon-cloth-texture); background-blend-mode:overlay; box-shadow:inset 0 2px 8px #101c1d66,0 2px 8px #0b161b45; }
+.moon-ceremony-stage>.moon-exile-stage,.moon-ceremony-stage>.moon-finale-stage { inset:10px; border-radius:6px; border:1px solid #17231f83; }
+.moon-decision-show .show-ballot .moon-ceremony-stage>.moon-exile-stage { bottom:82px; animation:moon-verdict-arrive .35s ease-out both; }
+.moon-decision-show .show-departure .moon-exile-portrait { animation:moon-verdict-depart calc(2.4s/var(--rate)) ease-in-out both; }
+.moon-ceremony-turn { position:relative; display:flex; flex-direction:column; justify-content:center; align-items:center; width:100%; height:100%; overflow:hidden; color:#fff5e1; background:linear-gradient(#151f2ca3,#17242294),url("/stage/dusk.webp") center/cover; border-radius:6px; text-align:center; margin-bottom:70px; }
+.moon-ceremony-turn>p { font-size:14px; }
+.moon-decision-show .show-ballot .moon-ceremony-turn>h2 { font:650 clamp(26px,3.2vw,47px)/1.25 var(--moon-font-display)!important; margin:8px; letter-spacing:.035em; color:#fff1d5; }
+.moon-ceremony-vote { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; padding:20px 8%; }
+.moon-ceremony-vote>div { display:grid; grid-template-rows:minmax(0,1fr) auto; justify-items:center; gap:8px; width:min(34%,170px); min-width:0; }
+.moon-ceremony-vote>div :is(img,b) { width:100%; aspect-ratio:1; border:2px solid #e9c18b; border-radius:50%; object-fit:cover; background:#24342d; display:grid; place-items:center; font:600 38px/1 var(--moon-font-display); box-shadow:0 4px 9px #101b2466; }
+.moon-ceremony-vote>div strong { font:650 17px/1.4 var(--moon-font-display); }
+.moon-ceremony-vote>span { font-size:13px; text-align:center; color:#f4dba4; }
+.moon-ceremony-vote>span b { display:block; font-size:30px; }
+.moon-ceremony-verdict {
+  justify-content:safe center; gap:8px; padding:16px 12px; overflow:auto;
+  animation:moon-verdict-arrive calc(.3s/var(--rate)) ease-out both;
+}
+.moon-ceremony-verdict>p { margin:0; color:#ffe8b6; }
+.moon-tie-candidates {
+  width:min(100%,700px); display:grid; grid-template-columns:repeat(var(--tie-cols),minmax(0,1fr));
+  gap:9px; padding:5px 0; flex:none;
+}
+.moon-tie-candidate {
+  min-width:0; display:grid; justify-items:center; align-content:center; gap:4px;
+  padding:9px 4px; border:1px solid #ead1a47d; border-radius:6px;
+  background:#182921bb; box-shadow:inset 0 1px 0 #fff3;
+}
+.moon-tie-portrait {
+  display:grid; place-items:center; width:min(100%,108px); aspect-ratio:1; overflow:hidden;
+  border:1px solid #efcf96; border-radius:50%; background:#263732;
+}
+.moon-tie-portrait img { width:100%; height:100%; object-fit:cover; }
+.moon-tie-candidate>strong { font:600 clamp(12px,1.6vw,20px)/1.3 var(--moon-font-display); overflow-wrap:anywhere; }
+.moon-tie-score { color:#ffdf9b; font:650 clamp(19px,2.3vw,28px)/1.2 var(--moon-font-display); }
+.moon-tie-score small { font-size:.52em; }
+.moon-ceremony-verdict>p.moon-ceremony-verdict-detail { max-width:95%; font-size:clamp(12px,1.3vw,17px); line-height:1.5; overflow-wrap:anywhere; }
+.moon-ballot-row[data-tied="true"] .moon-ballot-rank { background:var(--moon-accent); border-color:var(--moon-accent); color:var(--moon-surface); }
+.moon-ballot-row[data-tied="true"] .moon-ballot-bar i { background:var(--moon-accent); }
+.moon-ceremony-stubs.vote-stubs { position:absolute; bottom:12px; left:8px; right:8px; gap:5px; }
+.moon-ceremony-stubs.vote-stubs>div { flex:1 1 0; max-width:46px; width:auto; min-width:0; background:var(--moon-cloth-recess); border-color:#f6deb45d; }
+.moon-ceremony-stubs.vote-stubs :is(small,b) { font:600 clamp(11px,1.35vw,17px)/1.7 var(--moon-font-body); text-align:center; }
+.moon-ceremony-reader {
+  overflow:auto; min-height:0; min-width:0; border:1px solid var(--moon-edge); border-radius:9px;
+  padding:13px 20px; color:var(--moon-ink); background:var(--moon-surface); box-shadow:0 2px 9px #101b2445,inset 0 1px #fff3;
+}
+.moon-ceremony-reader>h3 { font:650 23px/1.3 var(--moon-font-display); color:var(--moon-ink); border-bottom:1px solid var(--moon-edge); margin:0; padding-bottom:10px; }
+.moon-decision-show .show-victory .moon-finale-title h2 { font:650 clamp(31px,4.15vw,70px)/1.19 var(--moon-font-display); white-space:normal; animation:moon-verdict-arrive calc(.65s/var(--rate)) calc(.2s/var(--rate)) ease-out both; text-shadow:0 3px 14px #162125ac; }
+.moon-decision-show .show-victory .moon-finale-title { width:100%; align-self:auto; margin:0; padding:24px 12px 10px; }
+.moon-decision-show .show-victory .moon-finale-seal { animation:moon-verdict-arrive calc(.5s/var(--rate)) ease-out both; }
+.moon-decision-show .show-victory .moon-finale-title p { animation:moon-verdict-arrive calc(.45s/var(--rate)) calc(.45s/var(--rate)) ease-out both; }
+.moon-decision-show .show-victory .moon-finale-winners>div { animation:moon-verdict-arrive calc(.65s/var(--rate)) calc((.55s + var(--winner-index,0)*.12s)/var(--rate)) ease-out both; }
+.moon-decision-show .show-victory .moon-identity-group { animation:moon-verdict-arrive calc(.5s/var(--rate)) calc(.9s/var(--rate)) ease-out both; }
+.moon-decision-show .show-victory .moon-identity-group:nth-of-type(2) { animation-delay:calc(1.05s/var(--rate)); }
+.moon-decision-show .show-victory .moon-identity-group:nth-of-type(3) { animation-delay:calc(1.2s/var(--rate)); }
+.moon-decision-show .show-victory .moon-identity-group:nth-of-type(4) { animation-delay:calc(1.35s/var(--rate)); }
+.moon-decision-show>button { bottom:7px; right:13px; color:var(--moon-cloth-ink); background:var(--moon-cloth-console); border-color:var(--moon-cloth-seam); }
+@keyframes moon-verdict-arrive { from { opacity:0; transform:translateY(10px); } }
+@keyframes moon-verdict-depart { 0%,25% { filter:none; opacity:1; } 90%,100% { filter:grayscale(1); opacity:.45; } }
+:where(html[data-moon-viewport~="w-max-1000"]) {
+  .moon-decision-show .moon-ceremony-grid { height:auto; grid-template-columns:minmax(0,1fr); }
+  .moon-ceremony-stage { min-height:420px; }
+  .moon-ceremony-reader { max-height:none; }
+  .moon-finale-theatre .stage-panel .arena[data-seats] { min-height:360px; }
+}
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .moon-final-disclosed { display:none; }
+  .moon-ballot-metrics { padding:8px 0; }
+  .moon-ballot-metrics strong { font-size:29px; }
+  .moon-ballot-row { grid-template-columns:23px minmax(0,1fr); gap:7px; }
+  .moon-exile-name { padding:6px 9px; font-size:17px; }
+  .moon-exile-name em { display:block; margin:1px; }
+  .moon-exile-score { right:2%; bottom:5%; padding:5px 7px; }
+  .moon-identity-portrait { height:70px; }
+  .moon-identity-grid { gap:4px; }
+  .moon-identity-seat { padding-inline:2px; }
+  .moon-identity-status,.moon-identity-badge { font-size:9px; }
+  .moon-finale-theatre .stage-panel .arena[data-seats] { min-height:320px; }
+  .moon-finale-title { padding-top:19px; }
+  .moon-finale-title h2 { font-size:29px; }
+  .moon-finale-winners[data-count="8"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .moon-finale-winners[data-count="7"] { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .moon-finale-winners[data-count="6"] { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .moon-decision-show .show-scene { inset:0 0 50px; padding:6px; }
+  .moon-ceremony-stage { min-height:300px; }
+  .moon-ceremony-reader { padding:10px; }
+  .moon-ceremony-vote>div strong { font-size:12px; }
+  .moon-ceremony-stage:has(.moon-ceremony-verdict) { min-height:400px; }
+  .moon-ceremony-stage:has(.moon-tie-candidates:not([data-count="2"],[data-count="3"],[data-count="4"])) { min-height:520px; }
+  .moon-ceremony-stage:has(.moon-tie-candidates:is([data-count="9"],[data-count="10"],[data-count="11"],[data-count="12"])) { min-height:640px; }
+  .moon-tie-candidates { grid-template-columns:repeat(var(--tie-mobile-cols),minmax(0,1fr)); gap:5px; }
+  .moon-tie-candidate { padding:6px 3px; }
+  .moon-tie-portrait { width:min(100%,82px); }
+  .moon-ceremony-stubs.vote-stubs { gap:3px; }
+}
+@media(prefers-reduced-motion:reduce) { .moon-ballot-bar i,.moon-decision-show *, .moon-decision-show *::before { animation:none!important; transition:none!important; } }
+
+/* Keep the published verdict in view while the ranked list scrolls; the
+   full chronological vote history is still available in its own disclosure. */
+.moon-decision-scroll:has(>.moon-ballot-result),.moon-ceremony-reader:has(>.moon-ballot-result) {
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.moon-ballot-result { display:flex; flex-direction:column; flex:1 1 0; min-height:0; }
+.moon-ballot-metrics,.moon-ballot-verdict,.moon-ballot-pending { flex:none; }
+.moon-ballot-metrics { padding-block:8px 10px; }
+.moon-ballot-ranking { flex:1 1 auto; min-height:0; overflow:auto; scrollbar-width:thin; }
+.moon-ballot-row { flex:none; padding-block:7px 8px; }
+.moon-ballot-abstain { padding-block:8px; }
+.moon-ballot-face { width:clamp(33px,2.65vw,43px); height:clamp(33px,2.65vw,43px); }
+.moon-ballot-verdict { margin-top:8px; padding:7px 8px; }
+.moon-ballot-history { flex:none; margin:6px 0 0; padding:3px 0; }
+.moon-ballot-history[open] { max-height:44%; overflow:auto; }
+.moon-ceremony-reader>h3 { flex:none; }
+.moon-identity-portrait>.moon-decision-initial { position:absolute; inset:0; }
+:where(html[data-moon-viewport~="w-max-1000"]) {
+  .moon-decision-show .moon-ceremony-reader:has(>.moon-ballot-result) { min-height:400px; max-height:600px; }
+}
+
+/* Give the winners a genuine foreground, not thumbnails at the foot of
+   the backdrop. Explicit grid tracks protect the art from native button sizing. */
+.moon-finale-stage:has(>.moon-finale-winners) {
+  display:grid; grid-template-rows:minmax(0,43fr) minmax(0,57fr) auto;
+}
+.moon-finale-stage .moon-finale-title {
+  min-height:0; padding:30px 12px 4px; gap:3px;
+}
+.moon-finale-stage .moon-finale-title h2 {
+  font-size:clamp(29px,3.8vw,64px);
+}
+.moon-finale-winners {
+  height:100%; align-self:stretch; justify-self:center; padding:0 8%; gap:6px;
+}
+.moon-finale-winners> :is(button,div) {
+  grid-template-columns:minmax(0,1fr); justify-content:stretch; align-items:stretch; gap:2px;
+}
+.moon-finale-portrait { display:block; }
+.moon-finale-winners .moon-finale-portrait>.moon-decision-initial { position:absolute; inset:0; }
+.moon-finale-winners>button:hover { color:#fff4cb; }
+.moon-identity-seat { position:relative; gap:1px; }
+.moon-identity-seat:hover:not(:disabled) { color:var(--moon-ink); }
+.moon-identity-badge { position:absolute; top:5px; left:4px; z-index:2; margin:0; padding:2px 4px; }
+:where(html[data-moon-viewport~="w-min-1001"]) {
+  .moon-identity-heading { padding:2px 0 6px; }
+  .moon-identity-heading h3 { font-size:clamp(22px,1.9vw,29px); }
+  .moon-identity-group { margin-bottom:6px; }
+  .moon-identity-group h4 { padding:3px 6px; margin-bottom:4px; }
+  .moon-identity-grid { gap:5px; }
+  .moon-identity-seat { padding:3px 2px 4px; }
+  .moon-identity-portrait { height:clamp(44px,calc(7.65 * var(--moon-dvh,1dvh)),88px); }
+  .moon-identity-seat strong { font-size:clamp(13px,1.02vw,16px); line-height:1.25; }
+  .moon-identity-role { font-size:11px; line-height:1.2; }
+}
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .moon-finale-stage:has(>.moon-finale-winners) { grid-template-rows:minmax(0,47fr) minmax(0,53fr) auto; }
+  .moon-finale-stage .moon-finale-title { padding:12px 6px 1px; gap:1px; }
+  .moon-finale-winners { padding:0 3%; }
+  .moon-finale-winners[data-count="6"],.moon-finale-winners[data-count="7"],.moon-finale-winners[data-count="8"] { grid-auto-rows:minmax(0,1fr); }
+}

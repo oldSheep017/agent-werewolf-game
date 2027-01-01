@@ -1,0 +1,206 @@
+/* Phase 6 — shared workspace ergonomics. The actual cloth and paper colours
+   still come from the approved V2 material tokens, never a new theme. */
+html {
+  --moon-viewport-height:calc(100dvh / var(--ui-zoom,1));
+  --moon-viewport-width:calc(100vw / var(--ui-zoom,1));
+  --moon-dvh:calc(1dvh / var(--ui-zoom,1));
+}
+/* Theatre papers are body-level MUI portals, outside the zoomed #root.
+   Apply preferences to V2 utility dialogs as well, but not V1 or VideoStudio. */
+:where(html[data-moon-viewport]) .MuiDialog-paper.theatre-dialog {
+  zoom:var(--ui-zoom,1);
+  box-sizing:border-box;
+}
+:where(html[data-moon-viewport]) .MuiDialog-paper.theatre-dialog:not(.moon-archive-dialog,.moon-character-dialog,.moon-review-dialog,.moon-setup-dialog) {
+  max-width:calc(var(--moon-viewport-width) - 32px)!important;
+  max-height:calc(var(--moon-viewport-height) - 64px);
+}
+.MuiDialog-paper.theatre-dialog:is(.moon-archive-dialog,.moon-character-dialog,.moon-review-dialog) {
+  width:var(--moon-viewport-width);
+  max-width:var(--moon-viewport-width)!important;
+  height:var(--moon-viewport-height);
+  max-height:var(--moon-viewport-height);
+}
+.MuiDialog-paper.theatre-dialog.moon-setup-dialog {
+  max-width:calc(var(--moon-viewport-width) - 28px)!important;
+}
+:where(html[data-moon-viewport~="w-max-520"]) .MuiDialog-paper.theatre-dialog.moon-setup-dialog {
+  max-width:calc(var(--moon-viewport-width) - 16px)!important;
+}
+
+/* The archive, folio and review are the same upholstered reading desk. */
+:is(.moon-archive-workspace,.cast-book.moon-character-workspace,.moon-review-workspace) {
+  background-color:var(--moon-cloth);
+  background-image:radial-gradient(ellipse at 26% 0%,#def5bd20,transparent 65%),var(--moon-cloth-texture);
+  background-blend-mode:normal,overlay;
+  background-size:100% 100%,700px;
+}
+:is(.moon-archive-workspace,.cast-book.moon-character-workspace,.moon-review-workspace)[data-material="baize"] {
+  background-image:radial-gradient(ellipse at 26% 0%,#abc8f328,transparent 65%),var(--moon-cloth-texture);
+  background-size:100% 100%,570px;
+}
+.moon-workspace-header {
+  flex:none;display:flex;align-items:center;gap:clamp(12px,1.6vw,28px);
+  min-height:62px;padding:7px clamp(12px,1.65vw,30px);
+  background:linear-gradient(180deg,#ffffff08,#00000025);
+  border-bottom:1px solid #f9e5bd42;box-shadow:0 2px 8px #00000013;
+}
+.moon-workspace-header button,.moon-workspace-header nav span {
+  border:0;background:none;color:var(--moon-cloth-ink);
+  font:600 clamp(13px,1.05vw,16px)/1.5 var(--moon-font-body);
+  white-space:nowrap;min-height:40px;padding:5px 2px;
+}
+.moon-workspace-header .moon-workspace-brand { display:flex;align-items:center;gap:7px;padding:0;flex:none; }
+.moon-workspace-brand img { display:block;width:clamp(108px,11vw,176px);max-height:43px;object-fit:contain;filter:drop-shadow(0 0 1px #fff1d7) drop-shadow(0 0 1px #fff1d7); }
+.moon-workspace-brand svg { width:20px;height:20px;flex:none; }
+.moon-workspace-header nav { display:flex;align-items:center;align-self:stretch;gap:clamp(9px,1.6vw,26px);border-left:1px solid #f2e8d33b;padding-left:clamp(8px,1.4vw,25px);min-width:0; }
+.moon-workspace-header nav [aria-current="page"] { position:relative;align-self:stretch;display:grid;place-items:center;color:var(--moon-cloth-glint); }
+.moon-workspace-header nav [aria-current="page"]::after { content:"";position:absolute;bottom:0;left:2px;right:2px;height:2px;border-radius:2px;background:var(--moon-cloth-glint); }
+.moon-workspace-tools { display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,1.2vw,20px);margin-left:auto;flex:none; }
+.moon-workspace-header button:enabled:hover { color:var(--moon-cloth-glint); }
+.moon-workspace-header button:focus-visible { outline:2px solid var(--moon-cloth-focus);outline-offset:2px; }
+.moon-workspace-header .moon-theme-toggle { display:flex;align-items:center;gap:5px; }
+.moon-workspace-header .moon-theme-track { --moon-normal:200ms;--moon-ease:ease-out;background:#0004;border-color:#fff4; }
+.moon-workspace-header .moon-theme-track i { background:var(--moon-cloth-glint); }
+.moon-workspace-header .moon-theme-symbol { font:21px/1 serif; }
+:where(html[data-moon-viewport~="w-max-900"]) .moon-workspace-header { flex-wrap:wrap;gap:4px 12px; }
+:where(html[data-moon-viewport~="w-max-900"]) .moon-workspace-header nav { order:3;flex:1 1 100%;justify-content:flex-start;gap:clamp(10px,3vw,32px);border-left:0;border-top:1px solid #f2e8d32d;padding:1px 0 0;overflow-x:auto; }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-workspace-header { padding:6px 10px; }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-workspace-header nav { justify-content:space-between;gap:6px; }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-workspace-header nav :is(button,span) { font-size:12px;min-height:38px; }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-workspace-brand img { width:106px;max-height:35px; }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-workspace-tools { gap:8px; }
+:where(html[data-moon-viewport~="w-max-520"]) .moon-workspace-header .moon-theme-track { display:none; }
+
+/* Visible keyboard interaction over both cloth and paper, no extra ornaments. */
+.app.cinema.moon-v2-theatre :is(button,a):focus-visible { outline:2px solid var(--moon-cloth-focus);outline-offset:2px; }
+.app.cinema.moon-v2-theatre .chronicle :is(button,a,[tabindex]):focus-visible { outline-color:var(--moon-focus);outline-offset:-2px; }
+@media(prefers-reduced-motion:reduce) {
+  .moon-workspace-header *, .moon-theme-toggle * { transition:none!important; }
+}
+.moon-archive-load {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;min-height:0;
+  overflow:auto;background:var(--moon-surface);color:var(--moon-ink);
+  border:1px solid var(--moon-edge);border-radius:9px;box-shadow:0 8px 22px #0003;
+}
+.moon-archive-load>img { width:100%;height:100%;min-height:210px;max-height:420px;object-fit:cover; }
+.moon-archive-load-message { padding:clamp(20px,3vw,44px);align-self:center; }
+.moon-archive-load-message h2 { margin:0;font:650 clamp(20px,2vw,29px)/1.4 var(--moon-font-display,var(--stage-heading,serif)); }
+.moon-archive-load-message p { margin:8px 0 18px; }
+.moon-archive-load-message button { background:var(--moon-cloth-console,#174b35);color:var(--moon-cloth-ink,#fff6e4);border:1px solid var(--moon-cloth-seam,#80a68c);border-radius:5px;min-height:42px;padding:8px 17px; }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-archive-load { grid-template-columns:minmax(0,1fr); }
+:where(html[data-moon-viewport~="w-max-660"]) .moon-archive-load>img { min-height:140px;max-height:210px; }
+:where(html[data-moon-viewport~="w-max-520"]) .moon-header-tools .moon-theme-track { display:none; }
+:where(html[data-moon-viewport~="w-max-520"]) .moon-shell .moon-primary-nav { gap:6px;overflow-x:auto; }
+
+/* Lightweight scroll affordances that follow the paper rather than a generic
+   black scrollbar; preserve the native keyboard and touch behaviour. */
+:is(.moon-archive-workspace,.moon-character-workspace,.moon-review-workspace,.moon-setup) {
+  scrollbar-color:var(--moon-edge) transparent;
+  scrollbar-width:thin;
+}
+:is(.moon-archive-workspace,.moon-character-workspace,.moon-review-workspace) .moon-workspace-header {
+  scrollbar-color:var(--moon-cloth-seam) transparent;
+}
+
+/* Phase 6B — retain the wide reading composition, but never allow a camera
+   menu or a wrapped control strip to extend beyond the available viewport. */
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices.moon-camera-choices {
+  box-sizing:border-box;
+  width:min(285px,var(--moon-menu-width,max(0px,calc(var(--moon-viewport-width) - 16px))));
+  left:var(--moon-menu-x,0px);right:auto;
+  bottom:calc(100% + 8px);top:auto;margin:0;
+  max-height:var(--moon-menu-height,calc(var(--moon-viewport-height) - 20px));
+  overflow:auto;overscroll-behavior:contain;align-content:start;
+  scrollbar-width:thin;scrollbar-color:var(--moon-edge) transparent;
+  border-radius:8px;box-shadow:0 8px 24px #0005, inset 0 1px 0 #ffffff20;
+}
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices.moon-camera-choices[data-side="below"] {
+  bottom:auto;top:calc(100% + 8px);transform-origin:top left;
+}
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices.moon-camera-choices button {
+  min-width:0;min-height:34px;padding:6px 9px;color:var(--moon-ink);
+}
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices.moon-camera-choices button[aria-pressed="true"] {
+  background:var(--moon-action);color:var(--moon-onAction);
+}
+.app.cinema.moon-v2-theatre .moon-camera-host .camera-choices.moon-camera-choices button:focus-visible {
+  outline-color:var(--moon-focus);outline-offset:-2px;
+}
+.app.cinema.moon-v2-theatre .moon-reader-name strong { overflow-wrap:anywhere; }
+.app.cinema.moon-v2-theatre .moon-reader-footer { flex-wrap:wrap;gap:4px 10px; }
+.app.cinema.moon-v2-theatre .moon-reader-footer .moon-follow-toggle { margin-left:auto; }
+.app.cinema.moon-v2-theatre .moon-reader-state { max-width:44%;white-space:normal;overflow-wrap:anywhere; }
+.app.cinema.moon-v2-theatre .moon-reader-state i { flex:none; }
+.app.cinema.moon-v2-theatre .moon-reader-scroll { scrollbar-gutter:stable; }
+.app.cinema.moon-v2-theatre[data-scene]>.control-bar { inset:auto;min-width:0; }
+.app.cinema.moon-v2-theatre .control-bar .timeline-scrub { min-width:0;flex-wrap:wrap; }
+.app.cinema.moon-v2-theatre .control-bar .timeline-scrub > .MuiSlider-root { min-width:60px; }
+.app.cinema.moon-v2-theatre .film-header h2 { min-width:0;overflow-wrap:anywhere; }
+.app.cinema.moon-v2-theatre .film-actions .film-options { min-width:36px;min-height:36px; }
+/* The compact-height desktop theatre is allowed to grow with the actual
+   control rows and roster rather than leaving them outside the cloth. */
+:where(html[data-moon-viewport~="w-min-1001"][data-moon-viewport~="h-max-820"]) {
+  .app.cinema.moon-v2-theatre[data-material][data-scene] {
+    height:auto;min-height:var(--moon-viewport-height);
+  }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout {
+    flex:1 0 auto;min-height:max(455px,calc(var(--moon-viewport-height) - 178px));
+  }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout:has(.moon-cast-rail:is([data-count="9"],[data-count="12"])) {
+    min-height:max(490px,calc(var(--moon-viewport-height) - 178px));
+  }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout:has(.night-ritual) {
+    min-height:max(540px,calc(var(--moon-viewport-height) - 178px));
+  }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout.log-collapsed {
+    min-height:max(560px,calc(var(--moon-viewport-height) - 178px));
+  }
+  .app.cinema.moon-v2-theatre[data-material] .theatre-layout:not(.log-collapsed) .chronicle {
+    /* A scrolling paper's long text must not determine the grid's intrinsic
+       height. Size it to the stage row instead, so both panels align. */
+    height:auto;contain:size;align-self:stretch;
+  }
+}
+/* On phones, wrap header actions and keep the event slider and export
+   reachable even at 120% zoom. Do not hide functional controls. */
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .app.cinema.moon-v2-theatre[data-material] .film-header h2 { flex:1 1 120px; }
+  .app.cinema.moon-v2-theatre[data-material] .film-actions { flex-wrap:wrap;justify-content:space-between;gap:6px 8px; }
+  .app.cinema.moon-v2-theatre[data-material] .film-actions .log-toggle { min-height:36px;white-space:nowrap; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls { flex:1 1 100%;width:100%; }
+  .app.cinema.moon-v2-theatre[data-material] .timeline-scrub { flex:1 1 100%;width:100%;gap:6px; }
+  .app.cinema.moon-v2-theatre[data-material] .timeline-scrub > .MuiSlider-root { flex:1 0 64px;min-width:64px;margin-inline:2px; }
+  .app.cinema.moon-v2-theatre[data-material] .timeline-scrub > span:not(.MuiSlider-root) { min-width:0;font-size:11px; }
+  .app.cinema.moon-v2-theatre[data-material] .timeline-scrub > button { flex:none;padding-inline:6px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-reader-speaker { gap:8px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-reader-name strong { font-size:clamp(19px,5vw,24px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-reader-state { font-size:12px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-reader-footer :is(.moon-reader-resume,.moon-follow-toggle) { min-height:36px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-camera-host .camera-choices button { min-height:40px; }
+}
+
+/* Gentle feedback, not another decorative animation. Do not affect
+   stage cues, model timing, or the user's reduced-motion setting. */
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion="off"]) :is(.moon-workspace-header,.moon-shell .moon-primary-nav,.moon-archive-actions,.moon-review-filters,.moon-character-roster) button,
+  html:not([data-motion="off"]) .moon-archive-row,
+  html:not([data-motion="off"]) .moon-review-event {
+    transition:background-color 140ms ease-out,border-color 140ms ease-out,color 140ms ease-out,box-shadow 140ms ease-out;
+  }
+  html:not([data-motion="off"]) .moon-follow-toggle>span>i { transition:left 150ms ease-out,background-color 150ms ease-out; }
+}
+
+/* Keep the longest existing role label readable alongside twelve portraits. */
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-figure:has(.moon-night-role-card) {
+  grid-template-columns:minmax(0,1fr) minmax(32px,39%);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-night-role-card strong { white-space:normal;overflow-wrap:anywhere;line-height:1.25; }
+.app.cinema.moon-v2-theatre[data-material] .moon-night-action-current>div { min-width:0;overflow-wrap:anywhere; }
+
+/* In the stacked phone layout, keep playback within thumb reach while
+   the reader and cast scroll. Short landscape screens retain normal flow
+   so the control rows cannot consume most of the available height. */
+:where(html[data-moon-viewport~="w-max-600"][data-moon-viewport~="h-min-680"]) .app.cinema.moon-v2-theatre[data-material][data-scene]>.control-bar {
+  position:sticky;top:auto;bottom:0;z-index:31;
+}

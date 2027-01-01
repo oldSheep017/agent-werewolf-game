@@ -254,7 +254,7 @@ export function PostgameAnalysisReport({ report, voices }: { report: PostgameAna
           </div>
         </div>
         {report.mode !== "model" || !voices ? (
-          <p className="analysis-voices-empty">本局是规则机器人对局，没有模型赛后发言。</p>
+          <p className="analysis-voices-empty">{report.mode !== "model" ? "本局是规则机器人对局，没有模型赛后发言。" : "暂无已保存的模型赛后发言。"}</p>
         ) : voices.status === "pending" && voices.remarks.every((item) => !item.text) ? (
           <p className="analysis-voices-empty">正在请各位玩家说话。</p>
         ) : voices.status === "error" && voices.remarks.every((item) => !item.text) ? (

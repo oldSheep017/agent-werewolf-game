@@ -1,5 +1,5 @@
 import { acquireExecutionLock, gameLockPath, type ExecutionLock } from "./execution-lock";
-import { budgetPolicy, type BudgetPolicy } from "./request-budget";
+import { budgetPolicy, budgetQuotes, type BudgetPolicy } from "./request-budget";
 import { ActionStore } from "./action-capture";
 import { DEFAULT_WIN_RULE, isWinRule } from "../shared/victory";
 import { recordVoice, openObservatory } from "./observatory";
@@ -81,7 +81,11 @@ export function createApi(
   const characters = new CharacterBook(dataDir);
   const people = createCharacterEngine(dataDir, characters);
   const catalog = new ModelCatalog(dataDir);
-  const settings = () => ({ ...config(), ...catalog.info(), rules: RULES, requestBudgetDefaults:budgetPolicy(120) });
+  const settings = () => {
+    const current = config();
+    return { ...current, ...catalog.info(), rules: RULES, requestBudgetDefaults:budgetPolicy(120),
+      budgetPrices: budgetQuotes(current.agents) };
+  };
   const defaultMode = catalog.active().length ? "model" : "demo";
   const restoreId = process.env.WEREWOLF_RESTORE_ID;
   let activeLock:ExecutionLock|undefined;
@@ -303,8 +307,10 @@ export function createApi(
         if (last.stage !== "finished" || !last.result)
           throw new Error("对局尚未结束，暂时无法生成赛后复盘");
         const report = buildPostgameAnalysis(last);
-        if (last.mode === "model" && process.env.MODEL_AUTO_REVIEW === "1" && !last.requestBudget?.stop && last.requestBudget?.policy.costMicros === undefined) void beginVoiceReview(last, dataDir);
-        send(res, 200, { ...report, voices: last.mode === "model" ? voiceSnapshot(dataDir, last.id) : null });
+        const voiceReviewAvailable = last.mode === "model" && process.env.MODEL_AUTO_REVIEW === "1" && !last.requestBudget?.stop && last.requestBudget?.policy.costMicros === undefined;
+        // Historical V2 reads must not start optional paid commentary jobs.
+        if (voiceReviewAvailable && url.searchParams.get("readOnly")!=="1") void beginVoiceReview(last, dataDir);
+        send(res, 200, { ...report, voiceReviewAvailable, voices: last.mode === "model" ? voiceSnapshot(dataDir, last.id) : null });
         return true;
       }
       if (req.method === "GET" && url.pathname === "/api/records") {

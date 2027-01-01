@@ -1,0 +1,378 @@
+/* One motion language for the whole theatre: damped, unhurried, long-tail ease-out.
+   Loaded last so it tunes every surface without fighting specificity. */
+:root {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.7, 0.2);
+  --t-fast: 320ms;
+  --t-med: 460ms;
+  --t-slow: 640ms;
+  --t-scene: 900ms;
+  --rise: 12px;
+  --rise-sm: 8px;
+  --stagger: 48ms;
+  --glass-blur: 16px;
+}
+html[data-motion="simple"] {
+  --t-fast: 160ms;
+  --t-med: 220ms;
+  --t-slow: 260ms;
+  --t-scene: 320ms;
+  --stagger: 0ms;
+  --rise: 6px;
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(var(--rise)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes seat-in {
+  from { opacity: 0; transform: translateY(var(--rise-sm)) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes scene-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Micro-interactions: every control answers with weight, never with a snap. */
+html:not([data-motion="off"]) button,
+html:not([data-motion="off"]) .masthead nav button,
+html:not([data-motion="off"]) a.enter,
+html:not([data-motion="off"]) a.watch {
+  transition:
+    background var(--t-fast) var(--ease-soft),
+    color var(--t-fast) var(--ease-soft),
+    border-color var(--t-fast) var(--ease-soft),
+    opacity var(--t-fast) var(--ease-soft),
+    box-shadow var(--t-fast) var(--ease-soft),
+    transform var(--t-fast) var(--ease-soft);
+}
+/* The house key controls carry their own .1s snap; retune them to the same weight. */
+html:not([data-motion="off"]) .app.cinema :is(.film-actions, .chronicle-heading, .playback-controls, .timeline-scrub, .chapter-rail) button,
+html:not([data-motion="off"]) .app.cinema :is(.replay-banner button, button.immersive-exit, button.back-to-lobby, #theatre-tools :is(nav, .music-controls, .cast-directory) button) {
+  transition:
+    transform var(--t-fast) var(--ease-soft),
+    filter var(--t-fast) var(--ease-soft),
+    box-shadow var(--t-fast) var(--ease-soft),
+    background var(--t-fast) var(--ease-soft),
+    color var(--t-fast) var(--ease-soft),
+    border-color var(--t-fast) var(--ease-soft),
+    opacity var(--t-fast) var(--ease-soft);
+}
+html:not([data-motion="off"]) .app.cinema :is(.film-actions, .chronicle-heading, .playback-controls, .timeline-scrub, .chapter-rail) button:active:not(:disabled),
+html:not([data-motion="off"]) .app.cinema :is(.replay-banner button, button.immersive-exit, button.back-to-lobby, #theatre-tools :is(nav, .music-controls, .cast-directory) button):active:not(:disabled) {
+  transition-duration: 120ms;
+}
+html:not([data-motion="off"]) button:hover:not(:disabled),
+html:not([data-motion="off"]) a.enter:hover,
+html:not([data-motion="off"]) a.watch:hover {
+  transform: translateY(-1px);
+}
+html:not([data-motion="off"]) button:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+  transition-duration: 120ms;
+}
+html:not([data-motion="off"]) .player,
+html:not([data-motion="off"]) .player-portrait,
+html:not([data-motion="off"]) .seat-plaque,
+html:not([data-motion="off"]) .portrait,
+html:not([data-motion="off"]) .agent-avatar {
+  transition:
+    opacity var(--t-med) var(--ease-inout),
+    filter var(--t-med) var(--ease-inout),
+    transform var(--t-med) var(--ease-soft),
+    box-shadow var(--t-med) var(--ease-soft),
+    border-color var(--t-med) var(--ease-soft),
+    outline-color var(--t-med) var(--ease-soft);
+}
+html:not([data-motion="off"]) .arena .player:hover {
+  transform: translateY(-2px);
+}
+html:not([data-motion="off"]) .identity-modal .identity-card,
+html:not([data-motion="off"]) .cast-directory button,
+html:not([data-motion="off"]) .role-roster > * {
+  transition:
+    transform var(--t-fast) var(--ease-soft),
+    box-shadow var(--t-fast) var(--ease-soft),
+    background var(--t-fast) var(--ease-soft),
+    border-color var(--t-fast) var(--ease-soft);
+}
+html:not([data-motion="off"]) .identity-modal .identity-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 2px 4px #00000014, 0 14px 34px #00000029;
+}
+
+/* Entrances: fade and gentle rise, staggered like water finding its level. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="full"] .lobby > .lobby-tools,
+  html[data-motion="full"] .lobby > .lobby-title,
+  html[data-motion="full"] .lobby > .lobby-setup,
+  html[data-motion="full"] .lobby > .lobby-links {
+    animation: rise-in var(--t-slow) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .lobby > .lobby-title { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] .lobby > .lobby-setup { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] .lobby > .lobby-links { animation-delay: calc(var(--stagger) * 3); }
+
+  html[data-motion="full"] .hero .kicker,
+  html[data-motion="full"] .hero-copy > h1,
+  html[data-motion="full"] .hero-copy > p,
+  html[data-motion="full"] .hero .actions,
+  html[data-motion="full"] .hero .switcher {
+    animation: rise-in var(--t-slow) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .hero-copy > h1 { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] .hero-copy > p { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] .hero .actions { animation-delay: calc(var(--stagger) * 3); }
+  html[data-motion="full"] .hero .switcher { animation-delay: calc(var(--stagger) * 4); }
+
+  html[data-motion="full"] .arena button.player {
+    animation: seat-in var(--t-slow) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .arena button.player:nth-of-type(2) { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] .arena button.player:nth-of-type(3) { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] .arena button.player:nth-of-type(4) { animation-delay: calc(var(--stagger) * 3); }
+  html[data-motion="full"] .arena button.player:nth-of-type(5) { animation-delay: calc(var(--stagger) * 4); }
+  html[data-motion="full"] .arena button.player:nth-of-type(6) { animation-delay: calc(var(--stagger) * 5); }
+  html[data-motion="full"] .arena button.player:nth-of-type(7) { animation-delay: calc(var(--stagger) * 6); }
+  html[data-motion="full"] .arena button.player:nth-of-type(8) { animation-delay: calc(var(--stagger) * 7); }
+  html[data-motion="full"] .arena button.player:nth-of-type(9) { animation-delay: calc(var(--stagger) * 8); }
+  html[data-motion="full"] .arena button.player:nth-of-type(10) { animation-delay: calc(var(--stagger) * 9); }
+  html[data-motion="full"] .arena button.player:nth-of-type(11) { animation-delay: calc(var(--stagger) * 10); }
+  html[data-motion="full"] .arena button.player:nth-of-type(12) { animation-delay: calc(var(--stagger) * 11); }
+
+  html[data-motion="full"] .stage-panel > .speech-caption,
+  html[data-motion="full"] .stage-panel > .night-ritual,
+  html[data-motion="full"] .stage-panel > .scene-caption {
+    animation: rise-in var(--t-med) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .speech-caption > div > p {
+    animation: fade-in var(--t-fast) var(--ease-soft) both;
+  }
+
+  html[data-motion="full"] .log-phase,
+  html[data-motion="full"] .log-phase .event {
+    animation: rise-in var(--t-med) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .log-phase .event:nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] .log-phase .event:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] .log-phase .event:nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  html[data-motion="full"] .log-phase .event:nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  html[data-motion="full"] .log-phase .event:nth-child(n + 6) { animation-delay: calc(var(--stagger) * 5); }
+
+  html[data-motion="full"] .theatre-dialog .dialog-body > * {
+    animation: rise-in var(--t-med) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .theatre-dialog .dialog-body > *:nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] .theatre-dialog .dialog-body > *:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] .theatre-dialog .dialog-body > *:nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  html[data-motion="full"] .theatre-dialog .dialog-body > *:nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  html[data-motion="full"] .theatre-dialog .dialog-body > *:nth-child(n + 6) { animation-delay: calc(var(--stagger) * 5); }
+
+  html[data-motion="full"] .cast-directory > div > button,
+  html[data-motion="full"] .role-roster > * {
+    animation: rise-in var(--t-med) var(--ease-glide) both;
+  }
+  html[data-motion="full"] :is(.cast-directory > div, .role-roster) > *:nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] :is(.cast-directory > div, .role-roster) > *:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] :is(.cast-directory > div, .role-roster) > *:nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  html[data-motion="full"] :is(.cast-directory > div, .role-roster) > *:nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  html[data-motion="full"] :is(.cast-directory > div, .role-roster) > *:nth-child(n + 6) { animation-delay: calc(var(--stagger) * 5); }
+
+  /* Scroll-driven depth on the entrance site, where supported. */
+  @supports (animation-timeline: view()) {
+    html[data-motion="full"] body:has(#home.hero) main > section.chapter {
+      animation: rise-in linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 55%;
+    }
+  }
+}
+
+/* Breathing: slow damped sine, never a blink. */
+@keyframes ritual-breath {
+  0%, 100% { box-shadow: 0 0 0 1px #1f4d3a30, 0 0 10px #1f4d3a14; }
+  50% { box-shadow: 0 0 0 1px #d5ebe050, 0 0 18px #1f4d3a33; }
+}
+@keyframes ritual-pulse {
+  0%, 100% { transform: scale(0.86); opacity: 0.55; }
+  50% { transform: scale(1.05); opacity: 0.95; }
+}
+@keyframes ritual-dot {
+  0%, 100% { opacity: 0.3; transform: translateY(0); }
+  50% { opacity: 0.9; transform: translateY(-1.5px); }
+}
+@keyframes ritual-bob {
+  0%, 100% { transform: translateY(0) rotate(-1.2deg); }
+  50% { transform: translateY(-4px) rotate(1.4deg); }
+}
+@keyframes ritual-pop {
+  from { opacity: 0; transform: translate(10px, 12px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes caret-breath {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+@keyframes glow-breath {
+  0%, 100% { box-shadow: 0 0 18px 5px #ffbc59a8; }
+  50% { box-shadow: 0 0 26px 7px #ffbc59c4; }
+}
+@keyframes status-breath {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+html[data-motion="full"] .ritual-step.current { animation: ritual-breath 3.6s var(--ease-inout) infinite; }
+html[data-motion="full"] .ritual-pulse { animation: ritual-pulse 3.2s var(--ease-inout) infinite; }
+html[data-motion="full"] .ritual-breath { animation: ritual-pulse 3.8s var(--ease-inout) infinite; }
+html[data-motion="full"] .ritual-dots b { animation: ritual-dot 2.2s var(--ease-inout) infinite; }
+html[data-motion="full"] .ritual-dots b:nth-child(2) { animation-delay: 0.32s; }
+html[data-motion="full"] .ritual-dots b:nth-child(3) { animation-delay: 0.64s; }
+html[data-motion="full"] .ritual-mascot {
+  animation: ritual-pop var(--t-slow) var(--ease-glide) both, ritual-bob 4.8s var(--ease-inout) var(--t-slow) infinite;
+}
+html[data-motion="full"] .stream-caret { animation: caret-breath 1.6s var(--ease-inout) infinite; }
+html[data-motion="full"] .status-light.on { animation: status-breath 4s var(--ease-inout) infinite; }
+html[data-motion="full"] .cinema .arena[data-seats] .player.is-speaking .player-portrait {
+  animation: glow-breath 4.2s var(--ease-inout) infinite;
+}
+
+/* Scene crossfade: the old light lingers and dissolves into the new. */
+.scene-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: center / 100% 100% no-repeat;
+  filter: brightness(var(--art-light, 1));
+  animation: scene-fade-out var(--t-scene) var(--ease-inout) forwards;
+}
+
+/* Frosted glass on floating surfaces; paper stays legible through it. */
+#theatre-tools {
+  background: color-mix(in srgb, #202c3d 84%, transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(0.92);
+}
+.camera-choices,
+.replay-banner {
+  backdrop-filter: blur(10px) saturate(0.92);
+}
+.MuiDialog-paper.theatre-dialog {
+  background-color: color-mix(in srgb, #fffcf5 88%, transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(0.92);
+}
+body:has(.app.is-night) .MuiDialog-paper.theatre-dialog {
+  background-color: color-mix(in srgb, #303d60 88%, transparent);
+}
+
+/* Film grain: one static whisper over the stage, no flicker. */
+.app.cinema .stage-panel .arena[data-seats]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Reading surfaces scroll with inertia and wear the house scrollbar. */
+.log-scroll,
+.theatre-dialog .dialog-body,
+#theatre-tools {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge, #d9d3c6) transparent;
+}
+.log-scroll::-webkit-scrollbar,
+.theatre-dialog .dialog-body::-webkit-scrollbar,
+#theatre-tools::-webkit-scrollbar {
+  width: 9px;
+}
+.log-scroll::-webkit-scrollbar-track,
+.theatre-dialog .dialog-body::-webkit-scrollbar-track,
+#theatre-tools::-webkit-scrollbar-track {
+  background: transparent;
+}
+.log-scroll::-webkit-scrollbar-thumb,
+.theatre-dialog .dialog-body::-webkit-scrollbar-thumb,
+#theatre-tools::-webkit-scrollbar-thumb {
+  background: var(--edge, #d9d3c6);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+.log-scroll::-webkit-scrollbar-thumb:hover,
+.theatre-dialog .dialog-body::-webkit-scrollbar-thumb:hover,
+#theatre-tools::-webkit-scrollbar-thumb:hover {
+  background: var(--accent, #765026);
+  background-clip: content-box;
+}
+
+/* The stage is a living set: the backdrop drifts almost imperceptibly, like a held breath. */
+@keyframes stage-drift {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="full"] .app.cinema .stage-panel .arena[data-seats]::before {
+    transform-origin: 50% 42%;
+    animation: stage-drift 26s var(--ease-inout) infinite alternate;
+  }
+}
+
+/* Phase titles dissolve instead of cutting. */
+.phase-swap { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="full"] .phase-swap { animation: fade-in var(--t-med) var(--ease-soft) both; }
+}
+
+/* God view: identity cards surface one after another, like cards laid on the table. */
+@keyframes card-reveal {
+  from { opacity: 0; transform: translateY(6px) rotate(-5deg) scale(0.88); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="full"] .arena .player-role-card,
+  html[data-motion="full"] .arena .sheriff-badge {
+    transform-origin: bottom center;
+    animation: card-reveal var(--t-med) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .arena button.player:nth-of-type(2) :is(.player-role-card, .sheriff-badge) { animation-delay: calc(var(--stagger) * 1); }
+  html[data-motion="full"] .arena button.player:nth-of-type(3) :is(.player-role-card, .sheriff-badge) { animation-delay: calc(var(--stagger) * 2); }
+  html[data-motion="full"] .arena button.player:nth-of-type(4) :is(.player-role-card, .sheriff-badge) { animation-delay: calc(var(--stagger) * 3); }
+  html[data-motion="full"] .arena button.player:nth-of-type(5) :is(.player-role-card, .sheriff-badge) { animation-delay: calc(var(--stagger) * 4); }
+  html[data-motion="full"] .arena button.player:nth-of-type(n + 6) :is(.player-role-card, .sheriff-badge) { animation-delay: calc(var(--stagger) * 5); }
+}
+
+/* Structural toggles glide: the log panel slides in, the stage breathes wider. */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+html:not([data-motion="off"]) .app.cinema .stage-panel .arena[data-seats] {
+  transition: height var(--t-med) var(--ease-inout);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="full"] .app.cinema .theatre-layout > .chronicle {
+    animation: panel-in var(--t-med) var(--ease-glide) both;
+  }
+  html[data-motion="full"] .chronicle [role="tabpanel"],
+  html[data-motion="full"] .profile [role="tabpanel"] {
+    animation: fade-in var(--t-fast) var(--ease-soft) both;
+  }
+}

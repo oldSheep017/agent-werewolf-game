@@ -13,6 +13,7 @@ import "./home.css";
 import "./cast.css";
 import { GuideStage } from "./GuideStage";
 import "./guide.css";
+import "../motion.css";
 
 const nav = [
   ["home", "首页"], ["about", "剧场介绍"], ["cast", "人物志"], ["roles", "身份图鉴"], ["guide", "观战指南"],

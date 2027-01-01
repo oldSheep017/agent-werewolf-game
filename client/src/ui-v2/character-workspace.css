@@ -1,0 +1,185 @@
+/* Phase 5C — a character folio laid on the same upholstered desk as the
+   theatre. The gallery artwork is real character art, not a flattened UI. */
+.moon-character-dialog.theatre-dialog {
+  margin:0;width:100%;max-width:100%!important;height:var(--moon-viewport-height,100dvh);max-height:var(--moon-viewport-height,100dvh);
+  border:0;border-radius:0;box-shadow:none;overflow:hidden;
+}
+.moon-character-dialog.theatre-dialog>.dialog-close { display:none; }
+.moon-character-dialog.theatre-dialog>.dialog-body.MuiDialogContent-root {
+  padding:0;margin:0;overflow:hidden;min-height:0;display:flex;
+}
+.cast-book.moon-character-workspace {
+  --character-gutter:clamp(10px,1.2vw,23px);
+  --character-reading:clamp(15px,1.05vw,19px);
+  display:flex;flex-direction:column;min-width:0;min-height:0;width:100%;height:100%;
+  color:var(--moon-cloth-ink);font:400 14px/1.65 var(--moon-font-body);
+}
+html[data-reading=small] .moon-character-workspace { --character-reading:14px; }
+html[data-reading=large] .moon-character-workspace { --character-reading:clamp(18px,1.4vw,23px); }
+.moon-character-workspace * { box-sizing:border-box; }
+.moon-character-workspace button { min-width:0;cursor:pointer; }
+.moon-character-workspace button:disabled { cursor:default;opacity:.55; }
+.moon-character-workspace :is(button,summary,[tabindex]):focus-visible { outline:2px solid var(--moon-focus);outline-offset:-2px; }
+.moon-character-layout {
+  flex:1 1 0;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(215px,27fr) minmax(0,73fr);
+  gap:clamp(8px,0.8vw,14px);padding:var(--character-gutter);
+}
+.moon-character-workspace .cast-spread {
+  display:grid;grid-template-columns:minmax(0,48fr) minmax(0,52fr);grid-template-rows:minmax(0,1fr);
+  min-width:0;min-height:0;max-height:none;gap:clamp(8px,.8vw,14px);
+}
+.moon-character-rail,.moon-character-workspace :is(.cast-bio,.cast-editor),.moon-character-state {
+  display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;
+  color:var(--moon-ink);background:var(--moon-surface);
+  background-image:radial-gradient(ellipse at 0% 0%,#fff7df4a,transparent 60%);
+  border:1px solid var(--moon-edge);border-radius:10px;
+  box-shadow:0 5px 16px #08171054,inset 0 1px 0 #ffffff32;
+}
+.moon-character-workspace[data-moon-theme="night"] :is(.moon-character-rail,.cast-bio,.cast-editor) { background-image:radial-gradient(ellipse at 0% 0%,#96b3e00d,transparent 60%); }
+.moon-character-rail { padding:clamp(10px,1vw,18px);border-radius:16px 6px 6px 16px; }
+.moon-character-rail-head { flex:none;text-align:center;padding:0 0 10px;border-bottom:1px solid var(--moon-edge); }
+.moon-character-rail-head h2 { margin:0;color:var(--moon-ink);font:650 clamp(24px,2.4vw,42px)/1.35 var(--moon-font-display);letter-spacing:.08em; }
+.moon-character-rail-head small { font-size:13px;color:var(--moon-muted);letter-spacing:.08em; }
+.moon-character-workspace .moon-character-roster {
+  flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-auto-rows:clamp(95px,calc((var(--moon-viewport-height,100dvh) - 215px)/4),180px);align-content:start;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--moon-edge) transparent;
+  gap:5px;padding:7px 2px 5px;margin:0;border:0;
+}
+.moon-character-workspace .moon-character-roster button {
+  position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:0;min-height:0;min-width:0;
+  padding:3px 2px 4px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--moon-ink);
+}
+.moon-character-workspace .moon-character-roster button:hover:not(:disabled) { background:var(--moon-inset);border-color:var(--moon-edge); }
+.moon-character-workspace .moon-character-roster button[aria-pressed="true"],
+.moon-character-workspace .moon-character-roster button[aria-pressed="true"]:hover:not(:disabled) {
+  background:var(--moon-cloth-console);color:var(--moon-cloth-ink);border-color:var(--moon-cloth-glint);
+  box-shadow:inset 0 0 0 1px var(--moon-cloth-glint),0 2px 5px #0f241e38;
+}
+.moon-character-workspace .moon-character-roster .moon-character-tile-art {
+  flex:1 1 0;display:grid;place-items:center;width:100%;min-height:0;overflow:hidden;
+}
+.moon-character-workspace .moon-character-roster :is(img,i) {
+  display:block;width:100%;height:100%;min-height:0;border-radius:0;background:none;object-fit:contain;object-position:center bottom;
+}
+.moon-character-workspace .moon-character-roster i { display:grid;place-items:center;font:650 34px var(--moon-font-display);color:var(--moon-accent); }
+.moon-character-workspace .moon-character-roster .moon-character-tile-name {
+  flex:none;display:block;width:100%;padding:2px 0 0;text-align:center;font:600 clamp(14px,1.2vw,19px)/1.45 var(--moon-font-display);
+}
+.moon-character-workspace .moon-character-rail .cast-new {
+  flex:none;margin:7px 0 0;width:100%;border-radius:5px;padding:7px 8px;
+  border:1px solid var(--moon-edge);background:transparent;color:var(--moon-ink);
+}
+.moon-character-workspace .moon-character-rail .cast-new:hover:not(:disabled) { background:var(--moon-inset);color:var(--moon-ink);border-color:var(--moon-accent); }
+
+/* The scenic gallery portrait remains intact; the surrounding light is made
+   from that same art. No out-of-match character pose or story art is invented. */
+.moon-character-hero {
+  position:relative;isolation:isolate;overflow:hidden;min-height:0;min-width:0;
+  background:var(--moon-cloth-recess);border:1px solid var(--moon-cloth-seam);border-radius:8px;
+  box-shadow:0 6px 18px #0817106b,inset 0 0 20px #0004;
+}
+.moon-character-hero-light { position:absolute;inset:0;z-index:-2;overflow:hidden; }
+.moon-character-hero-light img { width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.78) saturate(.75);transform:scale(1.14); }
+.moon-character-hero::before { content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 0 30px #0816164d;background:linear-gradient(180deg,#13252024,transparent 15%,transparent 55%,#10201dc2 85%,#101c1bef); }
+.moon-character-workspace[data-moon-theme="night"] .moon-character-hero::before { background:linear-gradient(180deg,#12203867,transparent 23%,transparent 53%,#101c35c7 84%,#0b1526f5); }
+.moon-character-portrait {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center 34%;
+  mask-image:linear-gradient(to bottom,transparent 0%,#000 13%,#000 79%,transparent 100%);
+}
+.moon-character-fallback { position:absolute;inset:0;display:grid;place-items:center;font:600 90px var(--moon-font-display);color:var(--moon-cloth-glint); }
+.moon-character-hero-caption { position:absolute;inset:auto 0 0;z-index:2;text-align:center;padding:clamp(20px,3.5vh,48px) 16px;display:grid;justify-items:center;color:#fff6e4;text-shadow:0 2px 8px #07110ee8; }
+.moon-character-hero-caption h2 { font:650 clamp(37px,4.8vw,76px)/1.2 var(--moon-font-display);margin:2px 0 12px;letter-spacing:.13em;overflow-wrap:anywhere; }
+.moon-character-hero-caption .moon-character-tag { color:#f6e2b9;margin:0;font-size:clamp(14px,1.2vw,19px);font-weight:600; }
+.moon-character-hero-caption blockquote { position:relative;margin:0;padding-top:13px;max-width:100%;width:fit-content;border-top:1px solid #ffe3ae6e;font:500 clamp(16px,1.45vw,23px)/1.65 var(--moon-font-display);text-wrap:balance; }
+.moon-character-hero-caption .cast-meter { background:none; }
+
+.moon-character-workspace .cast-bio { align-self:stretch;padding:clamp(13px,1.35vw,24px) clamp(14px,1.55vw,28px);border-radius:6px 16px 16px 6px; }
+.moon-character-workspace .cast-name { flex:none;gap:8px;padding-bottom:9px;border-bottom:1px solid var(--moon-edge); }
+.moon-character-workspace .cast-name h3,.moon-character-edit-title { margin:0;color:var(--moon-ink);font:650 clamp(24px,2.15vw,36px)/1.4 var(--moon-font-display);letter-spacing:.05em; }
+.moon-character-workspace :is(.cast-bio,.cast-editor) button,.moon-character-state button {
+  border:1px solid var(--moon-edge);background:var(--moon-surface);color:var(--moon-ink);border-radius:5px;
+}
+.moon-character-workspace :is(.cast-bio,.cast-editor) button:hover:not(:disabled),.moon-character-state button:hover:not(:disabled) { background:var(--moon-inset);color:var(--moon-ink);border-color:var(--moon-accent); }
+.moon-character-workspace .cast-pages { flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--moon-inset);padding:3px;border-radius:6px;margin:10px 0 12px; }
+.moon-character-workspace .cast-pages button { border:1px solid transparent;background:transparent;padding:6px 3px;white-space:nowrap;color:var(--moon-muted);font-weight:600; }
+.moon-character-workspace .cast-pages button[aria-pressed="true"],
+.moon-character-workspace .cast-bio .cast-pages button[aria-pressed="true"]:hover:not(:disabled) { background:var(--moon-cloth-console);color:var(--moon-cloth-ink);border-color:var(--moon-cloth-seam); }
+.moon-character-reading {
+  flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--moon-edge) transparent;
+  padding:1px 5px 8px 0;font-size:var(--character-reading);line-height:1.85;
+}
+.moon-character-workspace .cast-bio :is(p,aside p) { margin:5px 0 0;color:var(--moon-ink);font:400 var(--character-reading)/1.85 var(--moon-font-body);white-space:pre-line; }
+.moon-character-workspace .cast-bio :is(strong,h4,summary) { color:var(--moon-ink);letter-spacing:normal; }
+.moon-character-workspace .cast-bio .moon-character-section-title {
+  margin:0;padding-left:9px;border-left:3px solid var(--moon-accent);
+  font:650 clamp(16px,1.25vw,21px)/1.4 var(--moon-font-display);
+}
+.moon-character-section { margin:13px 0 14px;padding:13px 0 2px;border-top:1px solid var(--moon-edge); }
+.moon-character-workspace .cast-bio dl { margin:8px 0 10px;padding:6px 0;border-color:var(--moon-edge);font-size:var(--character-reading); }
+.moon-character-workspace .cast-bio dt { color:var(--moon-muted); }
+.moon-character-workspace .cast-soul { border-color:var(--moon-edge); }
+.moon-character-workspace .cast-bio small { color:var(--moon-muted); }
+.moon-character-workspace .cast-bio small[role=status] { color:var(--moon-good); }
+.moon-character-workspace .cast-history { max-height:none;overflow:visible;margin-top:8px; }
+.moon-character-workspace :is(.cast-entry,.cast-tie) { border-color:var(--moon-edge); }
+.moon-character-workspace :is(.cast-entry time,.cast-entry span,.cast-tie span,.cast-bio .cast-explainer) { color:var(--moon-muted);font-size:12px; }
+.moon-character-workspace .cast-scores b { color:var(--moon-accent); }
+.moon-character-workspace .cast-tie summary :is(img,i) { background:var(--moon-inset); }
+.moon-character-relation-diagram { display:grid;grid-template-columns:minmax(54px,25%) minmax(0,1fr);align-items:center;gap:12px;margin-top:9px; }
+.moon-character-self { position:relative;display:grid;justify-items:center;gap:2px;min-width:0; }
+.moon-character-self::after { content:"";position:absolute;left:100%;top:calc(50% - 8px);width:12px;height:1px;background:var(--moon-edge); }
+.moon-character-self>span {
+  display:grid;place-items:center;aspect-ratio:1;width:min(100%,83px);border:1px solid var(--moon-accent);border-radius:50%;
+  box-shadow:0 2px 4px #13201924;overflow:hidden;background:var(--moon-inset);
+}
+.moon-character-self img,.moon-character-peer-face img { width:100%;height:100%;object-fit:contain;object-position:center bottom; }
+.moon-character-self strong { font-size:13px;line-height:1.4; }
+.moon-character-peers { position:relative;display:grid;gap:4px;padding-left:12px; }
+.moon-character-peers::before { content:"";position:absolute;left:0;top:23px;bottom:23px;width:1px;background:var(--moon-edge); }
+.moon-character-peers .moon-character-peer {
+  position:relative;display:flex;align-items:center;gap:7px;text-align:left;min-width:0;min-height:43px;padding:3px 5px;
+  border:1px solid var(--moon-edge);border-radius:24px;background:color-mix(in srgb,var(--moon-inset),var(--moon-surface) 50%);
+}
+.moon-character-peer::before { content:"";position:absolute;right:100%;top:50%;width:13px;height:1px;background:var(--moon-edge); }
+.moon-character-peer-face { display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--moon-surface); }
+.moon-character-peer-copy { display:grid;min-width:0;line-height:1.4; }
+.moon-character-peer-copy strong { font-size:13px; }
+.moon-character-workspace .moon-character-peer-copy small { font-size:11px;margin:0; }
+.moon-character-relation-foot { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:5px; }
+.moon-character-workspace .moon-character-relation-foot small { margin:0;font-size:11px; }
+.moon-character-workspace .cast-bio .moon-character-read-relations { display:block;border:0;background:transparent;color:var(--moon-accent);margin:5px 0 0 auto;padding:5px 0;font-size:12px; }
+.moon-character-workspace .cast-bio .moon-character-empty { color:var(--moon-muted);font-size:13px; }
+.moon-character-workspace .cast-editor { padding:0 18px 20px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin; }
+.moon-character-edit-title { position:sticky;top:0;z-index:1;padding:12px 0;background:var(--moon-surface);border-bottom:1px solid var(--moon-edge);margin-bottom:10px; }
+.moon-character-workspace .cast-editor label { color:var(--moon-ink); }
+.moon-character-workspace .cast-editor :is(input,textarea,.stage-select) { color:var(--moon-ink);background:var(--moon-inset);border-color:var(--moon-edge); }
+.moon-character-workspace .cast-editor p { color:var(--moon-muted); }
+.moon-character-workspace .cast-editor [role=alert] { color:var(--moon-danger); }
+.moon-character-workspace .cast-editor .cast-actions { position:sticky;bottom:0;background:var(--moon-surface);padding:10px 0 0;border-top:1px solid var(--moon-edge); }
+.moon-character-workspace .cast-editor .cast-save { background:var(--moon-action);color:var(--moon-onAction);border-color:var(--moon-action); }
+.moon-character-workspace .cast-editor .cast-save:hover:not(:disabled) { background:var(--moon-action);color:var(--moon-onAction);filter:brightness(1.08); }
+.moon-character-state { margin:var(--character-gutter);flex:1;align-items:center;justify-content:center;gap:10px; }
+
+:where(html[data-moon-viewport~="w-max-1000"]) {
+  .moon-character-layout { display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain; }
+  .moon-character-rail { flex:none;border-radius:10px;padding:10px; }
+  .moon-character-rail-head { display:flex;align-items:center;justify-content:space-between;padding:0 4px 5px; }
+  .moon-character-rail-head h2 { font-size:25px; }
+  .moon-character-workspace .moon-character-roster { display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:90px;grid-auto-rows:112px;flex:none;overflow-x:auto;overflow-y:hidden; }
+  .moon-character-workspace .moon-character-rail .cast-new { width:auto;align-self:end;margin:3px 0 0; }
+  .moon-character-workspace .cast-spread { flex:1 0 auto;min-height:565px;grid-template-rows:auto;grid-template-columns:minmax(0,46fr) minmax(0,54fr); }
+  .moon-character-hero { min-height:500px; }
+  .moon-character-workspace .cast-bio { min-height:565px;max-height:720px; }
+  .moon-character-workspace .cast-editor { max-height:740px; }
+}
+:where(html[data-moon-viewport~="w-max-660"]) {
+  .moon-character-workspace .cast-spread { display:flex;flex-direction:column;min-height:0;overflow:visible; }
+  .moon-character-hero { min-height:0;flex:none;aspect-ratio:4/5; }
+  .moon-character-portrait { object-position:center 20%; }
+  .moon-character-hero-caption { padding:18px 14px; }
+  .moon-character-workspace .cast-bio { flex:none;min-height:0;max-height:none;border-radius:10px; }
+  .moon-character-reading { flex:none;overflow:visible;padding-right:0; }
+  .moon-character-workspace .cast-editor { max-height:none;overflow:visible;border-radius:10px; }
+  .moon-character-edit-title,.moon-character-workspace .cast-editor .cast-actions { position:static; }
+}

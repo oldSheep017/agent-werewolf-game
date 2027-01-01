@@ -1,3 +1,4 @@
+import { useDialogDismissGuard } from "./TheatreDialog";
 import { DEFAULT_WIN_RULE, victory, WIN_RULES } from "../../shared/victory";
 import { StageSelect } from "./StageSelect";
 import { BRANDS } from "../../shared/agents";
@@ -8,6 +9,9 @@ import { rosterFor } from "../../shared/boards";
 import { api, type Config } from "./api";
 import { portraitUrl } from "./portraits";
 import { presetKey, type Preset } from "./settings-backup";
+import { MoonSetupWizard } from "./ui-v2/MatchWizard";
+import { setupProblem } from "./ui-v2/setup";
+import type { MoonTheme } from "./ui-v2/tokens";
 
 function readPresets(): Preset[] {
   try {
@@ -20,6 +24,9 @@ type Props = {
   config: Config | null;
   busy: boolean;
   restart?: boolean;
+  moonTheme?: MoonTheme;
+  onCancel?: () => void;
+  onConfig?: (config: Config) => void;
   onApply: (setup: Setup) => void;
 };
 
@@ -36,8 +43,11 @@ export function MatchSetup(props: Props) {
     <p role="status">{error || "正在读取人物志…"}</p>;
 }
 
-export function SetupEditor({ initial, config, busy, restart, onApply, people }: Props & { people: Character[] }) {
+export function SetupEditor({ initial, config, busy, restart, onApply, people, moonTheme, onCancel, onConfig }: Props & { people: Character[] }) {
   const [draft, setDraft] = useState(initial);
+  const [original]=useState(()=>JSON.stringify(initial));
+  const canDismiss=()=>JSON.stringify(draft)===original||window.confirm("当前配置尚未应用，确定放弃本次修改？");
+  useDialogDismissGuard(canDismiss,!!moonTheme);
   const [presets, setPresets] = useState(readPresets);
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -52,11 +62,7 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
   const used = new Set(seats.map(s => s.person));
   const missing = seats.some(s => (s.person && !people.some(p => p.id === s.person)) ||
     (s.model && !models.some(a => a.modelId === s.model)));
-  const problem = !demo && !config?.ready ? "请切换到演示，或先在模型接入中启用模型" :
-    missing ? "标红的席位已失效，请重新选择或改为随机" :
-    !validSetup(draft) ? "请检查轮数、请求次数及 Token / 金额预算" :
-    !demo && draft.maxTokens!==undefined && config?.requestBudgetDefaults && draft.maxTokens>config.requestBudgetDefaults.tokens ? "Token 预算超出服务端上限" :
-    !demo && draft.maxCny!==undefined && config?.requestBudgetDefaults?.costMicros!==undefined && draft.maxCny*1e6>config.requestBudgetDefaults.costMicros ? "金额预算超出服务端上限" : "";
+  const problem = setupProblem(draft, config, people);
   const title = name.trim();
   const exists = presets.some(p => p.name === title);
   function update(patch: Partial<Setup>) {
@@ -78,6 +84,16 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
       setNotice(remove ? "预设已删除，当前阵容保留" : "预设已保存到此浏览器");
     } catch { setNotice("浏览器无法保存预设，仍可直接应用配置"); }
   }
+  function loadPreset(value: string) {
+    const preset = presets.find(p => p.name === value);
+    if (preset) { setDeleting(false); setDraft(preset.setup); setName(preset.name); setNotice("已载入预设"); }
+  }
+  function changeName(value: string) { setDeleting(false); setName(value); setNotice(""); }
+  if (moonTheme && onCancel) return <MoonSetupWizard theme={moonTheme} draft={draft} config={config}
+    people={people} busy={busy} restart={restart} problem={problem} notice={notice}
+    presets={presets} name={name} deleting={deleting} onUpdate={update} onSeat={changeSeat}
+    onLoadPreset={loadPreset} onName={changeName} onToggleDelete={() => setDeleting(!deleting)}
+    onStore={store} onApply={onApply} onCancel={()=>{if(canDismiss())onCancel();}} onConfig={onConfig} />;
   return <section className="match-setup">
     <header><h2>对局配置中心</h2><p>{restart ? "原局已自动存档。新局将重新发放身份。" : "挑一个板型，安排好就开演。"}</p></header>
     <div className="match-rules">
@@ -118,12 +134,9 @@ export function SetupEditor({ initial, config, busy, restart, onApply, people }:
       <StageSelect label="载入预设" value="" disabled={!presets.length}
         options={[{ value: "", label: presets.length ? "载入预设" : "暂无预设", disabled: true },
           ...presets.map(p => ({ value: p.name, label: p.name, detail: p.setup.size + " 人 · " + victory[p.setup.winRule ?? DEFAULT_WIN_RULE].label + " · " + (p.setup.mode === "demo" ? "演示" : "真实模型") }))]}
-        onChange={value => {
-          const preset = presets.find(p => p.name === value);
-          if (preset) { setDeleting(false); setDraft(preset.setup); setName(preset.name); setNotice("已载入预设"); }
-        }} />
+        onChange={loadPreset} />
       <input aria-label="预设名称" placeholder="预设名称" maxLength={24} value={name}
-        onChange={e => { setDeleting(false); setName(e.target.value); setNotice(""); }} />
+        onChange={e => changeName(e.target.value)} />
       <button disabled={!title || !!problem} onClick={() => store(false)}>{exists ? "更新预设" : "保存预设"}</button>
       <button disabled={!exists} onClick={() => setDeleting(!deleting)}>{deleting ? "取消" : "删除"}</button>
     </div>

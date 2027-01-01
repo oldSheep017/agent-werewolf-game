@@ -1,0 +1,82 @@
+/* Phase 6D: interaction hierarchy, not a replacement of the material system. */
+.moon-start-confirm .moon-start-budget { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0; }
+.moon-start-confirm .moon-start-budget>div { padding:10px 12px;border:1px solid var(--edge);border-radius:7px; }
+.moon-start-confirm dt { font-size:12px;color:var(--soft-ink); }
+.moon-start-confirm dd { margin:4px 0 0;font-weight:700;overflow-wrap:anywhere; }
+.moon-start-confirm .moon-start-warning { font-weight:600;color:var(--ink);border-left:3px solid #bd9464;padding-left:10px; }
+.moon-start-confirm footer { flex-wrap:wrap;gap:8px; }
+.moon-start-confirm footer button { min-height:42px; }
+.moon-start-confirm footer button:disabled { opacity:.5;cursor:not-allowed; }
+
+/* Keep the actual error and its recovery actions beside the CTA. Only the
+   content pane scrolls; long quote lists never push the action out of sight. */
+.theatre-dialog.moon-setup-dialog>.dialog-body:has(.moon-setup) { overflow:hidden;display:flex;flex-direction:column; }
+.moon-setup { height:min(780px,calc(var(--moon-viewport-height,100dvh) - 28px));min-height:0;max-height:100%; }
+.moon-setup-header { flex:none; }
+.moon-setup-main { flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable; }
+.moon-setup-dock { flex:none;position:relative;z-index:6;background:var(--moon-ground);border-top:1px solid var(--moon-edge); }
+.moon-setup-dock .moon-setup-blocker { margin:8px clamp(15px,3.2vw,50px) 0;max-height:29vh;overflow:auto;padding:8px 12px; }
+.moon-setup-dock .moon-setup-footer { position:static;z-index:auto;border-top:0; }
+.moon-setup-dock .moon-blocker-actions button { min-height:36px; }
+.moon-setup-blocker details summary { cursor:pointer;text-decoration:underline;font-size:12px; }
+.moon-setup-footer .moon-setup-primary { min-height:44px; }
+.moon-setup :is(.moon-setup-secondary,.moon-setup-segment button,.moon-setup-small) { min-height:36px; }
+.moon-setup .moon-setup-header { padding-bottom:12px; }
+
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls { align-items:center;gap:6px; }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button { min-height:38px; }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.moon-review-primary {
+  background:var(--key-active);color:var(--key-active-ink);border-color:var(--key-active);order:-1;
+}
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.moon-review-primary svg { color:var(--key-active-ink); }
+.app.cinema.moon-v2-theatre[data-material] .control-bar:has(.moon-review-primary) .playback-controls>button.play-action { background:transparent;color:var(--key-text); }
+.app.cinema.moon-v2-theatre[data-material] .control-bar:has(.moon-review-primary) .playback-controls>button.play-action svg { color:var(--key-text); }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.moon-frame-step,
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.moon-more-control { min-width:38px;width:38px;padding:0; }
+.app.cinema.moon-v2-theatre[data-material] .control-bar button.moon-more-control { font-size:23px;line-height:1;display:grid;place-items:center; }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .moon-control-speed .stage-select.MuiInputBase-root { height:38px; }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .moon-camera-host .moon-camera-trigger { min-height:36px; }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .timeline-scrub { flex:1 1 170px; }
+.app.cinema.moon-v2-theatre[data-material] #moon-control-more {
+  position:fixed;inset:auto 14px 64px auto;margin:0;width:min(224px,calc(100vw - 28px));
+  max-height:60vh;overflow:auto;padding:7px;background:var(--moon-surface);color:var(--moon-ink);
+  border:1px solid var(--moon-edge);border-radius:9px;box-shadow:0 10px 32px #0006;
+}
+.app.cinema.moon-v2-theatre[data-material] #moon-control-more:popover-open { display:grid;gap:3px; }
+.app.cinema.moon-v2-theatre[data-material] #moon-control-more button {
+  background:transparent;color:var(--moon-ink);height:auto;min-height:42px;text-align:left;padding:8px 10px;border:0;box-shadow:none;
+}
+.app.cinema.moon-v2-theatre[data-material] #moon-control-more button:hover { background:var(--moon-inset); }
+.app.cinema.moon-v2-theatre[data-material] #moon-control-more button.moon-danger-action { border-top:1px solid var(--moon-edge);border-radius:0;color:var(--moon-accent); }
+.app.cinema.moon-v2-theatre[data-material] :is(.control-bar,.chapter-rail) button:focus-visible { outline:2px solid var(--key-focus,var(--moon-focus));outline-offset:2px; }
+.app.cinema.moon-v2-theatre[data-material] .chapter-rail button { min-height:30px; }
+.moon-shell .moon-primary-nav button:focus-visible,.moon-shell .moon-button:focus-visible { outline:2px solid var(--moon-focus);outline-offset:3px; }
+.moon-archive-row-play { min-width:40px;min-height:40px; }
+
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .app.cinema.moon-v2-theatre[data-material][data-scene]>.control-bar { padding:6px 8px;gap:4px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls { flex:1 1 100%;gap:4px;padding:0; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button { min-height:44px;padding-inline:7px;font-size:12px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.moon-frame-step,
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.moon-more-control { width:44px;min-width:44px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls>button.play-action { padding-inline:8px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .moon-control-speed { width:59px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .moon-control-speed .stage-select.MuiInputBase-root { height:44px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .moon-camera-host .moon-camera-trigger { min-height:42px;padding-inline:7px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .timeline-scrub { flex:1 1 100%;height:31px;padding:0 4px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .timeline-scrub .MuiSlider-root { padding-block:12px; }
+  .app.cinema.moon-v2-theatre[data-material] #moon-control-more { bottom:112px; }
+  .app.cinema.moon-v2-theatre[data-material] .chapter-rail button { min-height:40px; }
+  .moon-setup { height:calc(var(--moon-viewport-height,100dvh) - 16px); }
+  .moon-setup-dock .moon-setup-blocker { margin:6px 10px 0;gap:6px;padding:7px;max-height:26vh; }
+  .moon-setup-dock .moon-blocker-actions { gap:5px; }
+  .moon-setup-dock .moon-blocker-actions button { min-height:40px; }
+  .moon-setup .moon-setup-footer { padding:7px 12px;gap:5px; }
+}
+.moon-setup .moon-setup-primary:disabled { background:var(--moon-inset);color:var(--moon-muted)!important;border-color:var(--moon-edge);opacity:1;box-shadow:none; }
+.moon-review-generate { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px;margin:8px;background:var(--moon-surface);color:var(--moon-ink);border:1px solid var(--moon-edge);border-radius:7px; }
+.moon-review-generate button { min-height:40px;border:1px solid var(--moon-edge);background:var(--moon-inset);color:var(--moon-ink);border-radius:6px;padding:7px 12px;cursor:pointer; }
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .app.cinema.moon-v2-theatre[data-material] .film-header .back-to-lobby.moon-archive-back { flex-direction:column;gap:1px; }
+  .app.cinema.moon-v2-theatre[data-material] .film-header .back-to-lobby.moon-archive-back small { display:block;margin:0;padding:0;border:0;font-size:10px; }
+}

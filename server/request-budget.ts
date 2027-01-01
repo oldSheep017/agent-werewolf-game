@@ -62,6 +62,14 @@ export function budgetPrice(agent?: AgentSpec, env = process.env): Price | undef
     !!env.MODEL_INPUT_PRICE && !!env.MODEL_OUTPUT_PRICE && env.MODEL_PRICE_CURRENCY==="CNY" &&
     /^\d{4}-\d{2}-\d{2}$/.test(env.MODEL_PRICE_VERIFIED_DATE??"") && priceValid(existing)) return existing;
 }
+/** Public read-only quote snapshot, with no credentials or raw environment data. */
+export function budgetQuotes(agents: readonly AgentSpec[], env = process.env) {
+  return agents.filter(agent => agent.modelId).map(agent => {
+    let price: Price | null = null;
+    try { price = budgetPrice(agent, env) ?? null; } catch { /* fail closed on invalid pricing configuration */ }
+    return { agentId: agent.id, modelId: agent.modelId!, price };
+  });
+}
 const sat = (n:number) => Math.min(Number.MAX_SAFE_INTEGER,n);
 const costOf = (price: Price, input: number, output: number) => sat(Math.ceil(input*price.input + output*price.output));
 export const reservationInput = (estimate: number) => Math.ceil(estimate * 1.25) + 256;

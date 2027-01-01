@@ -36,5 +36,9 @@ test("日夜弹窗按偏好使用完整过渡、简短淡入淡出或立即开�
     assert.deepEqual(full.components?.MuiDialog?.defaultProps?.transitionDuration, { enter: 420, exit: 230 });
     assert.deepEqual(simple.components?.MuiDialog?.defaultProps?.transitionDuration, { enter: 140, exit: 100 });
     assert.equal(off.components?.MuiDialog?.defaultProps?.transitionDuration, 0);
+    // V2 keeps the approved motion rhythm without altering legacy fallback.
+    assert.deepEqual(theatreTheme(dark, "full", true).components?.MuiDialog?.defaultProps?.transitionDuration, { enter: 460, exit: 280 });
+    assert.deepEqual(theatreTheme(dark, "simple", true).components?.MuiDialog?.defaultProps?.transitionDuration, { enter: 200, exit: 140 });
+    assert.equal(theatreTheme(dark, "off", true).components?.MuiDialog?.defaultProps?.transitionDuration, 0);
   }
 });

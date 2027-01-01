@@ -33,3 +33,6 @@ data/
 !/docs/p0-s1-baseline.md
 !/docs/p0-s1-baseline.json
 !/docs/p0-s1-real-model-acceptance.md
+
+# UI 2.0 设计、实现和概念图索引
+!/docs/ui-v2.md

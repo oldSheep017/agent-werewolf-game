@@ -12,7 +12,8 @@ import { useCharacterSpeech, cachedSpeech, observeMute } from "./useCharacterSpe
 import { speechUrl,voiceRate } from "../../shared/voices";
 import { PlaybackClock } from "./playback-clock";
 import { letterDelay } from "../../shared/pace";
-import { SpeechCaption } from "./SpeechCaption";
+import { StageSelect } from "./StageSelect";
+import { SpeechCaption, DaySpeechReader } from "./SpeechCaption";
 import { stageStyle, nightTheme } from "./stage-theme";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -85,6 +86,28 @@ import "./game-controls.css";
 import "./director.css";
 import { Director } from "./Director";
 import "./monologues.css";
+import "./motion.css";
+import { LobbyV2 } from "./ui-v2/Lobby";
+import { isMoonV2, moonTheatreUrl, wantsLobbyAtStartup, moonTheatreThemeStyle, theatreMaterials } from "./ui-v2/tokens";
+import { lobbyDemoSetup, lobbyMatch, type LobbyMatch } from "./ui-v2/match";
+import { moonViewport } from "./ui-v2/viewport";
+import type { ArchiveLoadState, ArchiveNavigationState } from "./ui-v2/ArchiveWorkspace";
+import { isLiveContext, confirmStart, startBlocker, replayTarget } from "./ui-v2/interaction";
+import { setupBudget } from "./ui-v2/setup";
+import "./ui-v2/moon.css";
+import "./ui-v2/setup.css";
+import "./ui-v2/theatre.css";
+import "./ui-v2/theatre-material.css";
+import "./ui-v2/theatre-decision.css";
+import "./ui-v2/review-workspace.css";
+import "./ui-v2/character-workspace.css";
+import "./ui-v2/archive-workspace.css";
+import "./ui-v2/polish.css";
+import "./ui-v2/ux.css";
+import { ReviewWorkspace } from "./ui-v2/ReviewWorkspace";
+import { decisionPhase, decisionDefaultTab, currentPublicBallot, ballotOutcome, BallotResults, ExileStage, FinaleStage, IdentityReveal } from "./ui-v2/DecisionTheatre";
+import { DayCastRail, dayTheatreEnabled, visibleDayTab, latestPublicSpeech } from "./ui-v2/DayTheatre";
+import { NightActionPanel, nightTheatreEnabled, nightActionTitle, nightRoundRecords, latestNightAction, nightCamera, publicNightView, replaySpeechAllowed, draftSpeechAllowed } from "./ui-v2/NightTheatre";
 import { SettingsCenter, type SettingProps } from "./SettingsCenter";
 import { CALL_LIMIT_ERROR, parseAI } from "../../shared/ai-settings";
 import { defaultSetup, readPreferences, lastGameKey, prefKey, type Preferences } from "./preferences";
@@ -398,12 +421,29 @@ function StageNotice({ message, close }: { message: string; close: () => void })
   </Snackbar>;
 }
 
-function NewGameConfirm({ open, dark, confirm, cancel }: { open: boolean; dark: boolean; confirm: () => void; cancel: () => void }) {
-  return <TheatreDialog open={open} onDismiss={cancel} night={dark} aria-label="确认开启新局"
-    bodyClass="archive-panel">
-      <h2>确认开启新局？</h2>
-      <p>当前现场会被替换，尚未返回的请求将取消。已保存的进度可以从本机档案恢复。</p>
-      <footer><button onClick={cancel}>取消</button><button className="resume-primary" onClick={confirm}>开启新局</button></footer>
+function NewGameConfirm({ open, dark, setup, config, replacesLive, autoStart, confirm, cancel, configure }: {
+  open: boolean; dark: boolean; setup?: Setup; config: Config|null; replacesLive:boolean; autoStart:boolean;
+  confirm: () => void; cancel: () => void; configure:()=>void;
+}) {
+  const paid=setup?.mode==="model";
+  const budget=setup?setupBudget(setup,config):null;
+  const blocker=setup?startBlocker(setup,config):"";
+  return <TheatreDialog open={open} onDismiss={cancel} night={dark} aria-label={paid?"确认 AI 对局费用":"确认开启新局"}
+    bodyClass="archive-panel moon-start-confirm">
+      <h2>{paid?"确认 AI 对局与预算":"确认开启新局？"}</h2>
+      {paid && budget && setup && <>
+        <p>本局使用真实模型，{autoStart?"确认后立即开始调用。":"入席后点击开始才发起调用。"}服务商按量计费。</p>
+        <dl className="moon-start-budget"><div><dt>人数 / 轮数</dt><dd>{setup.size} 人 / {setup.rounds} 轮</dd></div>
+          <div><dt>请求上限</dt><dd>{setup.calls} 次</dd></div>
+          <div><dt>Token 上限</dt><dd>{budget.tokens.toLocaleString("zh-CN")}</dd></div>
+          <div><dt>金额上限</dt><dd>{budget.amount===undefined?"未设置金额上限": "¥"+budget.amount.toLocaleString("zh-CN",{maximumFractionDigits:6})}</dd></div></dl>
+        {budget.unknown&&<p className="moon-start-warning">部分模型单价待核验，无法准确估算费用。</p>}
+        <p>预算不是费用预估；已发出的请求仍可能计费，实际费用以服务商账单为准。</p>
+      </>}
+      {replacesLive && <p>开启新局会替换当前现场；若仍有在途请求，将取消后续推进。已保存的进度可以从本机档案恢复。</p>}
+      {blocker && <p role="alert" className="moon-start-warning">{blocker}</p>}
+      <footer><button onClick={cancel}>取消</button>{paid&&<button onClick={configure}>检查配置与预算</button>}
+        <button className="resume-primary" disabled={!!blocker} onClick={confirm}>{paid?(autoStart?"确认并开始 AI 观战":"确认 AI 对局入席"):"开启新局"}</button></footer>
   </TheatreDialog>;
 }
 
@@ -418,10 +458,17 @@ function Lobby({
   notice,
   modal: activeModal,
   records,
+  archiveLoad,
+  archiveMemory,
+  onRememberArchive,
+  onOpenArchiveRecord,
   onModal,
   onStart,
+  onStartDemo,
   onReturnLive,
+  liveMatch,
   onOpenArchive,
+  onOpenStudio,
   onOpenRecord,
   onResume,
   onNotice,
@@ -436,23 +483,38 @@ function Lobby({
   notice: string;
   modal: string | null;
   records: RecordItem[];
+  archiveLoad: ArchiveLoadState;
+  archiveMemory?: ArchiveNavigationState;
+  onRememberArchive: (state:ArchiveNavigationState)=>void;
+  onOpenArchiveRecord: (id:string,cursor?:number)=>void;
   onModal: (modal: string | null) => void;
   onStart: () => void;
+  onStartDemo: () => void;
   onReturnLive?: () => void;
+  liveMatch: LobbyMatch | null;
   onOpenArchive: (local?: RecordItem[]) => void;
-  onOpenRecord: (id: string) => void;
+  onOpenStudio: () => void;
+  onOpenRecord: (id: string, cursor?: number) => void;
   onResume: (plan: RecoveryPlan, changes: Record<string, string>) => Promise<void>;
   onNotice: (text: string) => void;
 }) {
   const modal = useExitContent(activeModal);
   const dark = nightTheme(settings.prefs.theme, "lobby");
+  const uiV2 = isMoonV2(window.location.search);
   const { size, board } = setup;
   const roster = rosterFor(size, board);
   return (
-      <div className={dark ? "app is-night" : "app is-day"} style={stageStyle}>
-        <main className="lobby">
+      <div className={uiV2 ? "moon-v2-host" : dark ? "app is-night" : "app is-day"} style={stageStyle}>
+        {uiV2 ? <LobbyV2
+          theme={dark ? "night" : "day"} motion={settings.prefs.motion} modal={activeModal}
+          busy={busy} quickMode={quickMode} liveMatch={liveMatch}
+          onToggleTheme={() => settings.update({theme: dark ? "light" : "dark"})}
+          onModal={onModal} onStart={onStart} onStartDemo={onStartDemo} onReturnLive={onReturnLive}
+          onOpenArchive={onOpenArchive} onOpenStudio={onOpenStudio} onOpenRecord={onOpenRecord}
+        /> : <main className="lobby">
           <LobbyAtmosphere motion={settings.prefs.motion} daylight={!dark} />
           <div className="lobby-tools">
+            <button type="button" onClick={() => window.location.assign(moonTheatreUrl)}>新版界面</button>
             <button type="button" onClick={() => window.location.assign("/")}>官网</button>
             <button type="button" aria-label={dark ? "切换到白天主题" : "切换到夜晚主题"}
               onClick={() => settings.update({theme: dark ? "light" : "dark"})}>
@@ -489,22 +551,23 @@ function Lobby({
             <button type="button" onClick={() => onModal("rules")}><Icon name="book" />游戏规则</button>
             <button type="button" onClick={() => void onOpenArchive()}><Icon name="archive" />本机档案</button>
           </nav>
-        </main>
+        </main>}
         <StageNotice message={notice} close={() => onNotice("")} />
         <TheatreDialog
-          open={!!activeModal && (modal === "data" || modal === "settings" || modal === "setup" || modal === "characters" || modal === "rules" || modal === "identities" || modal === "config" || modal === "archive")}
+          open={!!activeModal && (modal === "data" || modal === "settings" || modal === "setup" || modal === "characters" || modal === "rules" || modal === "identities" || modal === "config" || modal === "archive" || modal === "studio")}
           onDismiss={() => onModal(null)} night={dark} busy={busy}
           fullWidth
           maxWidth={false}
-          aria-label={modal === "data" ? "数据管理中心" : modal === "settings" ? "全局设置" : modal === "setup" ? "对局配置中心" : modal === "characters" ? "人物志" : modal === "rules" ? "完整游戏规则" : modal === "identities" ? "身份图鉴" : modal === "archive" ? "本机档案" : "模型接入"}
-          panelClass={"lobby-dialog" + (modal === "data" ? " data-dialog" : modal === "settings" ? " settings-dialog" : "") + (modal === "characters" ? " character-dialog" : "")}
-          width={modal === "data" ? 1040 : modal === "settings" ? 850 : modal === "setup" ? 940 : modal === "characters" ? 970 : modal === "rules" || modal === "identities" ? 820 : 620}
+          aria-label={modal === "data" ? "数据管理中心" : modal === "settings" ? "全局设置" : modal === "setup" ? "对局配置中心" : modal === "characters" ? "人物志" : modal === "rules" ? "完整游戏规则" : modal === "identities" ? "身份图鉴" : modal === "archive" ? (uiV2 ? "对局档案" : "本机档案") : modal === "studio" ? "制作室" : "模型接入"}
+          panelClass={"lobby-dialog" + (modal === "data" ? " data-dialog" : modal === "settings" ? " settings-dialog" : "") + (modal === "characters" ? " character-dialog" + (uiV2 ? " moon-character-dialog" : "") : "") + (uiV2 && modal === "setup" ? " moon-setup-dialog" : "") + (uiV2 && modal === "archive" ? " moon-archive-dialog" : "")}
+          width={modal === "data" ? 1040 : modal === "settings" ? 850 : modal === "setup" ? (uiV2 ? 1440 : 940) : modal === "characters" ? 970 : modal === "rules" || modal === "identities" ? 820 : 620}
           pageKey={modal}
         >
           {modal === "data" && <DataCenter {...settings} onConfig={onConfig} onModels={() => onModal("config")} />}
           {modal === "settings" && <SettingsCenter {...settings} onArchive={onOpenArchive} onData={() => onModal("data")} onModels={() => onModal("config")} onRules={() => onModal("rules")} />}
-          {modal === "setup" && <MatchSetup initial={setup} config={config} busy={busy} onApply={onSetup} />}
-          {modal === "characters" && <CharacterGallery />}
+          {modal === "setup" && <MatchSetup initial={setup} config={config} busy={busy} onApply={onSetup}
+            moonTheme={uiV2 ? (dark ? "night" : "day") : undefined} onCancel={() => onModal(null)} onConfig={onConfig} />}
+          {modal === "characters" && <CharacterGallery moon={uiV2 ? { theme: dark ? "night" : "day", disabled: busy, onReturn: () => onModal(null), onArchive: () => void onOpenArchive(), onStudio: onOpenStudio, onToggleTheme: () => settings.update({theme: dark ? "light" : "dark"}), onSettings: () => onModal("settings") } : undefined}/>}
           {modal === "rules" && (
             <>
               <span className="eyebrow">BEFORE THE CURTAIN RISES</span>
@@ -552,16 +615,48 @@ function Lobby({
           )}
           {modal === "config" && !config && <p role="status">正在读取模型配置，请确认本机服务已启动。</p>}
           {modal === "config" && config && <ModelConnections config={config} onChange={onConfig} />}
-          {modal === "archive" && <ArchivePanel records={records} results={results} busy={busy}
-            onReplay={onOpenRecord} onResume={onResume} onConfig={() => onModal("config")} />}
+          {(modal === "archive" || modal === "studio") && <ArchivePanel key={modal} records={records} results={results} busy={busy} loadState={uiV2 ? archiveLoad : undefined} onRetry={modal === "studio" ? onOpenStudio : () => void onOpenArchive()} studio={modal === "studio"} running={modal === "studio" || (uiV2 && modal === "archive") ? liveMatch?.running : undefined}
+            moon={uiV2 && modal === "archive" ? { theme: dark ? "night" : "day", active: activeModal === "archive", returnLabel: "剧场大厅",
+              onReturn: () => onModal(null), onCharacters: () => onModal("characters"), onStudio: onOpenStudio, onToggleTheme: () => settings.update({theme: dark ? "light" : "dark"}), onSettings: () => onModal("settings") } : undefined}
+            memory={archiveMemory} onRemember={onRememberArchive} onReplay={modal==="archive" ? onOpenArchiveRecord : onOpenRecord} onResume={onResume} onConfig={() => onModal("config")} />}
         </TheatreDialog>
       </div>
   );
 }
+function SceneCrossfade({ scene, enabled }: { scene: string; enabled: boolean }) {
+  const [fade, setFade] = useState<{ from: string; key: string } | null>(null);
+  const prev = useRef(scene);
+  useEffect(() => {
+    if (!enabled) {
+      prev.current = scene;
+      setFade(null);
+      return;
+    }
+    if (prev.current === scene) return;
+    const from = prev.current;
+    prev.current = scene;
+    setFade({ from, key: scene });
+  }, [scene, enabled]);
+  if (!enabled || !fade) return null;
+  return (
+    <div key={fade.key} className="scene-fade" aria-hidden="true"
+      style={{ backgroundImage: `url("/stage/${fade.from}.webp")` }}
+      onAnimationEnd={() => setFade(null)} />
+  );
+}
+
 function App() {
   const [prefs, setPrefs] = useState(readPreferences);
   const [saved, setSaved] = useState(true);
+  const uiV2 = isMoonV2(window.location.search);
+  const defaultTab = uiV2 ? "speech" : "record";
+  const archiveRequest = useRef(0);
+  const controlLock=useRef(false);
+  const [cameraHost, setCameraHost] = useState<HTMLDivElement | null>(null);
   const [proposed, setProposed] = useState<{ setup: Setup; autoStart: boolean } | null>(null);
+  const [archiveMemory,setArchiveMemory]=useState<ArchiveNavigationState>();
+  const [quickDraft,setQuickDraft]=useState<Setup>();
+  const [replayOrigin,setReplayOrigin]=useState<"archive"|"lobby">("lobby");
   const initial = useMemo(() => defaultSetup(prefs, false), []);
   function update(patch: Partial<Preferences>) {
     setPrefs(old => ({ ...old, ...patch }));
@@ -597,6 +692,19 @@ function App() {
     root.dataset.names = String(prefs.names);
     root.dataset.theme = prefs.theme;
   }, [prefs]);
+  React.useLayoutEffect(() => {
+    if (!uiV2) return;
+    const root = document.documentElement;
+    function measure() {
+      root.dataset.moonViewport = moonViewport(window.innerWidth, window.innerHeight, Number(prefs.zoom)).tokens.join(" ");
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      delete root.dataset.moonViewport;
+    };
+  }, [uiV2, prefs.zoom]);
   const [liveDraft, setLiveDraft] = useState<DraftUpdate | null>(null);
   const [heldSpeech, setHeldSpeech] = useState<{eventId: number; gameId: string; playerId: string; text: string; kind: string} | null>(null);
   const lastSpeechSeen = useRef("");
@@ -611,12 +719,18 @@ function App() {
     [entered, setEntered] = useState(false),
     [hasLive, setHasLive] = useState(false),
     [liveUnfinished, setLiveUnfinished] = useState(false),
+    [liveMatch, setLiveMatch] = useState<LobbyMatch | null>(null),
     [booting, setBooting] = useState(true),
     [selected, setSelected] = useState<string | null>(null),
-    [tab, setTab] = useState("record"),
+    [tab, setTab] = useState(defaultTab),
+    [decisionTab,setDecisionTab] = useState<{key:string;tab:string}>(),
     [records, setRecords] = useState<RecordItem[]>([]),
-    [analysis, setAnalysis] = useState<(PostgameAnalysis & { voices: VoiceReview | null }) | null>(null),
+    [archiveLoad, setArchiveLoad] = useState<ArchiveLoadState>("ready"),
+    [analysis, setAnalysis] = useState<(PostgameAnalysis & { voices: VoiceReview | null; voiceReviewAvailable?:boolean }) | null>(null),
     [analysisLoading, setAnalysisLoading] = useState(false),
+    [analysisError, setAnalysisError] = useState(""),
+    [reviewReturn,setReviewReturn] = useState<{gameId:string;cursor:number|null;god:boolean;eventId:number}|null>(null),
+    [reviewAnchor,setReviewAnchor] = useState<{gameId:string;eventId:number}|null>(null),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [mode, setMode] = useState<Setup["mode"]>("demo"),
@@ -629,6 +743,7 @@ function App() {
     [tokenBudget,setTokenBudget]=useState(initial.maxTokens),
     [costBudget,setCostBudget]=useState(initial.maxCny),
     [playing, setPlaying] = useState(false),
+    [scrubPreview,setScrubPreview]=useState<number|null>(null),
     [immersive, setImmersive] = useState(prefs.immersive),
     [logOpen, setLogOpen] = useState(prefs.log);
   const logRef = useRef<HTMLDivElement>(null),
@@ -638,11 +753,11 @@ function App() {
     bootGen = useRef(0);
   context.current = `${god}:${cursor}:${recordId}`;
   const dark = nightTheme(prefs.theme, entered && v ? v.stage : "lobby");
-  const muiTheme = useMemo(() => theatreTheme(dark, prefs.motion), [dark, prefs.motion]);
+  const muiTheme = useMemo(() => theatreTheme(dark, prefs.motion, uiV2), [dark, prefs.motion, uiV2]);
   const dialogPage = useExitContent(modal);
   function enterDefaults() {
     setGod(prefs.god);
-    setTab("record");
+    setTab(defaultTab);
     setImmersive(prefs.immersive);
     setLogOpen(prefs.log);
   }
@@ -663,21 +778,21 @@ function App() {
   useEffect(() => {
     const changed = previousPace.current !== pace;
     previousPace.current = pace;
-    if (!changed || !v || (!v.running && !v.inFlight) || recordId || v.id !== v.liveId) return;
+    if (!changed || !v || (!v.running && !v.inFlight) || !isLiveContext(v,recordId,cursor)) return;
     const timer = setTimeout(() => {
       void api("pace", { id: v.id, pace }).catch(e => setNotice(e.message));
     }, 180);
     return () => clearTimeout(timer);
-  }, [pace, v?.running, v?.id, recordId]);
+  }, [pace, v?.running, v?.id, recordId, cursor]);
   useEffect(() => {
-    if (!prefs.pauseOnExit || !v || v.result || v.id !== v.liveId || recordId) return;
+    if (!prefs.pauseOnExit || !v || v.result || !isLiveContext(v,recordId,cursor)) return;
     const pause = () => {
       void fetch("/api/pause", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: v.id }) }).catch(() => {});
     };
     window.addEventListener("pagehide", pause);
     return () => window.removeEventListener("pagehide", pause);
-  }, [prefs.pauseOnExit, v?.id, v?.liveId, v?.result, recordId]);
+  }, [prefs.pauseOnExit, v?.id, v?.liveId, v?.result, recordId, cursor]);
   async function refresh() {
     const serial = ++requestSerial.current,
       key = context.current;
@@ -690,6 +805,7 @@ function App() {
       if ("lobby" in next && next.lobby) {
         setEntered(false);
         setHasLive(false);
+        setLiveMatch(null);
         setV(null);
         return;
       }
@@ -697,9 +813,11 @@ function App() {
       if (!recordId && cursor === null && view.id === view.liveId) {
         setHasLive(true);
         setLiveUnfinished(!view.result);
+        setLiveMatch(lobbyMatch(view));
       }
       setV(view);
     } catch (e) {
+      if (serial !== requestSerial.current || key !== context.current) return;
       setNotice((e as Error).message);
     }
   }
@@ -713,19 +831,21 @@ function App() {
   useEffect(() => {
     let cancel = false;
     const gen = bootGen.current;
+    const resumeOnStartup = prefs.startup === "resume" && !wantsLobbyAtStartup(window.location.search);
     async function boot() {
       const next = await api<View | { lobby: true }>("state");
       if (cancel || gen !== bootGen.current) return;
       if (!("lobby" in next)) {
         setHasLive(true);
         setLiveUnfinished(!next.result);
-        if (prefs.startup === "resume") {
+        setLiveMatch(lobbyMatch(next));
+        if (resumeOnStartup) {
           setV(next);
           setEntered(true);
         }
         return;
       }
-      if (prefs.startup !== "resume") return;
+      if (!resumeOnStartup) return;
       let id: string | null;
       try { id = localStorage.getItem(lastGameKey); } catch { return; }
       if (!id) return;
@@ -778,7 +898,7 @@ function App() {
       logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [v?.events.length, tab, prefs.scroll, logOpen]);
   const replay = cursor !== null || !!recordId;
-  const voiceDraft=entered && !replay && v?.id===liveDraft?.liveId ? liveDraft?.draft??null : null;
+  const voiceDraft=entered && !replay && v?.id===liveDraft?.liveId && draftSpeechAllowed(liveDraft?.draft?.kind,god) ? liveDraft?.draft??null : null;
   const host = entered && !replay && prefs.nightHost && !prefs.fastNight && v?.id===liveDraft?.liveId
     && (god || liveDraft?.host?.phase!=="result") && liveDraft?.host?.round === v?.round && v?.stage==="night" ? liveDraft?.host : undefined;
   const spoken=useCharacterSpeech(v?.id,host?.audio
@@ -786,7 +906,7 @@ function App() {
     : voiceDraft,prefs,setNotice,host?.audio ? 1 : voiceRate(v?.players.find(p=>p.id===voiceDraft?.playerId)?.personaId,voiceDraft?.text,voiceDraft?.audio?.streaming ? undefined : voiceDraft?.audio?.seconds));
   const { show, done: endShow, next: nextShot } = useStageShow(v, replay, playing, motion, entered);
   const replayEvent = v?.events.at(-1);
-  const replayText = replay && replayEvent && ["speech", "lastWords"].includes(replayEvent.type)
+  const replayText = replay && replayEvent && replaySpeechAllowed(replayEvent,god,uiV2 && !immersive && v?.stage==="night")
     ? replayEvent.text : "";
   const clock = useMemo(() => new PlaybackClock(replayText), [replay, v?.id, v?.cursor, replayEvent?.id, replayText]);
   const advancing = replay && playing && !modal && !show && cursor !== null && cursor === v?.cursor;
@@ -854,8 +974,10 @@ function App() {
   function changeView(next: boolean) {
     setGod(next);
     if (!next) {
+      if (liveDraft?.draft && !draftSpeechAllowed(liveDraft.draft.kind,false)) setLiveDraft(null);
+      if (replayEvent?.audience!=="public") replayAudio.current?.pause();
       if (modal === "analysis") setModal(null);
-      setTab("record");
+      setTab(defaultTab);
       setV((prev) =>
         prev
           ? {
@@ -886,14 +1008,18 @@ function App() {
     ((cursor !== null && cursor !== v.cursor) ||
       (recordId !== null && recordId !== v.id));
   async function control(action: string, value?:number) {
-    if (!v) return;
+    if (!v || !isLiveContext(v,recordId,cursor) || busy || controlLock.current) return false;
+    controlLock.current=true;
     setBusy(true);
     try {
       await api(action, { id: v.liveId, confirm: action === "budget-review" || action === "budget-limit" ? true : undefined, value, calls: action === "budget" ? Math.min(200, v.limits.calls + 20) : undefined, pace: action === "run" || action === "step" ? pace : undefined });
       await refresh();
+      return true;
     } catch (e) {
       setNotice((e as Error).message);
+      return false;
     } finally {
+      controlLock.current=false;
       setBusy(false);
     }
   }
@@ -901,19 +1027,34 @@ function App() {
     if (!v || busy) return;
     setBusy(true);
     try {
-      const pause = prefs.pauseOnExit && v.id === v.liveId && !v.result;
+      const live=isLiveContext(v,recordId,cursor);
+      const returnArchive=uiV2 && !!recordId && replayOrigin==="archive";
+      const pause = prefs.pauseOnExit && live && !v.result && (v.running || v.inFlight);
       if (pause) await api("pause", { id: v.id });
       requestSerial.current++;
-      setHasLive(!!v.liveId);
-      if (v.id === v.liveId && cursor === null) setLiveUnfinished(!v.result);
+      if (live) setHasLive(true);
+      else {
+        // Refresh the lobby from the real current session, never from archive metadata.
+        const latest=await api<View|{lobby:true}>("state").catch(()=>null);
+        if(latest){
+          if("lobby" in latest){setHasLive(false);setLiveUnfinished(false);setLiveMatch(null);}
+          else {setHasLive(true);setLiveUnfinished(!latest.result);setLiveMatch(lobbyMatch(latest));}
+        }
+      }
+      if (live) {
+        setLiveUnfinished(!v.result);
+        setLiveMatch({ ...lobbyMatch(v), running: !pause && v.running });
+      }
       setPlaying(false);
       setCursor(null);
       setRecordId(null);
       setGod(false);
-      setTab("record");
+      setTab(defaultTab);
       setImmersive(false);
       setSelected(null);
-      setModal(null);
+      setModal(returnArchive ? "archive" : null);
+      setReplayOrigin("lobby");
+      setReviewReturn(null);setReviewAnchor(null);
       setBombFx(null);
       setV(null);
       setEntered(false);
@@ -924,14 +1065,21 @@ function App() {
       setBusy(false);
     }
   }
-  async function openReplay(id: string) {
+  async function openReplay(id: string, startCursor = 0, origin:"archive"|"lobby"="lobby") {
     setBusy(true);
     try {
-      if (v?.running) await api("pause", { id: v.liveId });
+      if (v && (v.running||v.inFlight) && isLiveContext(v,recordId,cursor)) {
+        await api("pause", { id: v.liveId });
+        setLiveMatch({...lobbyMatch(v),running:false});
+      }
+      setReplayOrigin(origin);
+      setNotice("");
       setV(null);
       enterDefaults();
+      setReviewReturn(null);
+      setReviewAnchor(null);
       setRecordId(id);
-      setCursor(0);
+      setCursor(Number.isInteger(startCursor) ? Math.max(0, startCursor) : 0);
       setPlaying(false);
       setEntered(true);
       setModal(null);
@@ -941,7 +1089,7 @@ function App() {
   async function resumeGame(plan: RecoveryPlan, replacements: Record<string, string>) {
     setBusy(true);
     try {
-      if (v?.running && v.liveId === plan.liveId) await api("pause", { id: v.liveId });
+      if (v?.running && isLiveContext(v,recordId,cursor) && v.liveId === plan.liveId) await api("pause", { id: v.liveId });
       await api("resume", { id: plan.id, frameCount: plan.frameCount, liveId: plan.liveId, replacements, confirm: true });
       requestSerial.current++;
       if (!entered || plan.id !== v?.id) enterDefaults();
@@ -952,31 +1100,50 @@ function App() {
       setHeldSpeech(null);
       setBombFx(null);
       setSelected(null);
-      setTab("record");
+      setTab(defaultTab);
       setModal(null);
       setV(null);
       setEntered(true);
       setNotice("已恢复到最后保存的位置。点击继续或单步推进。");
     } finally { setBusy(false); }
   }
-  async function openArchive(local?: RecordItem[]) {
+  async function openArchive(local?: RecordItem[], destination: "archive" | "studio" = "archive") {
+    const request = ++archiveRequest.current;
+    if (uiV2) {
+      // Open immediately and keep navigation usable while the catalogue loads.
+      // A late response updates only the catalogue, never reopens a closed page.
+      setArchiveLoad(local ? "ready" : "loading");
+      setModal(destination);
+    }
     try {
-      setRecords(local ?? await api<RecordItem[]>("records"));
-      setModal("archive");
+      const next = local ?? await api<RecordItem[]>("records");
+      if (request !== archiveRequest.current) return;
+      setRecords(next);
+      setArchiveLoad("ready");
+      if (!uiV2) setModal(destination);
     } catch (e) {
-      setNotice((e as Error).message);
+      if (request !== archiveRequest.current) return;
+      if (uiV2) setArchiveLoad("error");
+      else setNotice((e as Error).message);
     }
   }
-  async function openAnalysis() {
-    if (!v) return;
+  async function openAnalysis(generateVoices=false) {
+    if (!v || v.stage!=="finished") return;
+    setPlaying(false);
+    if (modal!=="analysis") {setReviewReturn(null);setReviewAnchor(null);}
     setAnalysisLoading(true);
+    setAnalysisError("");
     setAnalysis(null);
+    // V2 opens the local timeline immediately; the existing optional model
+    // report can finish independently without blocking archive navigation.
+    if (uiV2) setModal("analysis");
     try {
-      const query = new URLSearchParams({ id: v.id });
-      setAnalysis(await api<PostgameAnalysis & { voices: VoiceReview | null }>("analysis?" + query));
-      setModal("analysis");
+      const query = new URLSearchParams({ id: v.id, ...(uiV2&&!generateVoices?{readOnly:"1"}:{}) });
+      setAnalysis(await api<PostgameAnalysis & { voices: VoiceReview | null; voiceReviewAvailable?:boolean }>("analysis?" + query));
+      if (!uiV2) setModal("analysis");
     } catch (e) {
-      setNotice((e as Error).message);
+      setAnalysisError((e as Error).message);
+      if (!uiV2) setNotice((e as Error).message);
     } finally {
       setAnalysisLoading(false);
     }
@@ -1005,19 +1172,24 @@ function App() {
   }
   const quickSetup = defaultSetup({ ...prefs, defaultBoard: "6" }, !!config?.ready);
   function requestGame(next: Setup, autoStart = false) {
-    if (prefs.confirmNew && (entered || hasLive)) setProposed({ setup: next, autoStart });
+    if (confirmStart(next,prefs.confirmNew,entered || hasLive)) setProposed({ setup: next, autoStart });
     else void newGame(next, autoStart);
   }
-  const confirmation = <NewGameConfirm open={!!proposed} dark={dark} cancel={() => setProposed(null)}
-    confirm={() => { if (proposed) { setProposed(null); void newGame(proposed.setup, proposed.autoStart); } }} />;
+  const confirmation = <NewGameConfirm open={!!proposed} dark={dark} setup={proposed?.setup} config={config}
+    replacesLive={hasLive} autoStart={!!proposed?.autoStart} cancel={() => setProposed(null)}
+    configure={()=>{if(proposed){setProposed(null);if(modal!=="setup"&&modal!=="new"){setQuickDraft(proposed.setup);setModal(entered?"new":"setup");}}}}
+    confirm={() => { if (proposed && !startBlocker(proposed.setup,config)) { setProposed(null); void newGame(proposed.setup, proposed.autoStart); } }} />;
   async function newGame(next: Setup, autoStart: boolean) {
-    if (busy || (next.mode === "model" && !config?.ready)) return;
+    if (busy) return;
+    const blocker=startBlocker(next,config);
+    if(blocker){setNotice(blocker);return;}
     bootGen.current++;
     setBusy(true);
     try {
       const { id } = await api<{ id: string }>("new", { ...next, ai: parseAI(prefs) });
       setHasLive(true);
       setLiveUnfinished(true);
+      setQuickDraft(undefined);
       applySetup(next);
       enterDefaults();
       requestSerial.current++;
@@ -1059,13 +1231,13 @@ function App() {
     }
   }
   useEffect(() => {
-    if (!god && v?.stage !== "finished" && tab === "assessments") setTab("record");
+    if (!god && v?.stage !== "finished" && tab === "assessments") setTab(defaultTab);
   }, [god, v?.stage, tab]);
   useEffect(() => {
     if (modal !== "analysis" || analysis?.voices?.status !== "pending") return;
     const id = analysis.gameId;
     const timer = setInterval(() => {
-      void api<PostgameAnalysis & { voices: VoiceReview | null }>("analysis?" + new URLSearchParams({ id }))
+      void api<PostgameAnalysis & { voices: VoiceReview | null; voiceReviewAvailable?:boolean }>("analysis?" + new URLSearchParams({ id, readOnly:"1" }))
         .then(setAnalysis)
         .catch(() => {});
     }, 2000);
@@ -1083,7 +1255,7 @@ function App() {
   }, [v?.id, v?.stage, replay, show, v?.stageCue]);
   useEffect(() => {
     setHeldSpeech(null);
-    const speech = v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1);
+    const speech = v?.events.filter(e => e.audience==="public" && (e.type === "speech" || e.type === "lastWords")).at(-1);
     const marker = v ? v.id + ":" + (speech?.id ?? "none") : "";
     const previous = lastSpeechSeen.current;
     lastSpeechSeen.current = marker;
@@ -1092,7 +1264,7 @@ function App() {
     setHeldSpeech({eventId: speech.id, gameId: v.id, playerId: speech.playerId, text: speech.text, kind: speech.type});
     const timer = setTimeout(() => setHeldSpeech(null), prefs.holdMs || 1);
     return () => clearTimeout(timer);
-  }, [v?.id, v?.events.filter(e => (e.type === "speech" || e.type === "lastWords")).at(-1)?.id, cursor, recordId]);
+  }, [v?.id, v?.events.filter(e => e.audience==="public" && (e.type === "speech" || e.type === "lastWords")).at(-1)?.id, cursor, recordId]);
   useEffect(() => {
     const bomb = [...(v?.events ?? [])].reverse().find((e) => e.type === "wolfBomb" && e.audience === "public");
     const target = (bomb?.data as { targetId?: string } | undefined)?.targetId;
@@ -1120,17 +1292,23 @@ function App() {
         settings={settings}
         onConfig={updateConfig}
         config={config}
-        setup={setup}
+        setup={modal==="setup"&&quickDraft?quickDraft:setup}
         quickMode={quickSetup.mode}
         onSetup={next => requestGame(next, true)}
         busy={busy}
         notice={notice}
         modal={modal}
         records={records}
-        onModal={setModal}
+        archiveLoad={archiveLoad}
+        archiveMemory={archiveMemory} onRememberArchive={setArchiveMemory}
+        onOpenArchiveRecord={(id,frame)=>void openReplay(id,frame,"archive")}
+        onModal={next=>{setQuickDraft(undefined);setModal(next);}}
         onStart={() => requestGame(quickSetup, true)}
+        onStartDemo={() => requestGame(lobbyDemoSetup(prefs), true)}
         onReturnLive={hasLive && liveUnfinished ? () => { enterDefaults(); setNotice(""); setEntered(true); } : undefined}
+        liveMatch={liveMatch}
         onOpenArchive={openArchive}
+        onOpenStudio={() => void openArchive(undefined, "studio")}
         onOpenRecord={openReplay}
         onResume={resumeGame}
         onNotice={setNotice}
@@ -1146,7 +1324,7 @@ function App() {
       </div>
     );
   const roster = rosterFor(v.players.length, v.board);
-  const active = v.players.find((p) => p.id === v.activeId),
+  const active = v.players.find((p) => p.id === v.activeId && (v.stage !== "night" || god)),
     night = v.stage === "night",
     ended = v.stage === "finished",
     groupVote =
@@ -1155,15 +1333,30 @@ function App() {
       (v.taskKind === "vote" || v.taskKind === "sheriffVote"),
     balloting =
       !groupVote && (v.taskKind === "vote" || v.taskKind === "sheriffVote");
-  const showingLines = god && tab === "monologues";
-  const eventList = showingLines ? [] : v.events
+  const dusk = !night && (groupVote || balloting || v.stage === "tie" || !!openBallot(v.events, false));
+  const scene = night ? "night" : dusk ? "dusk" : "day";
+  const dayLayout = dayTheatreEnabled(uiV2, v.stage, scene, immersive);
+  const nightLayout = nightTheatreEnabled(uiV2,v.stage,immersive);
+  const decision = decisionPhase(uiV2, v.stage, scene, immersive);
+  const voteLayout = decision==="vote";
+  const finaleLayout = decision==="finale";
+  const moonLayout = dayLayout || nightLayout || !!decision;
+  const ballot = decision && !seeking ? currentPublicBallot(v) : undefined;
+  const voteOutcome = ballot ? ballotOutcome(ballot) : undefined;
+  const decisionKey = v.id+":"+v.round+":"+decision;
+  const decisionSpeech = voteLayout && (replay ? replayEvent?.type==="lastWords" || (v.stage==="tie"&&replayEvent?.type==="speech") : v.taskKind==="lastWords" || (v.stage==="tie"&&v.taskKind==="speak"));
+  const preferredTab = decision ? (decisionTab?.key===decisionKey ? decisionTab.tab : decisionDefaultTab(decision,!!decisionSpeech)) : tab;
+  const moonReader = moonLayout && logOpen;
+  const panelTab = visibleDayTab(god || !["private","monologues"].includes(preferredTab) ? preferredTab : decision ? decisionDefaultTab(decision,!!decisionSpeech) : defaultTab, moonLayout);
+  const showingLines = god && panelTab === "monologues";
+  const eventList = showingLines ? [] : nightLayout && panelTab==="round" ? nightRoundRecords(v,god) : v.events
     .filter((e) => god || e.audience === "public")
     .filter((e) =>
-      tab === "votes"
+      panelTab === "votes"
         ? ["votes", "tie", "exile"].includes(e.type)
-        : tab === "private"
+        : panelTab === "private"
           ? e.audience !== "public"
-          : e.audience === "public",
+          : e.audience === "public" && (panelTab !== "round" || e.round === v.round),
     );
   const eventGroups = eventList.reduce<{ key: string; phase: string; title: string; events: typeof eventList }[]>((groups, event) => {
     const key = `${event.round}-${event.stage}`;
@@ -1194,6 +1387,33 @@ function App() {
   const mentions = seatMentions(v.players);
   const namedIds = new Set(focusSpeech ? mentionedIds(naturalSeats(focusSpeech.text), mentions) : []);
   const focusPlayer = !seeking && focusSpeech ? v.players.find(p => p.id === focusSpeech.playerId) : null;
+  // A held speech from the previous discussion must not appear as a new
+  // runoff speech or the exiled player's last words.
+  const decisionFocusMatches = !!focusSpeech && !!focusPlayer && !!decisionSpeech && (replay
+    ? replaySpeech?.type === "lastWords" || replaySpeech?.type === "speech" && replaySpeech.stage === "tie"
+    : !!draft && draft.playerId === v.activeId && (v.stage === "tie" ? draft.kind === "speak" : draft.kind === "lastWords")
+      || !!heldSpeech && focusSpeech.previous && v.events.some(e=>e.id===heldSpeech.eventId && e.round===v.round &&
+        (v.stage==="tie" ? e.type==="speech" && e.stage==="tie" : e.type==="lastWords") && e.playerId===focusSpeech.playerId));
+  const dayFocusMatches = !!focusPlayer && !!focusSpeech && (!voteLayout || decisionFocusMatches);
+  const lastDaySpeech = !seeking && !dayFocusMatches ? dayLayout ? latestPublicSpeech(v) : voteLayout && decisionSpeech ?
+    [...v.events].reverse().find(e=>e.audience==="public" && e.round===v.round && e.playerId && (v.stage==="tie" ? e.type==="speech" && e.stage==="tie" : e.type==="lastWords")) : undefined : undefined;
+  const daySpeech = (dayLayout || voteLayout && decisionSpeech) && !seeking ? dayFocusMatches ? focusSpeech :
+    lastDaySpeech?.playerId ? { playerId:lastDaySpeech.playerId, text:lastDaySpeech.text, kind:lastDaySpeech.type, previous:true, live:false } : null : null;
+  const daySpeaker = daySpeech && v.players.find(p => p.id === daySpeech.playerId);
+  const lastNightAction = nightLayout && !seeking ? latestNightAction(v,god) : undefined;
+  const nightSpeech = nightLayout && god && !seeking ?
+    focusPlayer && focusSpeech && (draft?.kind==="wolfDiscuss" || replaySpeech?.type==="wolfDiscuss") ? focusSpeech :
+    lastNightAction?.type==="wolfDiscuss" && lastNightAction.playerId && (v.taskKind==="wolfDiscuss" || replay || !v.taskKind) ?
+      {playerId:lastNightAction.playerId,text:lastNightAction.text,kind:"wolfDiscuss",previous:true,live:false} : null : null;
+  const nightSpeaker = nightSpeech && v.players.find(p=>p.id===nightSpeech.playerId);
+  const nightFocus = nightLayout && !seeking ? nightCamera(v,god,replay && lastNightAction?.id===replayEvent?.id ? lastNightAction : undefined) : undefined;
+  const stageView = nightLayout && !god ? publicNightView(v) : v;
+  const stageSpeech = finaleLayout ? null : voteLayout ? decisionSpeech ? daySpeech : null : nightLayout ? nightSpeech && nightFocus?.actorId===nightSpeech.playerId && (!nightSpeech.previous || replay) ? nightSpeech : null : dayLayout ? daySpeech : focusPlayer ? focusSpeech : null;
+  const stageSpeaker = finaleLayout ? null : voteLayout ? stageSpeech && daySpeaker : nightLayout ? stageSpeech && nightSpeaker : dayLayout ? daySpeaker : focusPlayer;
+  const stageNamed = nightLayout || finaleLayout || voteLayout && !stageSpeech ? new Set<string>() : dayLayout && daySpeech ? new Set(mentionedIds(naturalSeats(daySpeech.text), mentions)) : namedIds;
+  const speechTurn = nightLayout ? "night:"+v.round+":"+(replay ? "replay:"+v.cursor : v.taskKind+":"+v.activeId) :
+    replay ? "replay:"+(replaySpeech?.id ?? lastDaySpeech?.id) : draft ? "live:"+draft.attempt :
+    "held:"+(lineEventId ?? lastDaySpeech?.id ?? "");
   function openPlayer(id: string) {
     setSelected(id);
     setModal("player");
@@ -1223,11 +1443,9 @@ function App() {
     const seat = player.seat ?? v.players.findIndex((item) => item.id === id) + 1;
     return `${String(seat).padStart(2, "0")} ${player.name}`;
   };
-  const dusk = !night && (groupVote || balloting || v.stage === "tie" || !!openBallot(v.events, false));
-  const scene = night ? "night" : dusk ? "dusk" : "day";
-  const phaseLabel = ended ? results[v.result!] : night ? "暗夜降临"
+  const phaseLabel = ended ? results[v.result!] : night ? nightLayout && god && !seeking ? nightFocus?.title ?? nightActionTitle(v.taskKind) : "暗夜降临"
     : v.sheriffStage ? "警长竞选" : v.stage === "tie" ? "平票加赛"
-    : dusk ? "放逐投票" : v.stage === "day" ? "白昼议事" : "等待开局";
+    : dusk ? voteOutcome ? "放逐揭晓" : "放逐投票" : v.stage === "day" ? "白昼议事" : "等待开局";
   const matchTitle = ended
     ? results[v.result!]
     : replay && focusPlayer
@@ -1274,16 +1492,23 @@ function App() {
               ? "开始后进入第 1 夜"
               : `${v.players.filter((player) => player.alive).length} 人在场`;
   const goLive = () => {
+    // Prevent a past frame with the same game ID from appearing actionable
+    // before the authoritative live response arrives.
+    if (recordId || cursor!==null) setV(null);
+    setReplayOrigin("lobby");
+    setReviewReturn(null);
+    setReviewAnchor(null);
     setRecordId(null);
     setCursor(null);
     setPlaying(false);
   };
+  const backLabel=uiV2 && recordId && replayOrigin==="archive" ? "返回对局档案" : "回到大厅";
   const lobbyButton = (
-    <button type="button" className="back-to-lobby" title="回到大厅" aria-label="回到大厅"
+    <button type="button" className={"back-to-lobby"+(backLabel==="返回对局档案"?" moon-archive-back":"")} title={backLabel} aria-label={backLabel}
       disabled={busy || analysisLoading} onClick={backToLobby}>
       <img className="theatre-wordmark" src="/icons/moon-wolf-title.webp" width="570" height="199"
         alt="月下疑局" draggable={false} />
-      <small>回到大厅</small>
+      <small>{backLabel==="返回对局档案"?"返回档案":backLabel}</small>
     </button>
   );
   const played = cursor ?? v.cursor;
@@ -1291,7 +1516,8 @@ function App() {
   let currentChapter = chapters[0]?.key ?? "";
   for (const chapter of chapters) if (chapter.cursor <= played) currentChapter = chapter.key;
   const showChapter = async (target: number) => {
-    if (!replay && v.running) await control("pause");
+    if (busy || seeking) return;
+    if (!replay && (v.running || v.inFlight) && !await control("pause")) return;
     setPlaying(false);
     setModal(null);
     if (!recordId && target >= v.frameCount - 1) goLive();
@@ -1300,9 +1526,9 @@ function App() {
   return (
     <ThemeProvider theme={muiTheme}>
     {confirmation}
-    <div style={stageStyle} data-scene={scene} className={"app cinema " + (dark ? "is-night" : "is-day") + (immersive ? " is-immersive" : "") + (ended ? " is-finished" : "")}>
+    <div style={moonLayout ? {...stageStyle,...moonTheatreThemeStyle(dark ? "night" : "day")} : stageStyle} data-scene={scene} data-material={moonLayout ? theatreMaterials[dark ? "night" : "day"].material : undefined} className={"app cinema " + (moonLayout ? "moon-v2-theatre " + (nightLayout ? "moon-night-theatre " : finaleLayout ? "moon-finale-theatre " : voteLayout ? "moon-vote-theatre " : "moon-day-theatre ") : "") + (dark ? "is-night" : "is-day") + (immersive ? " is-immersive" : "") + (ended ? " is-finished" : "")}>
       {show && show.game === v.id && <StageShow next={nextShot} key={v.id + ":" + show.cursor} show={show}
-        v={v} god={god} hosted={prefs.nightHost && !prefs.fastNight && !replay && v.running} directed={prefs.director} simple={motion === "simple"} rate={replay ? Number(prefs.replay) : 1} done={endShow} />}
+        v={v} god={god} modern={uiV2 && !immersive} theme={dark ? "night" : "day"} art={prefs.bust} hosted={prefs.nightHost && !prefs.fastNight && !replay && v.running} directed={prefs.director} simple={motion === "simple"} rate={replay ? Number(prefs.replay) : 1} done={endShow} />}
       {immersive && lobbyButton}
       {immersive && (
         <button className="immersive-exit" onClick={() => setImmersive(false)} aria-label="退出沉浸观战">
@@ -1311,11 +1537,13 @@ function App() {
       )}
       <header className="film-header">
         <h1>{!immersive && lobbyButton}</h1>
-        <h2>{v.round > 0 && <span>第 {v.round} {night ? "夜" : "天"}　/　</span>}{phaseLabel}</h2>
+        <h2><span className="phase-swap" key={`${v.round}-${night}-${phaseLabel}`}>{v.round > 0 && <span>第 {v.round} {night ? "夜" : "天"}　/　</span>}{phaseLabel}</span></h2>
         <div className="film-actions">
           <span className="live-count">{v.players.filter(p => p.alive).length}/{v.players.length}<span> 在场</span></span>
           <small>{v.mode === "demo" ? "演示局" : "模型局"}</small>
-          <ToggleButtonGroup
+          {finaleLayout && <span className="moon-final-disclosed">身份已揭晓</span>}{moonLayout ? <StageSelect label="观战视角" value={god ? "god" : "audience"}
+            options={[{value:"audience",label:"普通观战"},{value:"god",label:"上帝视角"}]}
+            onChange={next=>changeView(next==="god")}/> : <ToggleButtonGroup
             className="view-toggle"
             exclusive
             size="small"
@@ -1333,7 +1561,7 @@ function App() {
               <Icon name="oracle" size={18} />
               上帝视角
             </ToggleButton>
-          </ToggleButtonGroup>
+          </ToggleButtonGroup>}
           {!logOpen && (
             <button className="log-toggle" onClick={() => setLogOpen(true)} aria-label="展开记录栏">
               <Icon name="panel" size={16} />展开记录
@@ -1449,32 +1677,37 @@ function App() {
               const value=money?Math.floor(Number(input)*1e6+1e-7):Number(input);
               if(Number.isSafeInteger(value)&&value>0&&window.confirm("确认提高额度？历史请求及已占用额度均保留。"))void control("budget-limit",value);
             }}>人工提高额度</Button>}
+          {moonLayout && replay && <IconButton className="moon-frame-step" aria-label="上一事件" title="上一事件"
+            disabled={busy || seeking || played<=0} onClick={()=>void showChapter(replayTarget(played,v.frameCount,-1))}><Icon name="rewind" size={16}/></IconButton>}
           {!mustRecover && !limited && !fused && (!ended || replay) && <Button
             className="play-action"
             variant="contained"
             startIcon={
-              <Icon name={replay && playing ? "pause" : "play"} size={17} />
+              <Icon name={(replay && playing) || (moonLayout && !replay && v.running) ? "pause" : "play"} size={17} />
             }
-            disabled={busy || (!replay && (ended || v.running))}
+            disabled={busy || seeking || (!replay && (ended || (!moonLayout && v.running) || (!v.running && v.inFlight)))}
             onClick={() => {
               if (replay) {
-                setPlaying(!playing);
-              } else void control("run");
+                if (!playing && played>=v.frameCount-1) { setCursor(0); setPlaying(true); }
+                else setPlaying(!playing);
+              } else void control(moonLayout && v.running?"pause":"run");
             }}
           >
             {replay
               ? playing
                 ? "暂停"
-                : "播放"
-              : v.stage === "ready"
+                : played>=v.frameCount-1 ? "重播" : "播放"
+              : moonLayout && v.running ? "暂停" : v.stage === "ready"
                 ? "开始"
-                : v.error
+                : v.inFlight ? "等待响应" : v.error
                   ? "重试"
                   : "继续"}
           </Button>}
+          {moonLayout && replay && <IconButton className="moon-frame-step moon-next-frame" aria-label="下一事件" title="下一事件"
+            disabled={busy || seeking || played>=v.frameCount-1} onClick={()=>void showChapter(replayTarget(played,v.frameCount,1))}><Icon name="step" size={16}/></IconButton>}
           {!replay && !ended && (
             <>
-              <Tooltip title="暂停后不再发起新请求">
+              {(!moonLayout || mustRecover || limited || fused) && <Tooltip title="暂停后不再发起新请求">
                 <span>
                   <IconButton
                     aria-label="暂停"
@@ -1484,7 +1717,7 @@ function App() {
                     <Icon name="pause" />
                   </IconButton>
                 </span>
-              </Tooltip>
+              </Tooltip>}
               <Button
                 variant="outlined"
                 color="inherit"
@@ -1500,24 +1733,31 @@ function App() {
             <Button variant="outlined" color="inherit" disabled={busy || v.inFlight}
               startIcon={<Icon name="gear" size={16} />} onClick={() => setModal("recovery")}>{mustRecover ? "从最后存档恢复" : v.error ? "异常恢复" : "更换模型"}</Button>
           )}
-          {ended && (
+          {uiV2 && replay && reviewReturn?.gameId===v.id && <Button variant="outlined" color="inherit" className={"review-action"+(moonLayout?" play-action":"")}
+            startIcon={<Icon name="journal" size={18}/>} onClick={()=>{
+              setPlaying(false);changeView(reviewReturn.god);setCursor(reviewReturn.cursor);
+              setReviewAnchor({gameId:reviewReturn.gameId,eventId:reviewReturn.eventId});setReviewReturn(null);setModal("analysis");
+            }}>返回复盘</Button>}
+          {ended && !(uiV2 && replay && reviewReturn?.gameId===v.id) && (
             <Button
               variant="outlined"
               color="inherit"
-              className="review-action"
+              className={"review-action"+(moonLayout?" moon-review-primary":"")}
               startIcon={<Icon name="journal" size={20} />}
               onClick={() => void openAnalysis()}
               disabled={analysisLoading}
             >
-              {analysisLoading ? "正在整理复盘…" : "上帝赛后复盘"}
+              {analysisLoading ? "正在整理复盘…" : moonLayout ? "赛后复盘" : "上帝赛后复盘"}
             </Button>
           )}
-          {replay && !recordId && (
+          {finaleLayout && !replay && <Button variant="outlined" color="inherit" className="moon-replay-action"
+            startIcon={<Icon name="play" size={16}/>} onClick={()=>{setCursor(0);setPlaying(true);setModal(null);}}>回放本局</Button>}
+          {replay && !recordId && !moonLayout && (
             <Button variant="outlined" color="inherit" onClick={goLive} className="return-live-control" startIcon={<Icon name="play" size={16} />}>
               返回现场
             </Button>
           )}
-          <span className="control-separator" />
+          {!moonLayout && <><span className="control-separator" />
           <Button
             variant="text"
             color="inherit"
@@ -1526,10 +1766,25 @@ function App() {
             onClick={() => setModal("new")}
           >
             重新开局
-          </Button>
+          </Button></>}
+        {moonLayout && <div className="moon-control-speed"><StageSelect label={replay?"回放速度":"字幕速度"}
+          value={replay?prefs.replay:prefs.speed} options={["0.5","1","1.5","2","3"].map(value=>({value,label:value+"×"}))}
+          onChange={value=>replay?update({replay:value}):update({speed:value})}/></div>}
+        {moonLayout && <div className="moon-camera-host" ref={setCameraHost}/>}
+        {moonLayout && <>
+          <button type="button" className="moon-more-control" aria-label="更多对局操作" title="更多对局操作" popoverTarget="moon-control-more">⋯</button>
+          <div id="moon-control-more" popover="auto" className="moon-control-more-menu" aria-label="更多对局操作"
+            onClick={event=>{if((event.target as Element).closest("button"))event.currentTarget.hidePopover();}}>
+            {replay && !recordId && <button type="button" onClick={goLive}>返回现场</button>}
+            {recordId && hasLive && liveUnfinished && <button type="button" onClick={goLive}>返回实时对局</button>}
+            <button type="button" onClick={()=>void showChapter(0)}>回到开头</button>
+            <button type="button" onClick={exportGame}>导出{god?"上帝视角（含秘密）":"公开记录"}</button>
+            <button type="button" className="moon-danger-action" onClick={()=>setModal("new")}>重新开局…</button>
+          </div>
+        </>}
         </div>
         <div className="timeline-scrub">
-          <Button
+          {!moonLayout && <Button
             variant="text"
             color="inherit"
             size="small"
@@ -1537,25 +1792,29 @@ function App() {
             onClick={() => void showChapter(0)}
           >
             开头
-          </Button>
+          </Button>}
           <Slider
             aria-label="回放事件位置"
             min={0}
             max={Math.max(0, v.frameCount - 1)}
-            value={cursor ?? v.cursor}
+            value={scrubPreview ?? cursor ?? v.cursor}
             valueLabelDisplay="auto"
+            disabled={busy}
             onChange={(_, value) => {
-              if (v.running) void control("pause");
-              setModal(null);
               setPlaying(false);
-              setCursor(Number(value));
+              if (replay) setCursor(Number(value));
+              else setScrubPreview(Number(value));
+            }}
+            onChangeCommitted={(_,value)=>{
+              setScrubPreview(null);
+              if (!replay) void showChapter(Number(value));
             }}
             sx={{ flex: 1, minWidth: 60, color: "var(--accent)" }}
           />
           <span>
             {(cursor ?? v.cursor) + 1} / {v.frameCount}
           </span>
-          <Button
+          {!moonLayout && <Button
             variant="text"
             color="inherit"
             size="small"
@@ -1563,24 +1822,25 @@ function App() {
             onClick={exportGame}
           >
             导出{god ? "上帝视角" : "公开记录"}
-          </Button>
+          </Button>}
         </div>
       </section>
       <main className={"theatre-layout" + (seeking ? " is-seeking" : "") + (logOpen ? "" : " log-collapsed")}>
         <section
-          className={"stage-panel" + (focusPlayer ? " has-focus" : "")}
+          className={"stage-panel" + (stageSpeaker ? " has-focus" : "")}
           aria-label={`${v.players.length} 人圆桌剧场`}
         >
           {replay && (
             <div className="replay-banner">
               <Icon name="archive" size={15} />
               正在回放 · 按当时视角展示
-              {(immersive || recordId) && <button onClick={goLive}>
-                返回现场 <Icon name="arrow" size={13} />
+              {(immersive || recordId) && (!uiV2 || !recordId || (hasLive && liveUnfinished)) && <button onClick={goLive}>
+                {recordId && uiV2?"返回实时对局":"返回现场"} <Icon name="arrow" size={13} />
               </button>}
             </div>
           )}
-          <div className={"arena" + (focusPlayer ? " has-speaker" : "") + (night && !focusPlayer ? " has-ritual" : "") + (balloting ? " is-balloting" : "") + (bombFx ? " is-bombing" : "")} data-seats={v.players.length}>
+          <div className={"arena" + (stageSpeaker ? " has-speaker" : "") + (night && !focusPlayer ? " has-ritual" : "") + (balloting ? " is-balloting" : "") + (bombFx ? " is-bombing" : "")} data-seats={v.players.length}>
+            <SceneCrossfade scene={scene} enabled={motion !== "off"} />
             {bombFx && (
               <div className="bomb-fx" aria-hidden="true">
                 <span className="bomb-flash" />
@@ -1588,18 +1848,19 @@ function App() {
                 <span className="bomb-ring bomb-ring-late" />
               </div>
             )}
-            <Director key={v.id} v={v} seats={mentions} speech={focusPlayer ? focusSpeech : null}
-              turn={replay ? "replay:"+replaySpeech?.id : draft ? "live:"+draft.attempt : "held:"+lineEventId}
+            <Director key={v.id} v={stageView} seats={mentions} speech={stageSpeech} nightMode={nightLayout} nightFocus={nightFocus}
+              turn={speechTurn} compact={moonLayout} controlsHost={moonLayout ? cameraHost : null}
               affect={focusLine?.emotion ?? (god ? draft?.emotion : undefined)}
-              auto={prefs.director && motion !== "off"} onMode={director=>update({director})} onSelect={openPlayer}
-              motion={motion} art={prefs.bust} blocked={!!bombFx || seeking || !!show || (prefs.director && (balloting || ended))}
+              auto={prefs.director && (motion !== "off" || !!decision)} onMode={director=>update({director})} onSelect={openPlayer}
+              autoContent={finaleLayout && !seeking ? <FinaleStage v={v} art={prefs.bust} onSelect={openPlayer}/> : voteLayout && ballot && voteOutcome && "id" in voteOutcome && !stageSpeech ? <ExileStage ballot={ballot} players={v.players} art={prefs.bust} onSelect={openPlayer}/> : undefined}
+              motion={motion} art={prefs.bust} blocked={!!bombFx || seeking || !!show || (prefs.director && !decision && (balloting || ended))}
               clock={replay ? clock : undefined} playing={advancing}>
-            <TableSeats v={v} balloting={balloting} showViews={prefs.viewpoints} showNames={prefs.names}
-              speakerId={focusPlayer?.id} previous={!!focusSpeech?.previous}
-              namedIds={namedIds} runoffIds={runoffIds} bombFx={bombFx}
+            <TableSeats v={stageView} balloting={balloting} showViews={prefs.viewpoints} showNames={prefs.names}
+              speakerId={stageSpeaker?.id} previous={!!stageSpeech?.previous}
+              namedIds={stageNamed} runoffIds={runoffIds} bombFx={bombFx}
               onSelect={openPlayer} />
             {prefs.votes && <VoteFlow
-              events={v.events}
+              events={stageView.events}
               god={god}
               seats={v.players.map((p, i) => {
                 const seat = p.seat ?? i + 1;
@@ -1610,7 +1871,10 @@ function App() {
             </Director>
             {host && !show && <NightAnnouncement key={host.cue} line={host} motion={motion}/>}
           </div>
-          {focusPlayer && focusSpeech && (
+          {moonLayout && (!finaleLayout || !logOpen) && <DayCastRail v={stageView} night={nightLayout} god={god || ended} art={prefs.bust} showNames={prefs.names} showViews={prefs.viewpoints}
+            speakerId={nightLayout ? stageSpeaker?.id : daySpeaker?.id} speakerStatus={nightLayout ? stageSpeech?.previous ? "上一段发言" : stageSpeech?.kind==="thinking"?"思考中":stageSpeech?.kind==="preparing"?"准备发言":stageSpeech?.kind==="human"?"等待发言":stageSpeech?.live?"发言中":"狼队发言" : daySpeech?.previous ? "上一段发言" : daySpeech?.kind==="thinking"?"思考中":daySpeech?.kind==="preparing"?"准备发言":daySpeech?.kind==="human"?"等待发言":daySpeech?.live?"发言中":daySpeech?.kind==="lastWords"?"遗言":"发言"}
+            namedIds={stageNamed} onSelect={openPlayer}/>}
+          {(!moonReader || (voteLayout && !!decisionSpeech && panelTab!=="speech")) && !finaleLayout && !nightLayout && (!voteLayout || decisionFocusMatches) && focusPlayer && focusSpeech && (
             <SpeechCaption key={focusPlayer.id} player={focusPlayer}
               prior={waiting?v.events.slice().reverse().find(e=>e.audience==="public"&&e.type==="speech"&&e.playerId!==focusPlayer.id)?.text:undefined}
               index={v.players.indexOf(focusPlayer)} speech={focusSpeech} line={focusLine} showArt={prefs.bust}
@@ -1618,15 +1882,23 @@ function App() {
               affect={(god && draft?.emotion) || publicAffect(v, focusPlayer)}
               replay={replay} seats={mentions} onSelect={openPlayer} />
           )}
-          {night && !focusPlayer && (
+          {(dayLayout || voteLayout && !!decisionSpeech) && (!moonReader || voteLayout && panelTab!=="speech") && !dayFocusMatches && daySpeaker && daySpeech &&
+            <SpeechCaption player={daySpeaker} index={v.players.indexOf(daySpeaker)} speech={daySpeech}
+              showArt={prefs.bust} replay={replay} motion={motion} seats={mentions} onSelect={openPlayer}/>}
+          {nightLayout && !moonReader && (nightSpeaker && nightSpeech ?
+            <SpeechCaption player={nightSpeaker} index={v.players.indexOf(nightSpeaker)} speech={nightSpeech}
+              showArt={prefs.bust} replay={replay} motion={motion} clock={replay && nightSpeech===focusSpeech ? clock : undefined} playing={advancing}
+              line={nightSpeech===focusSpeech ? focusLine : undefined} seats={mentions} onSelect={openPlayer}/> :
+            <NightActionPanel v={stageView} god={god} event={lastNightAction} seeking={seeking} replay={replay} seats={mentions} onSelect={openPlayer}/>)}
+          {night && (nightLayout ? !nightSpeech : !focusPlayer) && (
             <NightRitual host={host}
               size={v.players.length} board={v.board}
               round={v.round}
               god={god}
-              taskKind={v.taskKind ?? null}
-              taskLabel={tasks[v.taskKind ?? ""] ?? "等待行动"}
-              activeSeat={active?.seat ?? null}
-              activeName={active?.name ?? ""}
+              taskKind={stageView.taskKind ?? null}
+              taskLabel={tasks[stageView.taskKind ?? ""] ?? "等待行动"}
+              activeSeat={god ? active?.seat ?? null : null}
+              activeName={god ? active?.name ?? "" : ""}
               inFlight={v.inFlight}
               retryingRequest={v.retryingRequest}
               running={v.running}
@@ -1635,7 +1907,7 @@ function App() {
               startedAt={!replay ? v.nightStartedAt : null}
             />
           )}
-          {!night && !focusPlayer && (
+          {!moonReader && !night && !stageSpeaker && !finaleLayout && (
             <div className="scene-caption" role="status">
               <Icon name={ended ? "cards" : dusk ? "archive" : "sun"} size={32} />
               <div><strong>{matchTitle}</strong><p>{matchDetail}</p></div>
@@ -1645,9 +1917,9 @@ function App() {
         <aside className="chronicle">
           <div className="chronicle-heading">
             <div>
-              <h2>对局记录</h2>
+              <h2>{finaleLayout ? "终局记录" : moonLayout ? "观战记录" : "对局记录"}</h2>
             </div>
-            <span className="event-count">{showingLines ? `${seeking ? 0 : v.privateState?.monologues?.length ?? 0} 条` : tab === "assessments" ? `${(v.assessments ?? []).length} 份` : `${eventList.length} 条`}</span>
+            {panelTab !== "speech" && panelTab !== "identity" && !(decision && panelTab==="votes") && <span className="event-count">{showingLines ? `${seeking ? 0 : v.privateState?.monologues?.length ?? 0} 条` : panelTab === "assessments" ? `${(v.assessments ?? []).length} 份` : `${eventList.length} 条`}</span>}
             <button
               className="log-toggle"
               onClick={() => setLogOpen((open) => !open)}
@@ -1659,8 +1931,8 @@ function App() {
           </div>
           <Tabs
             className="chronicle-tabs"
-            value={tab}
-            onChange={(_, next: string) => setTab(next)}
+            value={panelTab}
+            onChange={(_, next: string) => decision ? setDecisionTab({key:decisionKey,tab:next}) : setTab(next)}
             variant="scrollable"
             scrollButtons="auto"
             aria-label="对局记录分类"
@@ -1669,38 +1941,64 @@ function App() {
               "& .MuiTab-root + .MuiTab-root": { ml: 1 },
             }}
           >
-            <Tab value="record" label="公开记录" />
+            {finaleLayout && <Tab value="identity" label="身份揭晓"/>}
+            {voteLayout && <Tab value="votes" label="投票结果"/>}
+            {moonLayout && !finaleLayout && <Tab value="speech" label={nightLayout ? "当前行动" : voteLayout ? "发言 / 遗言" : "当前发言"} />}
+            {moonLayout && <Tab value="round" label="本轮记录" />}
+            <Tab value="record" label={moonLayout ? "全部公开记录" : "公开记录"} />
             {god && <Tab value="monologues" label="内心独白" />}
-            <Tab value="votes" label="投票结果" />
+            {!voteLayout && <Tab value="votes" label="投票结果" />}
             {(god || ended) && <Tab value="assessments" label="判断复盘" />}
             {god && <Tab value="private" label="私密情报" />}
           </Tabs>
-          {tab === "record" && focusPlayer && focusSpeech?.live && focusSpeech.kind !== "wolfDiscuss" && (
+          {(panelTab === "record" || panelTab === "round") && focusPlayer && focusSpeech?.live && focusSpeech.kind !== "wolfDiscuss" && !nightLayout && (
             <div className="record-live">{seatLabel(focusPlayer.id)} · {focusSpeech.kind === "lastWords" ? "正在发表遗言" : "正在发言"}</div>
           )}
-          <div className="log-scroll" ref={logRef} aria-live="polite">
-            {tab === "assessments" && (god || ended) && <AssessmentTimeline snapshots={seeking ? [] : v.assessments ?? []} players={v.players} round={v.round} />}
+          {finaleLayout && panelTab==="identity" ? <div className="moon-decision-scroll">{seeking ? <div className="moon-reader-empty" role="status">正在读取记录…</div> : <IdentityReveal v={v} art={prefs.bust} onSelect={openPlayer}/>}</div>
+            : decision && panelTab==="votes" ? <div className="moon-decision-scroll">
+              <BallotResults ballot={ballot} players={v.players} art={prefs.bust} collecting={groupVote||balloting} sheriffVote={v.taskKind==="sheriffVote"} seeking={seeking} onSelect={openPlayer}/>
+              {!seeking&&eventGroups.length>0&&<details className="moon-ballot-history"><summary>完整历史投票记录</summary>{eventGroups.map(group=><section className="log-phase" key={group.key} aria-label={group.title}><h3 className="log-phase-title">{group.title}<span>{group.events.length} 条</span></h3>{group.events.map(e=><EventCard key={e.id} event={e} players={v.players} mentions={mentionProps}/>)}</section>)}</details>}
+            </div>
+            : nightLayout && panelTab==="speech" ? nightSpeaker && nightSpeech ?
+            <DaySpeechReader player={nightSpeaker} index={v.players.indexOf(nightSpeaker)} speech={nightSpeech} privateNight
+              line={nightSpeech===focusSpeech ? focusLine : undefined}
+              affect={(god && draft?.emotion) || publicAffect(v,nightSpeaker)} replay={replay}
+              motion={motion} clock={replay && nightSpeech===focusSpeech ? clock : undefined} playing={advancing}
+              seats={mentions} onSelect={openPlayer} turnKey={(nightSpeech===focusSpeech ? (replay ? "replay:"+replaySpeech?.id : "live:"+draft?.attempt) : "held:"+lastNightAction?.id)+":"+nightSpeaker.id} showModel={prefs.names}
+              follow={prefs.scroll} onFollow={scroll=>update({scroll})}/>
+            : <NightActionPanel v={stageView} god={god} event={lastNightAction} seeking={seeking} replay={replay} seats={mentions} onSelect={openPlayer}/>
+            : (dayLayout || voteLayout) && panelTab === "speech" ? daySpeaker && daySpeech ?
+            <DaySpeechReader player={daySpeaker} index={v.players.indexOf(daySpeaker)} speech={daySpeech}
+              line={daySpeech === focusSpeech ? focusLine : undefined}
+              prior={waiting ? v.events.slice().reverse().find(e=>e.audience==="public"&&e.type==="speech"&&e.playerId!==daySpeaker.id)?.text : undefined}
+              affect={(god && draft?.emotion) || publicAffect(v,daySpeaker)} replay={replay}
+              motion={motion} clock={replay && daySpeech===focusSpeech ? clock : undefined} playing={advancing}
+              seats={mentions} onSelect={openPlayer} turnKey={speechTurn+":"+daySpeaker.id} showModel={prefs.names}
+              follow={prefs.scroll} onFollow={scroll=>update({scroll})}/>
+            : <div className="moon-reader-empty" role="status"><Icon name="sun" size={34}/><strong>{matchTitle}</strong><p>{matchDetail}</p></div>
+            : <div className="log-scroll" ref={logRef} aria-live="polite">
+            {panelTab === "assessments" && (god || ended) && <AssessmentTimeline snapshots={seeking ? [] : v.assessments ?? []} players={v.players} round={v.round} />}
             {showingLines && <Monologues view={v} god={god} seeking={seeking} tasks={tasks} />}
-            {!showingLines && tab !== "assessments" && !eventList.length && (
+            {!showingLines && panelTab !== "assessments" && !eventList.length && (
               <div className="empty-log">
-                <Icon name={tab === "private" ? "lock" : "book"} size={30} />
+                <Icon name={panelTab === "private" ? "lock" : "book"} size={30} />
                 <p>
-                  {tab === "votes"
+                  {panelTab === "votes"
                     ? "选票还没有揭晓"
-                    : tab === "private"
+                    : panelTab === "private"
                       ? "还没有私密行动"
                       : "还没有公开记录"}
                 </p>
                 <small>行动结束后写在这里</small>
               </div>
             )}
-            {tab !== "assessments" && eventGroups.map((group) => (
+            {panelTab !== "assessments" && eventGroups.map((group) => (
               <section className="log-phase" key={group.key} aria-label={group.title}>
                 <h3 className="log-phase-title">{group.title}<span>{group.events.length} 条</span></h3>
                 {group.events.map((e) => <EventCard key={e.id} event={e} players={v.players} mentions={mentionProps} />)}
               </section>
             ))}
-          </div>
+          </div>}
           <div className="referee">
             <div>
               <span className={"status-light " + (v.running ? "on" : "")} />
@@ -1755,6 +2053,17 @@ function App() {
                 type="button"
                 role="tab"
                 aria-selected={chapter.key === currentChapter}
+                tabIndex={uiV2 && chapter.key!==currentChapter?-1:0}
+                disabled={busy}
+                onKeyDown={event=>{
+                  if(!uiV2||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+                  event.preventDefault();
+                  const tabs=Array.from(event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button[role="tab"]:enabled')??[]);
+                  const index=tabs.indexOf(event.currentTarget);
+                  const target=event.key==="Home"?0:event.key==="End"?tabs.length-1:
+                    (index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;
+                  tabs[target]?.focus();
+                }}
                 className={chapter.key === currentChapter ? "is-current" : ""}
                 onClick={() => void showChapter(chapter.cursor)}
               >
@@ -1778,9 +2087,9 @@ function App() {
         onDismiss={() => setModal(null)} night={dark} busy={busy}
         fullWidth
         maxWidth={false}
-        aria-label={dialogPage === "data" ? "数据管理中心" : dialogPage === "settings" ? "全局设置" : dialogPage === "archive" ? "本机档案" : dialogPage === "recovery" ? "更换席位模型" : dialogPage === "new" ? "对局配置中心" : dialogPage === "rules" ? "完整游戏规则" : dialogPage === "identities" ? "身份图鉴" : dialogPage === "analysis" ? "上帝赛后复盘" : dialogPage === "config" ? "模型接入" : dialogPage === "player" ? selectedPlayer?.name + "的玩家详情" : "剧场详情"}
-        panelClass={(dialogPage === "data" ? " data-dialog" : dialogPage === "settings" ? " settings-dialog" : "") + (dialogPage === "analysis" ? " review-dialog" : "") + (dialogPage === "player" ? " profile-dialog scene-" + scene : "")}
-        width={dialogPage === "data" ? 1040 : dialogPage === "settings" ? 850 : dialogPage === "new" ? 940 : dialogPage === "analysis" ? 980 : dialogPage === "player" ? 680 : dialogPage === "rules" || dialogPage === "identities" ? 820 : 620}
+        aria-label={dialogPage === "data" ? "数据管理中心" : dialogPage === "settings" ? "全局设置" : dialogPage === "archive" ? (uiV2 ? "对局档案" : "本机档案") : dialogPage === "recovery" ? "更换席位模型" : dialogPage === "new" ? "对局配置中心" : dialogPage === "rules" ? "完整游戏规则" : dialogPage === "identities" ? "身份图鉴" : dialogPage === "analysis" ? "上帝赛后复盘" : dialogPage === "config" ? "模型接入" : dialogPage === "player" ? selectedPlayer?.name + "的玩家详情" : "剧场详情"}
+        panelClass={(dialogPage === "data" ? " data-dialog" : dialogPage === "settings" ? " settings-dialog" : "") + (dialogPage === "analysis" ? " review-dialog" + (uiV2 ? " moon-review-dialog" : "") : "") + (dialogPage === "player" ? " profile-dialog scene-" + scene : "") + (dialogPage === "new" && isMoonV2(window.location.search) ? " moon-setup-dialog" : "") + (uiV2 && dialogPage === "archive" ? " moon-archive-dialog" : "")}
+        width={dialogPage === "data" ? 1040 : dialogPage === "settings" ? 850 : dialogPage === "new" ? (isMoonV2(window.location.search) ? 1440 : 940) : dialogPage === "analysis" ? (uiV2 ? undefined : 980) : dialogPage === "player" ? 680 : dialogPage === "rules" || dialogPage === "identities" ? 820 : 620}
         pageKey={dialogPage === "player" ? selected : dialogPage}
       >
         {dialogPage === "identities" && (
@@ -1799,7 +2108,17 @@ function App() {
           </>
         )}
         {dialogPage === "analysis" && (
-          analysis
+          uiV2 ? <ReviewWorkspace key={v.id} gameId={v.id} active={modal==="analysis" && ended} initialEventId={reviewAnchor?.gameId===v.id?reviewAnchor.eventId:undefined} theme={dark?"night":"day"} art={prefs.bust}
+            report={analysis} reportLoading={analysisLoading} reportError={analysisError} onRetryReport={()=>void openAnalysis()}
+            onGenerateVoices={()=>{if(window.confirm("将发起真实模型赛后点评及寄语请求，可能产生费用。确认生成？"))void openAnalysis(true);}}
+            onReturn={()=>setModal(null)}
+            onReplay={(gameId,frame,eventId)=>{
+              if (gameId!==v.id || !ended || modal!=="analysis") return;
+              // Explicit god review -> read-only replay, never a live step.
+              setReviewReturn({gameId,cursor,god,eventId});
+              setPlaying(false);setGod(true);setCursor(frame);setImmersive(false);setModal(null);
+            }}/>
+          : analysis
             ? <PostgameAnalysisReport report={analysis} voices={analysis.voices} />
             : <div className="analysis-loading"><span className="ritual-breath" /><p>正在读取完整存档并整理赛程…</p></div>
         )}
@@ -1849,15 +2168,20 @@ function App() {
         {dialogPage === "data" && <DataCenter {...settings} onConfig={updateConfig} onModels={() => setModal("config")} />}
         {dialogPage === "settings" && <SettingsCenter {...settings} onArchive={openArchive} onData={() => setModal("data")} onModels={() => setModal("config")} onRules={() => setModal("rules")} />}
         {dialogPage === "new" && <MatchSetup restart busy={busy} config={config}
+          moonTheme={isMoonV2(window.location.search) ? (dark ? "night" : "day") : undefined} onCancel={() => setModal(null)} onConfig={updateConfig}
           initial={prefs.restartFrom === "defaults" ? defaultSetup(prefs, !!config?.ready) : { mode: v.mode, size: v.players.length, board: v.board, winRule: v.limits.winRule ?? DEFAULT_WIN_RULE, rounds: v.limits.rounds,
-            calls: v.limits.calls, seats: resizeSeats([], v.players.length) }}
+            calls: v.limits.calls, maxTokens:guard?.policy.tokens,
+            maxCny:guard?.policy.costMicros===undefined?undefined:guard.policy.costMicros/1e6, seats: resizeSeats([], v.players.length) }}
           onApply={requestGame} />}
         {dialogPage === "config" && !config && <p role="status">正在读取模型配置，请确认本机服务已启动。</p>}
         {dialogPage === "config" && config && <ModelConnections config={config} onChange={updateConfig} />}
         {(dialogPage === "archive" || dialogPage === "recovery") && <ArchivePanel
           records={records} results={results} busy={busy} god={god} running={v.running}
+          loadState={uiV2 && dialogPage === "archive" ? archiveLoad : undefined} onRetry={() => void openArchive()}
           direct={dialogPage === "recovery" ? v.id : undefined}
-          onReplay={openReplay} onResume={resumeGame} onConfig={() => setModal("config")} />}
+          moon={uiV2 && dialogPage === "archive" ? { theme: dark ? "night" : "day", active: modal === "archive", returnLabel: "返回剧场",
+            onReturn: () => setModal(null), onToggleTheme: () => update({theme: dark ? "light" : "dark"}), onSettings: () => setModal("settings") } : undefined}
+          memory={archiveMemory} onRemember={setArchiveMemory} onReplay={(id,frame)=>void openReplay(id,frame,"archive")} onResume={resumeGame} onConfig={() => setModal("config")} />}
         {dialogPage === "player" && selectedPlayer && (
           <PlayerProfile key={selectedPlayer.id} mentions={mentionProps} view={v} player={selectedPlayer}
             god={god} replay={replay} seeking={seeking}

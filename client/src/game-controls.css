@@ -160,15 +160,15 @@
 .cinema .camera-choices[hidden] { display:none; }
 @media (prefers-reduced-motion:no-preference) {
   html[data-motion=full] .cinema :where(#theatre-tools,.camera-choices) {
-    opacity:0; transform:translateY(var(--menu-offset,-6px)) scale(.975);
+    opacity:0; transform:translateY(var(--menu-offset,-10px)) scale(.975);
     transform-origin:top right;
-    transition:opacity 130ms ease, transform 160ms ease-out;
+    transition:opacity var(--t-fast, 320ms) var(--ease-soft, cubic-bezier(0.22, 1, 0.36, 1)), transform var(--t-fast, 320ms) var(--ease-glide, cubic-bezier(0.16, 1, 0.3, 1));
     transition-property:opacity, transform, display, overlay;
     transition-behavior:allow-discrete;
   }
   html[data-motion=full] .cinema .camera-tools .camera-choices { transform-origin:top left; }
   html[data-motion=full] .cinema:is(.is-immersive,:has(.replay-banner)) .camera-choices {
-    --menu-offset:6px; transform-origin:bottom right;
+    --menu-offset:10px; transform-origin:bottom right;
   }
   html[data-motion=full] .cinema :is(#theatre-tools:popover-open,.camera-choices:not([hidden])) {
     opacity:1; transform:none;

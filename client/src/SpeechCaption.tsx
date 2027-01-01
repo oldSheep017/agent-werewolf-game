@@ -11,6 +11,7 @@ import { layouts } from "./face-layout";
 import type { Affect } from "./performance";
 import { bustFor, speechExpression, portraits, portraitUrl } from "./portraits";
 import type { View } from "./view-types";
+import { PrivateNightLabel } from "./ui-v2/NightTheatre";
 
 type Props = {
   player: View["players"][number];
@@ -114,4 +115,75 @@ function Thought({prior,kind,style,motion}:{prior?:string;kind:string;style:stri
   const hint=/时间|归纳/.test(style)?"在梳理事情的先后顺序":/证据|谨慎/.test(style)?"在核对刚才的说法":/直接|直率/.test(style)?"准备回应":"在组织语言";
   const message=kind==="human"?"等待对方提交发言":phase===3?"仍在等待响应，可以暂停":kind==="preparing"?"正在准备声音":phase===2&&prior?"上位发言  ·  「"+(Array.from(prior).length>44?"…":"")+Array.from(prior).slice(-44).join("")+"」":phase?hint:"正在整理思路";
   return <p role="status" className="thinking-line" data-motion={motion}><span aria-hidden="true"><i/><i/><i/></span>{message}</p>
+}
+
+/** UI 2.0 reading surface shares the same session speech, playback clock, mention
+ * handlers and waiting animation as the legacy subtitle; it never fetches text. */
+export function DaySpeechReader({player,index,speech,line,prior,replay,seats,onSelect,clock,playing,motion="off",showModel=true,
+  follow,onFollow,turnKey,privateNight=false}: Props & {privateNight?:boolean;showModel?:boolean;follow:boolean;onFollow:(next:boolean)=>void;turnKey:string}) {
+  const elapsed=usePlayhead(clock);
+  const spoken=clock && (playing || elapsed>0) ? clock.script(elapsed) : speech;
+  const scroll=useRef<HTMLDivElement>(null);
+  const automatic=useRef(false);
+  const lastTop=useRef(0);
+  const turn=useRef(turnKey);
+  const previous=useRef({playerId:player.id,text:speech.text});
+  const [held,setHeld]=useState(false);
+  const waiting=["thinking","human","preparing"].includes(speech.kind);
+  const status=waiting ? speech.kind==="human"?"等待发言":speech.kind==="preparing"?"准备发言":"思考中" :
+    speech.previous?"上一段"+(speech.kind==="lastWords"?"遗言":"发言"):
+      replay?"发言回放":speech.live?"发言中":speech.kind==="lastWords"?"遗言":"发言";
+  const progress=clock && playing && motion!=="off" && speech.text.length ? spoken.text.length/speech.text.length : undefined;
+  useLayoutEffect(()=>{
+    const el=scroll.current;
+    if(!el)return;
+    const changed=turn.current!==turnKey;
+    const sameCompletion=changed && previous.current.playerId===player.id && !waiting && speech.previous &&
+      speech.text.startsWith(previous.current.text);
+    previous.current={playerId:player.id,text:speech.text};
+    if(changed){
+      turn.current=turnKey;
+      if(!sameCompletion){
+        setHeld(false);
+        // Resetting the pane is programmatic, not a manual scroll away
+        // from the live speaker. Preserve following across long turns.
+        if(el.scrollTop>0){automatic.current=true;el.scrollTop=0;lastTop.current=el.scrollTop;}
+      }
+    }
+    if(!follow || (held&&(!changed||sameCompletion)) || waiting)return;
+    const max=Math.max(0,el.scrollHeight-el.clientHeight);
+    const top=progress!==undefined ? Math.max(0,Math.min(max,el.scrollHeight*progress-el.clientHeight*.62)) : speech.live ? max : el.scrollTop;
+    if(Math.abs(top-el.scrollTop)>1){automatic.current=true;el.scrollTop=top;lastTop.current=el.scrollTop;}
+  },[speech.text,speech.live,speech.previous,player.id,progress,follow,held,waiting,turnKey]);
+  return <section className="moon-day-reader" aria-label={privateNight?"夜间私密发言":"当前发言"}>
+    {privateNight && <div className="moon-night-action-heading"><span>狼队发言</span><PrivateNightLabel/></div>}
+    <header className="moon-reader-speaker">
+      <button type="button" className="moon-reader-portrait" aria-label={player.name+"的身份卡与记录"} onClick={()=>onSelect(player.id)}>
+        <Avatar name={player.portrait??player.name} agent={player.agent} index={index} color={player.color} />
+      </button>
+      <div className="moon-reader-name"><strong>{String(player.seat??index+1).padStart(2,"0")} {player.name}</strong>{showModel && <small>{agentLabel(player,index)}</small>}</div>
+      <span className="moon-reader-state" data-live={speech.live} role="status"><i aria-hidden="true"/>{status}</span>
+    </header>
+    <div className="moon-reader-scroll" tabIndex={0} ref={scroll} aria-label="发言正文"
+      onScroll={e=>{
+        const el=e.currentTarget;
+        if(automatic.current&&Math.abs(el.scrollTop-lastTop.current)<=1){automatic.current=false;return;}
+        automatic.current=false;
+        if(follow)setHeld(el.scrollHeight-el.scrollTop-el.clientHeight>24);
+      }}>
+      {waiting?<Thought key={speech.kind} prior={prior} kind={speech.kind} style={player.style} motion={motion}/>:
+        <>
+          <div className="moon-reader-text" aria-live={speech.live?"off":"polite"}>
+            <Emphasized text={naturalSeats(speech.text)} mentions={{seats,onSelect}}/>
+            {speech.live&&<i className="stream-caret" aria-hidden="true"/>}
+          </div>
+          {line&&<AsideLine line={line}/>}
+        </>}
+    </div>
+    <footer className="moon-reader-footer">
+      {held&&follow&&<button type="button" className="moon-reader-resume" onClick={()=>{setHeld(false);if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;}}>回到最新发言 ↓</button>}
+      <button type="button" className="moon-follow-toggle" role="switch" aria-checked={follow}
+        onClick={()=>{setHeld(false);onFollow(!follow);}}>自动跟随 <span aria-hidden="true"><i/></span></button>
+    </footer>
+  </section>;
 }

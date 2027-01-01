@@ -14,6 +14,7 @@
     "start": "tsx scripts/dev.ts --production",
     "check": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts tests/*.test.tsx",
+    "test:ui-release": "node --import ./scripts/offline-network-guard.mjs --experimental-sqlite --import tsx --test --test-timeout=20000 --test-skip-pattern='三局离线全流程|真实 HTTP 适配器|the provider routes to assigned|truncated responses never|本地服务分别卡在|actual HTTP adapter|local API projects|real HTTP adapter sends|制作室只接受本机成片' tests/*.test.ts tests/*.test.tsx",
     "test:stability": "node --import tsx --test --test-timeout=20000 tests/request-budget.test.ts tests/admission.test.ts tests/action-matrix.test.ts tests/action-capture.test.ts tests/action-root-causes.test.ts tests/model-quality.test.tsx tests/model-panel.test.tsx tests/model-timeout.test.ts tests/p01-timeouts.test.ts tests/model-stability.test.ts tests/streaming.test.ts tests/session.test.ts tests/recovery.test.tsx",
     "report:stability": "node --import tsx scripts/p0-stability.ts",
     "verify:stability": "npm run verify:engineering && node --import tsx scripts/p0-stability.ts --release",

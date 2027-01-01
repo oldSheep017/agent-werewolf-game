@@ -1,0 +1,386 @@
+/* Phase 4C — one upholstered theatre, not a collection of cards.
+   Only the day/night UI V2 scene mounts data-material. All roles, state,
+   scene and playback controls come from the existing theatre. Each surface
+   uses the same local fabric swatch; changing its base tone changes the
+   light on that plane, rather than stacking a background PNG of a mockup. */
+
+.app.cinema.moon-v2-theatre[data-material] {
+  --cloth-pitch: 720px;
+  --frame-width: clamp(8px, 1.15vw, 19px);
+  --cloth-lighting:
+    radial-gradient(ellipse at 17% 8%, #bfe5bf26 0%, transparent 53%),
+    radial-gradient(ellipse at 5% 93%, #93c49c20 0%, transparent 40%),
+    linear-gradient(125deg, #e2ffe209, #00000024 65%, #00000008);
+  --cloth-layers: var(--cloth-lighting), var(--moon-cloth-texture);
+  --cloth-blends: normal, normal, normal, overlay;
+  background-color: var(--moon-cloth);
+  background-image: var(--cloth-layers);
+  background-size: 100% 100%, 100% 100%, 100% 100%, var(--cloth-pitch) var(--cloth-pitch);
+  background-blend-mode: var(--cloth-blends);
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  color: var(--moon-cloth-ink);
+}
+
+.app.cinema.moon-v2-theatre[data-material="baize"] {
+  --cloth-pitch: 570px;
+  --cloth-lighting:
+    radial-gradient(ellipse at 29% -4%, #96b4e82c 0%, transparent 45%),
+    radial-gradient(ellipse at 5% 94%, #f3c78314 0%, transparent 40%),
+    linear-gradient(125deg, #7487ab12, #0309142e 65%, #07122509);
+}
+
+/* The root stays the common cloth plane. Only changes of surface angle
+   (header, proscenium, reader and control ledge) have a new lighting tone. */
+.app.cinema.moon-v2-theatre[data-material] .film-header {
+  --ink: var(--moon-cloth-ink);
+  --soft-ink: var(--moon-cloth-muted);
+  --edge: color-mix(in srgb,var(--moon-cloth-seam),transparent 50%);
+  min-height: clamp(54px,calc(6.6 * var(--moon-dvh,1dvh)),70px);
+  padding: 5px clamp(12px,1.9vw,30px);
+  background: linear-gradient(180deg,#00000028,#0000000e);
+  color: var(--moon-cloth-ink);
+  border-bottom: 1px solid var(--edge);
+  box-shadow: 0 3px 8px #0b100f32;
+  z-index: 35;
+}
+.app.cinema.moon-v2-theatre[data-material] .film-header h2 { color: var(--moon-cloth-ink); font-weight: 600; }
+.app.cinema.moon-v2-theatre[data-material] :is(.film-header .film-actions,.film-header .film-options,.film-header .back-to-lobby) { color:var(--moon-cloth-ink); }
+.app.cinema.moon-v2-theatre[data-material] .film-header :is(.back-to-lobby small,.film-actions small) { color:var(--moon-cloth-muted); }
+.app.cinema.moon-v2-theatre[data-material] .film-header .back-to-lobby small {
+  padding-left: 12px; margin-left: 3px; border-left:1px solid #fff8df36;
+}
+.app.cinema.moon-v2-theatre[data-material] .theatre-wordmark {
+  /* Preserve the project wordmark and its alpha, add a small warm silhouette
+     highlight so its existing dark lettering remains legible over cloth. */
+  filter: drop-shadow(0 0 1px #fff1d7) drop-shadow(0 0 1px #fff1d7);
+}
+.app.cinema.moon-v2-theatre[data-material] .film-actions .stage-select.MuiInputBase-root {
+  background:var(--moon-surface); color:var(--moon-ink); border-color:var(--moon-edge);
+  --ink:var(--moon-ink);
+}
+.app.cinema.moon-v2-theatre[data-material] .film-actions .stage-select .MuiSelect-icon { color:var(--moon-ink); }
+.app.cinema.moon-v2-theatre[data-material] .film-actions .film-options {
+  --icon-color:var(--moon-cloth-ink); --text-color:var(--moon-cloth-ink);
+  color:var(--moon-cloth-ink);
+}
+.app.cinema.moon-v2-theatre[data-material] .film-actions .film-options:focus-visible { outline:2px solid var(--moon-cloth-focus); }
+.app.cinema.moon-v2-theatre[data-material] .film-header #theatre-tools {
+  --ink:var(--moon-ink);--soft-ink:var(--moon-muted);--edge:var(--moon-edge);
+  background:var(--moon-surface);
+}
+.app.cinema.moon-v2-theatre[data-material] .film-actions .log-toggle {
+  background: transparent; border-color:#fff8df55; color:var(--moon-cloth-ink); box-shadow:none;
+}
+
+/* Stage and seat gallery are constructed as a single continuous upholstered
+   recess. Keep the 56/44 reading layout; don't trade speech space for framing. */
+.app.cinema.moon-v2-theatre[data-material] > .theatre-layout {
+  gap:clamp(8px,1vw,16px);
+  padding:clamp(7px,.calc(9 * var(--moon-dvh,1dvh)),12px) clamp(9px,1.18vw,20px) 5px;
+  min-height:0;
+}
+.app.cinema.moon-v2-theatre[data-material] .theatre-layout .stage-panel {
+  padding:var(--frame-width) var(--frame-width) 6px;
+  color:var(--moon-cloth-ink);
+  background-color:var(--moon-cloth-frame);
+  background-image:
+    radial-gradient(ellipse at 26% 0%,#cfefc626,transparent 63%),
+    linear-gradient(115deg,#ffffff0b,#00000028 67%,#ffffff0b),
+    var(--moon-cloth-texture);
+  background-size:100% 100%,100% 100%,var(--cloth-pitch) var(--cloth-pitch);
+  background-blend-mode:normal,normal,overlay;
+  border:1px solid color-mix(in srgb,var(--moon-cloth-seam),transparent 38%);
+  border-radius:clamp(8px,.9vw,15px);
+  box-shadow:0 3px 9px #00000036,inset 0 1px 0 #ffffff3a,inset 0 -4px 8px #00000024;
+  gap:0;
+}
+.app.cinema.moon-v2-theatre[data-material="baize"] .theatre-layout .stage-panel {
+  background-image:
+    radial-gradient(ellipse at 26% 0%,#acc4f023,transparent 60%),
+    linear-gradient(115deg,#ffffff09,#00000034 67%,#eff6ff08),
+    var(--moon-cloth-texture);
+}
+.app.cinema.moon-v2-theatre[data-material] .stage-panel .arena[data-seats] {
+  width:100%; margin:0; min-height:218px;
+  border:1px solid #111a19a3;
+  border-radius:clamp(5px,.65vw,12px);
+  background-color:var(--moon-cloth-recess);
+  box-shadow:0 1px 0 #ffffef48,0 0 0 1px #ffffff12,0 -3px 7px #06120f49;
+  isolation:isolate;
+}
+.app.cinema.moon-v2-theatre[data-material] .stage-panel .arena[data-seats]::after {
+  /* Ambient occlusion at the actual aperture, no shader over the characters. */
+  content:""; inset:0; z-index:3; opacity:1; mix-blend-mode:normal;
+  box-shadow:inset 0 3px 10px #0b131f55,inset 0 -2px 8px #0a14223d;
+  background:none; pointer-events:none;
+  border-radius:inherit;
+}
+.app.cinema.moon-v2-theatre[data-material] .camera-shot .lens-label {
+  bottom:5%; padding:5px 13px; font-size:clamp(13px,2.35cqh,20px);
+  background:#23362eea; border-color:#d9cba67a; border-radius:7px;
+  box-shadow:0 2px 6px #0c151f55;
+}
+.app.cinema.moon-v2-theatre[data-material] .camera-shot .lens.is-talking .lens-label {
+  color:#fff1e4; background:#713940ef; border-color:#e9b5a787;
+}
+.app.cinema.moon-v2-theatre[data-material] .camera-shot:is(.shot-speaker,.shot-farewell,.shot-fixed,.shot-night-action) .lens-art {
+  inset:14% 8% -1%;
+  filter:drop-shadow(3px 3px 5px #111a2454);
+}
+.app.cinema.moon-v2-theatre[data-material] .shot-duet .lens-art { inset:13% -7% -1%; }
+.app.cinema.moon-night-theatre[data-material] .shot-night-group .lens {
+  flex:1; min-width:0; overflow:visible;
+}
+.app.cinema.moon-night-theatre[data-material] .shot-night-group .lens-art {
+  inset:20% -15% 2%;
+  filter:drop-shadow(3px 4px 5px #080d195c);
+}
+.app.cinema.moon-night-theatre[data-material] .shot-night-group .lens.is-talking { flex:1.18; z-index:2; }
+.app.cinema.moon-night-theatre[data-material] .shot-night-group .lens.is-talking .lens-art { inset:7% -15% -2%; }
+.app.cinema.moon-night-theatre[data-material] .shot-night-group .lens:not(.is-talking) .lens-label {
+  font-size:clamp(11px,1.9cqh,16px); padding:4px 8px; color:#e2e9f2;
+  background:#182637e0; border-color:#8c9cb34a;
+}
+.app.cinema.moon-night-theatre[data-material] .camera-shot::before { filter:brightness(calc(var(--art-light,1) * .86)); }
+.app.cinema.moon-night-theatre[data-material] .camera-shot .lens-label small { line-height:1.2; }
+
+/* This light comes from each alcove's top edge, not from a glowing card
+   border. The whole row shares one recess and one continuous low ledge. */
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-rail {
+  --seat-light: #f9dc8b28;
+  --seat-light-active: #eed58f7a;
+  flex:none; position:relative; isolation:isolate;
+  margin-top:clamp(6px,.75vw,12px);
+  padding:3px 2px 4px;
+  gap:4px 0;
+  border-radius:7px;
+  background-color:var(--moon-cloth-recess);
+  background-image:var(--moon-cloth-texture);
+  background-size:var(--cloth-pitch) var(--cloth-pitch);
+  background-blend-mode:soft-light;
+  box-shadow:inset 0 4px 9px #0000006c,inset 0 0 0 1px #10181055,
+    0 1px 0 #ffffe93c;
+  border:1px solid color-mix(in srgb,var(--moon-cloth-seam),#000 65%);
+}
+.app.cinema.moon-v2-theatre[data-material="baize"] .moon-cast-rail {
+  --seat-light:#ecd3a02b; --seat-light-active:#f3c99869;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat {
+  --seat-pool:var(--seat-light);
+  position:relative; isolation:isolate;
+  color:var(--moon-cloth-ink); border:0; border-radius:0;
+  border-right:1px solid #ffffff15;
+  border-bottom:1px solid #ffffff10;
+  padding:clamp(5px,.calc(72 * var(--moon-dvh,1dvh)),9px) 3px 5px;
+  background:
+    radial-gradient(ellipse 70% 86% at 50% 0%,var(--seat-pool),transparent 72%),
+    linear-gradient(90deg,#00000025,transparent 12%,transparent 88%,#00000025);
+  box-shadow:none;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat::before {
+  content:""; position:absolute; z-index:-1; left:15%; right:15%; top:0; height:3px; pointer-events:none;
+  background:radial-gradient(ellipse, #ffe6b5b2 0%, #ffe6b526 42%, transparent 76%);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-alive=false] { --seat-pool:#b5bdcb0e; }
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-speaker=true] {
+  --seat-pool:var(--seat-light-active);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-active=true]:not([data-speaker=true]) {
+  --seat-pool:#b1bfb338;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat:hover { --seat-pool:#f4e7bf46; }
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat:focus-visible {
+  outline:2px solid var(--moon-cloth-focus); outline-offset:-3px; z-index:3;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat::after {
+  bottom:1px; height:2px; left:12%;right:12%;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-speaker=true]::after { background:#efacaa; }
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-active=true]:not([data-speaker=true])::after {
+  background:var(--moon-cloth-glint);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-figure {
+  min-width:0; position:relative; height:clamp(66px,calc(11.2 * var(--moon-dvh,1dvh)),122px);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-rail[data-count="6"] .moon-cast-figure { height:clamp(84px,calc(15.5 * var(--moon-dvh,1dvh)),152px); }
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-bust {
+  min-height:0; filter:drop-shadow(0 3px 3px #060d163b); object-fit:contain;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-alive=false] .moon-cast-bust {
+  filter:grayscale(1) opacity(.72);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-name {
+  display:block; width:100%; min-height:1.6em;
+  margin-top:2px; padding:3px 1px 0;
+  color:var(--moon-cloth-ink); font-weight:600;
+  background:color-mix(in srgb,var(--moon-cloth-ledge) 48%,transparent);
+  border-radius:2px;
+  box-shadow:inset 0 1px 0 #fff8df19;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-speaker=true] .moon-cast-name { color:#ffe0cb; }
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-named=true] .moon-cast-name { color:var(--moon-cloth-glint); }
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-action {
+  top:3px; left:3px; font-size:10px; line-height:1.3;
+  color:#f8efe2; background:#223024d9; z-index:3;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-seat[data-speaker=true] .moon-cast-action {
+  background:#813e44; color:#fff6e8;
+}
+.app.cinema.moon-v2-theatre[data-material="baize"] .moon-cast-action { background:#25374bd9; }
+.app.cinema.moon-v2-theatre[data-material] .moon-night-seat-status { min-height:13px; }
+.app.cinema.moon-v2-theatre[data-material] .moon-night-badge {
+  color:#ffdda0; font-weight:650; letter-spacing:.02em;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-night-role-card {
+  border-radius:4px; border-color:var(--role-line);
+  box-shadow:0 2px 4px #0000004a; gap:1px; align-self:end;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-night-role-card strong { font-size:clamp(10px,.78vw,12px); }
+.app.cinema.moon-v2-theatre[data-material] .moon-night-role-card img {
+  max-height:calc(clamp(66px,calc(11.2 * var(--moon-dvh,1dvh)),122px) - 20px);
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-cast-out {
+  z-index:2; background:#303744ed; color:#fff; border-color:#929aa6;
+}
+
+/* Reader is a quiet, independent matte writing surface resting ON the cloth.
+   No pronounced fabric pattern behind the words. Keep scroll, all record
+   tabs, selection, clickable mentions and automatic-follow unobstructed. */
+.app.cinema.moon-v2-theatre[data-material] .theatre-layout .chronicle {
+  background-color:var(--moon-surface);
+  background-image:
+    radial-gradient(ellipse at 50% 12%,#fffdfa42,transparent 85%),
+    linear-gradient(145deg,#ffffff13,transparent 55%,#00000004);
+  padding:clamp(7px,calc(1 * var(--moon-dvh,1dvh)),12px) clamp(13px,1.45vw,26px) 4px;
+  border:1px solid var(--moon-edge);
+  border-radius:clamp(7px,.8vw,13px);
+  box-shadow:0 2px 9px #00000036,inset 0 1px 0 #ffffff9c;
+  color:var(--moon-ink);
+}
+.app.cinema.moon-v2-theatre[data-material="baize"] .theatre-layout .chronicle {
+  background-image:radial-gradient(ellipse at 20% 0%,#a5bddb0d,transparent 75%),
+    linear-gradient(145deg,#ffffff06,transparent 55%,#0000000a);
+  box-shadow:0 3px 10px #00000048,inset 0 1px 0 #ffffff1f;
+}
+.app.cinema.moon-v2-theatre[data-material] .chronicle-heading { min-height:26px; padding:0 0 3px; }
+.app.cinema.moon-v2-theatre[data-material] .chronicle-heading h2 { font-size:12px; }
+.app.cinema.moon-v2-theatre[data-material] .chronicle-tabs { min-height:40px; }
+.app.cinema.moon-v2-theatre[data-material] .chronicle-tabs .MuiTab-root {
+  min-height:39px; padding:7px clamp(7px,.9vw,14px);
+}
+.app.cinema.moon-v2-theatre[data-material] .chronicle-tabs .MuiTab-root.Mui-selected {
+  border-radius:6px 6px 0 0;
+}
+.app.cinema.moon-v2-theatre[data-material] .chronicle-tabs .MuiTabs-indicator { background:#bca373; height:2px; }
+.app.cinema.moon-v2-theatre[data-material="baize"] .chronicle-tabs .MuiTabs-indicator { background:var(--moon-private); }
+.app.cinema.moon-v2-theatre[data-material] .moon-reader-speaker {
+  padding:clamp(9px,calc(1.5 * var(--moon-dvh,1dvh)),16px) 0 12px;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-reader-name strong { font-size:clamp(21px,2vw,29px); }
+.app.cinema.moon-v2-theatre[data-material] .moon-reader-name small { font-size:12px; }
+.app.cinema.moon-v2-theatre[data-material] .moon-reader-scroll { padding:2px 7px 14px 0; }
+.app.cinema.moon-v2-theatre[data-material] .moon-reader-text {
+  font-weight:420; line-height:1.85;
+}
+.app.cinema.moon-v2-theatre[data-material] .moon-reader-footer { min-height:36px; }
+.app.cinema.moon-v2-theatre[data-material] .chronicle .referee { padding:5px 0 5px; }
+.app.cinema.moon-v2-theatre[data-material] .stage-panel :is(.scene-caption,.speech-caption,.moon-night-action-reader,.night-ritual) {
+  color:var(--moon-ink); background:var(--moon-surface); border-radius:6px;
+  margin-top:5px;
+}
+.app.cinema.moon-v2-theatre[data-material] .stage-panel .moon-night-action-reader { padding:4px 10px; }
+
+/* The navigation and controls are parts of the table, not a toolbar pasted
+   underneath it. Preserve the existing portal for camera choices and every
+   playback, recovery, budget and export control. */
+.app.cinema.moon-v2-theatre[data-material] > .timeline {
+  color:var(--moon-cloth-ink); background:transparent;
+  padding:0 clamp(9px,1.18vw,20px);
+}
+.app.cinema.moon-v2-theatre[data-material] .chapter-rail button {
+  color:var(--moon-cloth-ink); background:#101d1730; border-color:#fff7e341;
+}
+.app.cinema.moon-v2-theatre[data-material] .chapter-rail button.is-current {
+  color:var(--moon-cloth-console); background:#f1e7cc; border-color:#e7d9b8;
+}
+.app.cinema.moon-v2-theatre[data-material="baize"] .chapter-rail button.is-current {
+  color:#211b29; background:#ded2ed; border-color:#cfc0e1;
+}
+.app.cinema.moon-v2-theatre[data-material][data-scene] > .control-bar {
+  --ink:var(--moon-cloth-ink); --soft-ink:var(--moon-cloth-muted); --room:var(--moon-cloth-recess);
+  --edge:#fef9e339; --key-face:var(--moon-cloth-ledge); --key-text:var(--moon-cloth-ink);
+  --key-icon:var(--moon-cloth-ink); --key-line:#fff5db55; --key-tray:var(--moon-cloth-recess);
+  --key-active:#f1e5c5; --key-active-ink:#283529; --key-focus:var(--moon-cloth-focus);
+  background-color:var(--moon-cloth-console);
+  background-image:linear-gradient(180deg,#ffffff0a,#00000026),var(--moon-cloth-texture);
+  background-size:100% 100%,var(--cloth-pitch) var(--cloth-pitch);
+  background-blend-mode:normal,soft-light;
+  color:var(--moon-cloth-ink); border-top:1px solid #fffaeb36;
+  box-shadow:0 -2px 6px #11191f29;
+  padding:8px clamp(9px,1.18vw,20px);
+}
+.app.cinema.moon-v2-theatre[data-material="baize"][data-scene] > .control-bar {
+  --key-active:#e2d2ee; --key-active-ink:#242032;
+}
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls button,
+.app.cinema.moon-v2-theatre[data-material] .control-bar .timeline-scrub button,
+.app.cinema.moon-v2-theatre[data-material] .moon-camera-host .camera-tools,
+.app.cinema.moon-v2-theatre[data-material] .moon-control-speed .stage-select.MuiInputBase-root {
+  background:color-mix(in srgb,var(--moon-cloth-recess),transparent 36%);
+  border-radius:6px;
+}
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls button.play-action:not(:disabled) { background:var(--key-active); }
+.app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls button:enabled:hover:not(.play-action),
+.app.cinema.moon-v2-theatre[data-material] .control-bar .timeline-scrub button:enabled:hover {
+  background:color-mix(in srgb,var(--moon-cloth-ledge),transparent 30%);
+}
+.app.cinema.moon-v2-theatre[data-material="baize"] .control-bar .timeline-scrub .MuiSlider-root { color:#d8bfeb; }
+.app.cinema.moon-v2-theatre[data-material="baize"] .timeline-scrub .MuiSlider-thumb::before { background:#e6d9ed; }
+.app.cinema.moon-v2-theatre[data-material] .page-footer { color:var(--moon-cloth-muted); padding:3px 12px; }
+
+/* Account for height of the frame and seat register, especially twelve-player
+   2×6 and collapsed reader, instead of forcing overflow into controls. */
+:where(html[data-moon-viewport~="w-min-1001"]) {
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout { min-height:455px; }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout:has(.moon-cast-rail:is([data-count="9"],[data-count="12"])) { min-height:490px; }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout:has(.night-ritual) { min-height:540px; }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout.log-collapsed { min-height:560px; }
+  .app.cinema.moon-v2-theatre[data-material]:has(>.theatre-layout.log-collapsed) { height:auto; min-height:var(--moon-viewport-height,100dvh); }
+}
+:where(html[data-moon-viewport~="w-min-1001"][data-moon-viewport~="h-max-820"]) {
+  .app.cinema.moon-v2-theatre[data-material] { --frame-width:clamp(7px,.72vw,12px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-figure { height:clamp(57px,calc(9.5 * var(--moon-dvh,1dvh)),82px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-rail[data-count="6"] .moon-cast-figure { height:clamp(78px,calc(14.4 * var(--moon-dvh,1dvh)),122px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-night-role-card img { max-height:calc(clamp(57px,calc(9.5 * var(--moon-dvh,1dvh)),82px) - 17px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-seat { padding-top:4px; padding-bottom:3px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-name { padding-top:1px; min-height:1.4em; }
+}
+:where(html[data-moon-viewport~="w-max-1000"]) {
+  .app.cinema.moon-v2-theatre[data-material] { --frame-width:9px; }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout { gap:10px; padding:8px; }
+  .app.cinema.moon-v2-theatre[data-material] .theatre-layout .chronicle { height:clamp(450px,calc(73 * var(--moon-dvh,1dvh)),720px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-figure { height:clamp(70px,12.4vw,118px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-rail[data-count="6"] .moon-cast-figure { height:clamp(78px,15vw,145px); }
+}
+:where(html[data-moon-viewport~="w-max-600"]) {
+  .app.cinema.moon-v2-theatre[data-material] { --frame-width:6px; --cloth-pitch:500px; }
+  .app.cinema.moon-v2-theatre[data-material] .film-header { padding:6px 9px; }
+  .app.cinema.moon-v2-theatre[data-material] > .theatre-layout { padding:7px 6px; }
+  .app.cinema.moon-v2-theatre[data-material] .stage-panel .arena[data-seats] { min-height:195px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-rail { margin-top:6px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-rail[data-count="6"] .moon-cast-figure,
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-figure { height:clamp(59px,16vw,90px); }
+  .app.cinema.moon-v2-theatre[data-material] .moon-night-role-card strong { font-size:9px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-night-role-card img { max-height:calc(clamp(59px,16vw,90px) - 18px); }
+  .app.cinema.moon-night-theatre[data-material] .shot-night-group .lens-label { font-size:10px; padding:3px 4px; }
+  .app.cinema.moon-night-theatre[data-material] .shot-night-group .lens-label small { font-size:9px; }
+  .app.cinema.moon-v2-theatre[data-material] .chronicle-tabs .MuiTab-root { padding-inline:8px; }
+  .app.cinema.moon-v2-theatre[data-material] .moon-reader-speaker { padding-block:8px; }
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .playback-controls button,
+  .app.cinema.moon-v2-theatre[data-material] .control-bar .timeline-scrub button { min-height:38px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .app.cinema.moon-v2-theatre[data-material] .moon-cast-seat,
+  .app.cinema.moon-v2-theatre[data-material] .stage-panel,
+  .app.cinema.moon-v2-theatre[data-material] .chronicle { animation:none!important; transition:none!important; }
+}

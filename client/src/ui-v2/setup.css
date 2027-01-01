@@ -1,0 +1,187 @@
+/* UI 2.0 configuration — the same warm paper / night ink as the theatre lobby.
+   Scope all rules to the new dialog; legacy settings and the live show are untouched. */
+.MuiDialog-paper.theatre-dialog.moon-setup-dialog { max-height: calc(var(--moon-viewport-height,100dvh) - 28px); border-radius: 17px; margin: 14px; }
+.theatre-dialog.moon-setup-dialog > .MuiDialogContent-root.dialog-body { padding: 0; }
+.moon-setup-dialog .dialog-close.MuiIconButton-root { z-index: 8; top: 14px; right: 15px; background: transparent; }
+.moon-setup { color: var(--moon-ink); background: var(--moon-ground); font: 400 14px/1.65 var(--moon-font-body); min-width: 0;
+  display: flex; flex-direction: column; position: relative; isolation: isolate; min-height: min(690px, calc(var(--moon-viewport-height,100dvh) - 28px)); }
+.moon-setup *, .moon-setup *:before, .moon-setup *:after { box-sizing: border-box; }
+.moon-setup :is(h1,h2,p,figure,dl,dd) { margin: 0; }
+.moon-setup :is(button,input,summary) { font: inherit; color: inherit; }
+.moon-setup button { cursor: pointer; transition: background-color 140ms, color 140ms, border-color 140ms; }
+.moon-setup button:disabled { cursor: not-allowed; opacity: .54; }
+.moon-setup :is(button,input,summary):focus-visible { outline: 2px solid var(--moon-focus); outline-offset: 3px; }
+.moon-setup-header { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(125px, 154px); align-items: end; gap: clamp(16px,2.4vw,35px);
+  padding: 22px clamp(22px,3.2vw,50px) 18px; padding-right: max(58px,3.2vw); position: relative; z-index: 5; }
+.moon-setup-header h1 { font: 600 clamp(31px,3.3vw,49px)/1.23 var(--moon-font-display); letter-spacing: -.035em; white-space: nowrap; }
+.moon-setup-header h1::after { content: ""; display: block; width: 96%; height: 3px; background: var(--moon-action); opacity: .75; border-radius: 50%; margin-top: 7px; transform: rotate(-1deg); }
+.moon-setup-link { display: inline-flex; align-items: center; background: transparent; border: 0; padding: 0; color: var(--moon-ink); text-decoration: underline; text-underline-offset: 4px; font-weight: 600 !important; white-space: nowrap; }
+.moon-setup-link:hover:enabled { color: var(--moon-accent); }
+.moon-setup .moon-setup-back { margin-bottom: 5px; text-decoration: none; color: var(--moon-muted); }
+.moon-setup-steps { display: flex; align-items: center; gap: 7px; padding-bottom: 7px; justify-content: center; }
+.moon-setup-steps button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; border: 1px solid var(--moon-edge); border-radius: 100px; padding: 5px clamp(7px,1.05vw,17px); white-space: nowrap; background: transparent; color: var(--moon-muted); line-height: 1.4; font-size: clamp(12px,1.05vw,15px); }
+.moon-setup-steps button[aria-current="step"] { background: var(--moon-action); border-color: var(--moon-action); color: var(--moon-onAction); font-weight: 700; }
+.moon-setup-steps button:not([aria-current]):hover:enabled { border-color: var(--moon-focus); color: var(--moon-ink); }
+.moon-setup-steps button span { font-weight: 700; }
+.moon-setup-presets { position: relative; display: grid; gap: 3px; padding-bottom: 3px; }
+.moon-setup-presets details { font-size: 12px; text-align: right; }
+.moon-setup-presets summary { cursor: pointer; color: var(--moon-muted); }
+.moon-setup-preset-panel { position: absolute; z-index: 10; right: 0; top: 100%; width: 270px; max-width: 75vw; padding: 16px; background: var(--moon-surface); box-shadow: 0 9px 30px #0003; border: 1px solid var(--moon-edge); border-radius: 9px; text-align: left; }
+.moon-setup-preset-panel label { display: grid; gap: 4px; }
+.moon-setup-preset-panel input { width: 100%; background: var(--moon-ground); border: 1px solid var(--moon-edge); border-radius: 5px; padding: 7px; }
+.moon-setup-preset-panel div { display: flex; gap: 7px; margin-top: 9px; }
+.moon-setup-preset-panel button, .moon-setup-small { background: var(--moon-surface); border: 1px solid var(--moon-edge); border-radius: 6px; padding: 5px 11px; white-space: nowrap; }
+.moon-setup-preset-panel p { color: var(--moon-danger); margin-top: 9px; }
+.moon-setup-main { padding: 8px clamp(22px,3.2vw,50px) 24px; flex: 1; min-width: 0; }
+.moon-setup-restart { margin-bottom: 12px!important; color: var(--moon-muted); }
+.moon-setup-grid { display: grid; gap: clamp(22px,3vw,44px); grid-template-columns: minmax(0,1.02fr) minmax(0,1fr); align-items: start; }
+.moon-setup-column { min-width: 0; display: flex; flex-direction: column; gap: 17px; }
+.moon-setup-section { min-width: 0; padding-bottom: 18px; border-bottom: 1px solid var(--moon-edge); display: flex; flex-direction: column; gap: 12px; }
+.moon-setup-section:last-child { border-bottom: 0; padding-bottom: 0; }
+.moon-setup-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.moon-setup-heading h2 { color: var(--moon-ink); font: 600 clamp(20px,1.85vw,27px)/1.35 var(--moon-font-display); position: relative; padding-left: 13px; white-space: nowrap; }
+.moon-setup-heading h2::before { content: ""; width: 5px; height: 75%; position: absolute; top: 12.5%; left: 0; border-radius: 3px; background: var(--moon-action); }
+.moon-setup-heading > span { color: var(--moon-muted); font-size: 12px; }
+.moon-setup-section p, .moon-lineup-note p { color: var(--moon-muted); line-height: 1.65; }
+.moon-setup-segment { display: flex; border: 1px solid var(--moon-edge); border-radius: 8px; overflow: hidden; min-height: 45px; background: var(--moon-surface); }
+.moon-setup-segment button { flex: 1 1 0; min-width: 0; padding: 8px; background: transparent; border: 0; border-right: 1px solid var(--moon-edge); font-weight: 600; font-size: clamp(14px,1.2vw,18px); }
+.moon-setup-segment button:last-child { border-right: 0; }
+.moon-setup-segment button[aria-pressed=true] { background: var(--moon-action); color: var(--moon-onAction); }
+.moon-setup-segment button[aria-pressed=false]:hover:enabled { background: var(--moon-inset); }
+.moon-setup .stage-select.MuiInputBase-root { background: var(--moon-surface); color: var(--moon-ink); border: 1px solid var(--moon-edge); font: 500 14px/1.4 var(--moon-font-body); border-radius: 7px; height: 39px; }
+.moon-setup .stage-select.MuiInputBase-root:hover:not(.Mui-disabled), .moon-setup .stage-select.MuiInputBase-root.Mui-focused { border-color: var(--moon-focus); box-shadow: inset 0 -1px var(--moon-focus); }
+.moon-setup .stage-select.MuiInputBase-root.Mui-error { border-color: var(--moon-danger); box-shadow: inset 0 0 0 1px var(--moon-danger); }
+.moon-setup .stage-select .MuiSelect-icon { color: var(--moon-ink); }
+.moon-setup-rules .moon-setup-section > .stage-select.MuiInputBase-root { height: 49px; font: 600 20px/1.4 var(--moon-font-display); background: var(--moon-inset); }
+.moon-setup-rules .moon-setup-section > .stage-select.MuiInputBase-root .MuiSelect-select { padding-left: 15px; }
+.moon-setup-table { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 2/1; background: var(--moon-inset); border-radius: 10px 10px 2px 2px; }
+.moon-setup-table-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.moon-setup-table::after { content: ""; position: absolute; z-index: 100; pointer-events: none; inset: 0; background: linear-gradient(0deg,var(--moon-ground) 0%,transparent 20%); }
+.moon-setup-table-seats { position: absolute; inset: 0; }
+.moon-setup-table-seat { position: absolute; left: var(--seat-x); top: var(--seat-y); transform: translate(-50%,-100%); display: flex; flex-direction: column; align-items: center; width: 18%; line-height: 1; }
+.moon-setup-table-seat:not(.is-front) { width: 15%; }
+.moon-setup-table-seat img { width: 100%; height: auto; max-height: 95px; object-fit: contain; object-position: bottom; display: block; filter: drop-shadow(0 2px 3px #0005); margin-bottom: -3px; }
+.moon-setup-table.is-lineup { aspect-ratio: 1.6/1; }
+.moon-setup-table.is-lineup .moon-setup-table-art { object-fit: fill; }
+.moon-seat-random { display: grid; place-items: center; background: #172b30bc; color: #fff7e9; border: 1px solid #e6ca92b0; border-radius: 50%; width: clamp(21px,3.15vw,44px); aspect-ratio: 1; font-size: 17px; }
+.moon-seat-number { padding: 4px 8px; border: 1px solid #ad884e; border-radius: 50%; background: #fff0bd; color: #533c24; font: 700 clamp(10px,1vw,14px)/1 var(--moon-font-display); box-shadow: 0 2px 4px #0005; }
+.moon-setup-table figcaption { position: absolute; z-index: 101; bottom: 1px; right: 0; left: 0; text-align: center; color: var(--moon-ink); font-weight: 600; font-size: 12px; text-shadow: 0 0 5px var(--moon-ground); }
+.moon-setup-roster { display: flex; flex-direction: column; gap: 10px; }
+.moon-roster-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.moon-roster-role { display: flex; border: 1px solid var(--moon-edge); border-radius: 8px; overflow: hidden; align-items: stretch; background: var(--moon-surface); min-height: 64px; }
+.moon-roster-role img { width: 55%; min-width: 0; object-fit: cover; object-position: center 36%; height: 70px; display: block; }
+.moon-roster-role div { flex: 1; display: flex; flex-direction: column; text-align: center; align-items: center; justify-content: center; gap: 1px; line-height: 1.4; color: var(--moon-ink); font: 600 clamp(12px,1.05vw,15px)/1.5 var(--moon-font-display); white-space: nowrap; }
+.moon-roster-role strong { font-size: 18px; }
+.moon-setup-lineup { grid-template-columns: minmax(0,1.16fr) minmax(0,1fr); }
+.moon-setup-lineup .moon-setup-column { gap: 9px; }
+.moon-lineup-count { color: var(--moon-muted); }
+.moon-lineup-seats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 16px; grid-auto-flow: column; grid-template-rows: repeat(6,auto); border-top: 1px solid var(--moon-edge); }
+.moon-lineup-seats[data-seat-count="6"] { grid-template-rows: repeat(3,auto); }
+.moon-lineup-seats[data-seat-count="9"] { grid-template-rows: repeat(5,auto); }
+.moon-lineup-seat { display: grid; align-items: center; grid-template-columns: clamp(34px,4vw,60px) 29px minmax(0,1fr); gap: 7px; border-bottom: 1px solid var(--moon-edge); min-width: 0; min-height: 75px; padding: 5px 0; }
+.moon-lineup-portrait { height: 61px; width: 100%; display: grid; align-items: end; justify-items: center; overflow: hidden; }
+.moon-lineup-portrait img { display: block; height: 61px; width: 100%; object-fit: contain; object-position: bottom; }
+.moon-lineup-portrait > span { display: grid; place-items: center; width: 100%; height: 47px; border: 1px dashed var(--moon-edge); border-radius: 50%; color: var(--moon-muted); align-self: center; font-family: var(--moon-font-display); font-size: 21px; }
+.moon-lineup-number { color: var(--moon-ink); background: var(--moon-inset); border: 1px solid var(--moon-edge); font: 600 13px/1.6 var(--moon-font-body); border-radius: 5px; text-align: center; }
+.moon-lineup-controls { min-width: 0; display: grid; gap: 4px; }
+.moon-lineup-controls .stage-select.MuiInputBase-root { height: 31px; font-size: 12px; }
+.moon-lineup-controls .stage-select + .stage-select { color: var(--moon-muted); }
+.moon-lineup-preview .moon-setup-table { margin-top: 3px; }
+.moon-lineup-note { border-top: 1px solid var(--moon-edge); margin-top: 8px; padding-top: 15px; display: grid; gap: 10px; }
+.moon-budget-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 17px; }
+.moon-budget-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--moon-ink); font-weight: 600; }
+.moon-budget-input { display: flex; height: 47px; align-items: stretch; border-radius: 7px; border: 1px solid var(--moon-edge); overflow: hidden; background: var(--moon-surface); }
+.moon-budget-input input { min-width: 0; width: 100%; color: var(--moon-ink); border: 0; outline: none; background: transparent; padding: 7px 11px; font-size: 19px; font-variant-numeric: tabular-nums; }
+.moon-budget-input:focus-within { outline: 2px solid var(--moon-focus); outline-offset: 1px; }
+.moon-budget-input input::placeholder { color: var(--moon-muted); font-size: 14px; opacity: 1; }
+.moon-budget-input > span { display: flex; align-items: center; justify-content: center; min-width: 44px; padding: 0 9px; border-left: 1px solid var(--moon-edge); background: var(--moon-inset); font-size: 13px; white-space: nowrap; }
+.moon-budget-table-scroll { overflow: auto; max-height: 220px; border: 1px solid var(--moon-edge); border-radius: 7px; background: var(--moon-surface); }
+.moon-budget-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+.moon-budget-table :is(th,td) { padding: 7px 9px; border-bottom: 1px solid var(--moon-edge); }
+.moon-budget-table th { position: sticky; top: 0; background: var(--moon-inset); z-index: 1; white-space: nowrap; font-weight: 600; }
+.moon-budget-table tr:last-child td { border-bottom: 0; }
+.moon-budget-table td strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.moon-budget-table td small { display: block; color: var(--moon-muted); font-size: 11px; }
+.moon-budget-table td:not(:first-child) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.moon-budget-demo { font: 600 32px/1.5 var(--moon-font-display)!important; color: var(--moon-good)!important; }
+.moon-budget-demo span { font: 400 14px/1.5 var(--moon-font-body); color: var(--moon-muted); }
+.moon-setup-fee-note { display: flex; gap: 10px; align-items: center; justify-content: space-between; color: var(--moon-muted); font-size: 13px; }
+.moon-budget-warning { color: var(--moon-accent)!important; font-weight: 650; }
+.moon-budget-good { color: var(--moon-good)!important; font-weight: 650; }
+.moon-confirm { position: relative; isolation: isolate; border-left: 1px solid var(--moon-edge); padding-left: clamp(18px,2.2vw,32px); }
+.moon-confirm::before { content: ""; position: absolute; z-index: -1; pointer-events: none; inset: 0 -12px auto 18%; height: 155px; background: linear-gradient(90deg,var(--moon-ground),transparent 65%), linear-gradient(0deg,var(--moon-ground),transparent),var(--confirm-art) center 43%/cover no-repeat; opacity: .52; mask-image: linear-gradient(#000,transparent); }
+.moon-confirm-list { display: grid; }
+.moon-confirm-list div { display: grid; grid-template-columns: minmax(92px,31%) minmax(0,1fr); align-items: start; gap: 10px; border-bottom: 1px solid var(--moon-edge); padding: 7px 0; }
+.moon-confirm-list div:last-child { border-bottom: 0; }
+.moon-confirm-list dt { background: var(--moon-inset); border-radius: 5px; padding: 3px 7px; font-size: 13px; text-align: center; font-weight: 600; }
+.moon-confirm-list dd { padding-top: 3px; font-weight: 500; }
+.moon-fuse ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.moon-fuse li { position: relative; padding-left: 26px; line-height: 1.6; }
+.moon-fuse li::before { position: absolute; content: "✓"; left: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: color-mix(in srgb,var(--moon-good) 17%,var(--moon-surface)); color: var(--moon-good); font-weight: 700; top: 1px; }
+.moon-fuse .moon-fuse-notice { color: var(--moon-accent); background: var(--moon-accentSoft); padding: 9px 12px; border-radius: 7px; font-size: 13px; font-weight: 600; }
+.moon-setup-footer { position: sticky; bottom: 0; z-index: 110; display: flex; align-items: center; justify-content: space-between; gap: 18px; background: var(--moon-ground); border-top: 1px solid var(--moon-edge); padding: 12px clamp(22px,3.2vw,50px); }
+.moon-setup-summary { flex: 1; min-width: 0; }
+.moon-setup-summary strong { font: 600 clamp(15px,1.5vw,21px)/1.35 var(--moon-font-display); display: block; }
+.moon-setup-summary p { color: var(--moon-muted); font-size: 12px; line-height: 1.5; }
+.moon-setup-actions { display: flex; gap: 13px; align-items: center; flex-shrink: 0; }
+.moon-setup-actions button { padding: 10px 15px; min-height: 44px; border-radius: 100px; font: 600 15px/1.4 var(--moon-font-display); white-space: nowrap; }
+.moon-setup-primary { background: var(--moon-action); color: var(--moon-onAction)!important; border: 1px solid var(--moon-action); min-width: 175px; }
+.moon-setup-primary span { margin-left: 9px; }
+.moon-setup-primary:hover:enabled { filter: brightness(1.09); }
+.moon-setup-secondary { border: 0; background: transparent; }
+.moon-setup-secondary:hover:enabled { background: var(--moon-inset); }
+:where(html[data-moon-viewport~="w-max-1100"]) {
+  .moon-setup-header { grid-template-columns: minmax(0,1fr) auto; }
+  .moon-setup-steps { grid-column: 1/-1; grid-row: 2; justify-content: flex-start; padding: 0; }
+  .moon-setup-presets { grid-column: 2; grid-row: 1; min-width: 125px; }
+  .moon-setup-lineup .moon-lineup-seat { grid-template-columns: 34px 23px minmax(0,1fr); gap: 5px; }
+  .moon-roster-role img { height: 62px; }
+}
+:where(html[data-moon-viewport~="w-max-850"]) {
+  .moon-setup-grid { grid-template-columns: 1fr; gap: 22px; }
+  .moon-setup-column { gap: 14px; }
+  .moon-setup-table { max-width: 680px; }
+  .moon-confirm { border-left: 0; border-top: 1px solid var(--moon-edge); padding: 18px 0 0; }
+  .moon-roster-role img { height: 85px; }
+  .moon-setup-lineup .moon-lineup-seat { grid-template-columns: 46px 29px minmax(0,1fr); }
+}
+:where(html[data-moon-viewport~="w-max-520"]) {
+  .MuiDialog-paper.theatre-dialog.moon-setup-dialog { border-radius: 10px; max-height: calc(var(--moon-viewport-height,100dvh) - 16px); margin: 8px; }
+  .moon-setup-header { padding: 15px 44px 13px 15px; gap: 12px 8px; }
+  .moon-setup-header h1 { font-size: 29px; }
+  .moon-setup-presets { min-width: 100px; }
+  .moon-setup-steps { gap: 5px; width: calc(100% + 29px); }
+  .moon-setup-steps button { flex: 1 1 0; min-width: 0; padding: 4px; gap: 4px; min-height: 32px; font-size: 11px; }
+  .moon-setup-main { padding: 8px 15px 20px; }
+  .moon-setup-heading h2 { font-size: 21px; }
+  .moon-setup-heading { gap: 6px; }
+  .moon-roster-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .moon-roster-role img { height: 62px; }
+  .moon-lineup-seats[data-seat-count] { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
+  .moon-setup-lineup .moon-lineup-seat { grid-template-columns: 56px 30px minmax(0,1fr); min-height: 72px; }
+  .moon-lineup-controls .stage-select.MuiInputBase-root { font-size: 13px; }
+  .moon-budget-fields { gap: 10px; }
+  .moon-budget-field { font-size: 12px; }
+  .moon-budget-input input { font-size: 16px; padding: 6px; }
+  .moon-budget-input > span { min-width: 33px; padding: 0 5px; }
+  .moon-budget-table :is(th,td) { padding: 6px; font-size: 12px; }
+  .moon-setup-footer { flex-direction: column; align-items: stretch; gap: 7px; padding: 10px 15px; }
+  .moon-setup-actions { justify-content: flex-end; }
+  .moon-setup-actions button { font-size: 14px; min-height: 40px; padding: 8px 12px; }
+  .moon-setup-primary { min-width: 0; }
+  .moon-setup-fee-note { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .moon-setup button { transition: none; }
+}
+/* A disabled start button must explain the actual blocking condition, especially
+   when an optional monetary ceiling inherits the server policy. */
+.moon-setup-blocker { margin:0 clamp(22px,3.2vw,50px) 12px; padding:12px 15px; display:flex; align-items:center; justify-content:space-between;
+  gap:12px; color:var(--moon-ink); background:color-mix(in srgb,var(--moon-accentSoft) 72%,var(--moon-surface));
+  border:1px solid var(--moon-edge); border-left:4px solid var(--moon-accent); border-radius:7px; }
+.moon-setup-blocker strong { display:block; color:var(--moon-accent); font-size:14px; }
+.moon-setup-blocker p { font-size:12px; overflow-wrap:anywhere; line-height:1.55; }
+.moon-blocker-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; flex-shrink:0; }
+.moon-blocker-actions button { border:1px solid var(--moon-edge); background:var(--moon-surface); border-radius:6px; padding:5px 9px; font-size:12px; font-weight:600; }
+:where(html[data-moon-viewport~="w-max-800"]) { .moon-setup-blocker { align-items:flex-start; flex-direction:column; }.moon-blocker-actions { flex-shrink:1; justify-content:flex-start; } }
+:where(html[data-moon-viewport~="w-max-520"]) { .moon-setup-blocker { margin:0 15px 10px; } }

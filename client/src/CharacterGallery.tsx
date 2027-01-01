@@ -6,6 +6,8 @@ import { characterFields, type CastBook, type Character, type CharacterField } f
 import { api } from "./api";
 import { auditionFrame } from "./audition";
 import { galleryPortrait, portraits } from "./portraits";
+import { CharacterHero, CharacterRail, CharacterWorkspaceHeader, type CharacterWorkspaceNav } from "./ui-v2/CharacterWorkspace";
+import { moonTheatreThemeStyle, theatreMaterials } from "./ui-v2/tokens";
 
 const blank: Character = {
   id: "", voice:"", soul: "", portrait: "", color: "", name: "", tag: "", style: "", likes: "",
@@ -28,16 +30,23 @@ async function preparePortrait(file: File) {
   } finally { bitmap.close(); }
 }
 
-export function CharacterGallery() {
+export function CharacterGallery({ moon }: { moon?: CharacterWorkspaceNav } = {}) {
   const [book, setBook] = useState<CastBook>();
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let ignore = false;
+    setError("");
     api<CastBook>("characters").then(b => { if (!ignore) setBook(b); })
       .catch(e => { if (!ignore) setError(e.message); });
     return () => { ignore = true; };
-  }, []);
-  return book ? <CharacterPages initial={book} /> : <p role="status">{error || "正在翻开人物志…"}</p>;
+  }, [attempt]);
+  if (book && book.people.length) return <CharacterPages initial={book} moon={moon}/>;
+  const message = error || (book ? "暂无人物档案。" : "正在翻开人物志…");
+  return moon ? <section className="cast-book moon-character-workspace" data-moon-theme={moon.theme} data-material={theatreMaterials[moon.theme].material} style={moonTheatreThemeStyle(moon.theme)}>
+    <CharacterWorkspaceHeader nav={moon}/>
+    <div className="moon-character-state"><p role="status">{message}</p>{(error || book) && <button type="button" onClick={() => setAttempt(a => a + 1)}>重试</button>}</div>
+  </section> : <p role="status">{message}</p>;
 }
 
 type Preview = {id:string; text:string; player:HTMLAudioElement; samples?:Float32Array; finished:boolean};
@@ -146,7 +155,7 @@ function VoiceSample({person,catalog,onPreview,animated}:{
   </div>;
 }
 
-export function CharacterPages({ initial }: { initial: CastBook }) {
+export function CharacterPages({ initial, moon }: { initial: CastBook; moon?: CharacterWorkspaceNav }) {
   const top = useRef<HTMLElement>(null);
   const [book, setBook] = useState(initial);
   const [catalog,setCatalog]=useState<VoiceCatalog>();
@@ -173,7 +182,7 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
   const animated=scenic && !draft && !!portrait && portrait!==failedPortrait;
   const active=animated && page==="人物资料" && preview?.id===person.id ? preview : null;
   function edit(value?: Character) {
-    top.current?.scrollIntoView({ block: "start" });
+    if (!moon) top.current?.scrollIntoView({ block: "start" });
     setPage("人物资料");
     setChoice("");setDraft(value); setImage(""); setNotice(""); setError(""); setReset(false);
   }
@@ -194,20 +203,40 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
     catch { setError("无法读取立绘，请选用 10 MB 以内的 PNG、JPG 或 WebP。"); }
     finally { setBusy(false); }
   }
-  return <section className="cast-book" ref={top}>
-    <header>
-      <h2>{draft ? draft.id ? "编辑人物" : "新增人物" : "人物志"}</h2>
-      <small>{book.people.length} 位常驻人物</small>
-      {!draft && <button className="cast-new" onClick={() => edit(blank)}>＋ 新增人物</button>}
-    </header>
-    <div className="cast-spread">
-      <div className={scenic ? "cast-landscape cast-scene" : "cast-landscape"}>
+  function selectPerson(id: string) {
+    setSelected(id); setNotice("");
+    if (!moon) top.current?.scrollIntoView({ block: "start" });
+  }
+  const profile = <Fragment key={person.id}>
+    {moon ? <h4 className="moon-character-section-title">性格与发言习惯</h4> : <strong>{person.tag || "新来的村民"}</strong>}
+    <p aria-label="性格与发言习惯">{person.style}</p>
+    {moon && <section className="moon-character-section">
+      <h4 className="moon-character-section-title">人物关系</h4>
+      <CharacterHistory key={person.id} id={person.id} people={book.people} journal={false}
+        preview={{ onSelect: selectPerson, onRead: () => setPage("人际关系") }}/>
+    </section>}
+    {moon && person.story && <aside className="moon-character-section"><h4 className="moon-character-section-title">角色故事</h4><p>{person.story}</p></aside>}
+    {moon && <h4 className="moon-character-section-title">生活与习惯</h4>}
+    <dl>{(["likes", "dislikes", "habit", "voice"] as const).map(k => person[k] &&
+      <div key={k}><dt>{characterFields[k][0]}</dt><dd>{person[k]}</dd></div>)}</dl>
+    {catalog && catalog.revision===book.revision && <VoiceSample person={person} catalog={catalog} onPreview={setPreview} animated={animated}/>}
+    {!moon && person.story && <aside><h4>{characterFields.story[0]}</h4><p>{person.story}</p></aside>}
+    <details className="cast-soul">
+      <summary>对局人格</summary>
+      <p>{person.soul || "沿用性格与发言习惯。可在编辑档案中补充对局人格。"}</p>
+    </details>
+  </Fragment>;
+  const content = page === "人物资料" ? profile : <CharacterHistory key={person.id} id={person.id} people={book.people} journal={page === "记忆手札"}/>;
+  const spread = <div className="cast-spread">
+      {moon ? <CharacterHero person={person} portrait={portrait !== failedPortrait ? portrait : undefined} onError={() => setFailedPortrait(portrait)}
+        editing={!!draft} meter={active && <AuditionMeter preview={active}/>}/> : <div className={scenic ? "cast-landscape cast-scene" : "cast-landscape"}>
         {portrait && portrait !== failedPortrait
           ? <img key={portrait} onError={() => setFailedPortrait(portrait)} src={portrait} alt={(person.name || "新人物") + "立绘"} />
           : <span>{person.name.slice(0, 1) || "✦"}</span>}
         {!draft && person.quote && <blockquote>{active && <AuditionMeter preview={active}/>}「{person.quote}」</blockquote>}
-      </div>
+      </div>}
       {draft ? <form className="cast-editor" onSubmit={e => { e.preventDefault(); void save(); }}>
+        {moon && <h3 className="moon-character-edit-title">{draft.id ? "编辑人物" : "新增人物"}</h3>}
         <fieldset disabled={busy}>
           {(Object.keys(characterFields) as CharacterField[]).map(key => {
             const [label, max] = characterFields[key];
@@ -244,31 +273,34 @@ export function CharacterPages({ initial }: { initial: CastBook }) {
           </div>
         </fieldset>
       </form> : <article className="cast-bio">
-        <div className="cast-name"><h3>{person.name}</h3><button onClick={() => edit(person)}>编辑档案</button></div>
+        <div className="cast-name"><h3>{moon ? "角色档案" : person.name}</h3><button onClick={() => edit(person)}>编辑档案</button></div>
         <div className="cast-pages" role="group" aria-label="人物档案栏目">
           {["人物资料", "人际关系", "记忆手札"].map(label =>
             <button key={label} aria-pressed={page === label} onClick={() => setPage(label)}>{label}</button>)}
         </div>
-        {page === "人物资料" ? <Fragment key={person.id}>
-        <strong>{person.tag || "新来的村民"}</strong>
-        <p aria-label="性格与发言习惯">{person.style}</p>
-        <dl>{(["likes", "dislikes", "habit", "voice"] as const).map(k => person[k] &&
-          <div key={k}><dt>{characterFields[k][0]}</dt><dd>{person[k]}</dd></div>)}</dl>
-        {catalog && catalog.revision===book.revision && <VoiceSample person={person} catalog={catalog} onPreview={setPreview} animated={animated}/>}
-        {person.story && <aside><h4>{characterFields.story[0]}</h4><p>{person.story}</p></aside>}
-        <details className="cast-soul">
-          <summary>对局人格</summary>
-          <p>{person.soul || "沿用性格与发言习惯。可在编辑档案中补充对局人格。"}</p>
-        </details>
-        </Fragment> : <CharacterHistory key={person.id} id={person.id} people={book.people} journal={page === "记忆手札"} />}
-        {notice && <small role="status">{notice}</small>}
+        {moon ? <div className="moon-character-reading" key={person.id + page} tabIndex={0} aria-label={page}>{content}{notice && <small role="status">{notice}</small>}</div>
+          : <>{content}{notice && <small role="status">{notice}</small>}</>}
       </article>}
-    </div>
+    </div>;
+  return <section className={"cast-book" + (moon ? " moon-character-workspace" : "")} ref={top}
+    data-moon-theme={moon?.theme} data-material={moon && theatreMaterials[moon.theme].material} style={moon && moonTheatreThemeStyle(moon.theme)}>
+    {moon ? <>
+      <CharacterWorkspaceHeader nav={{ ...moon, disabled: moon.disabled || busy }}/>
+      <div className="moon-character-layout">
+        <CharacterRail people={book.people} selected={selected} editing={!!draft} onSelect={selectPerson} onAdd={() => edit(blank)}/>
+        {spread}
+      </div>
+    </> : <><header>
+      <h2>{draft ? draft.id ? "编辑人物" : "新增人物" : "人物志"}</h2>
+      <small>{book.people.length} 位常驻人物</small>
+      {!draft && <button className="cast-new" onClick={() => edit(blank)}>＋ 新增人物</button>}
+    </header>
+    {spread}
     {!draft && <nav aria-label="选择人物">{book.people.map(p => {
       const icon = galleryPortrait(p.portrait);
-      return <button key={p.id} aria-pressed={selected === p.id} onClick={() => { setSelected(p.id); setNotice(""); top.current?.scrollIntoView({ block: "start" }); }}>
+      return <button key={p.id} aria-pressed={selected === p.id} onClick={() => selectPerson(p.id)}>
         {icon ? <img src={icon} alt="" /> : <i>{p.name.slice(0,1)}</i>}<span>{p.name}</span>
       </button>;
-    })}</nav>}
+    })}</nav>}</>}
   </section>;
 }

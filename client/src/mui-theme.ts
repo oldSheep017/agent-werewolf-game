@@ -2,7 +2,7 @@ import { createTheme } from "@mui/material/styles";
 
 import { stage } from "./stage-theme";
 /** Day = warm tabletop club, night = moonlit blue stage. */
-export function theatreTheme(night: boolean, motion = "full") {
+export function theatreTheme(night: boolean, motion = "full", modern = false) {
   const day = !night;
   const floating = {
     fontFamily: stage.body,
@@ -33,6 +33,18 @@ export function theatreTheme(night: boolean, motion = "full") {
           action: { hover: "rgba(38, 57, 86, 0.28)", selected: "rgba(38, 57, 86, 0.40)" },
         },
     shape: { borderRadius: 8 },
+    transitions: modern ? {
+      duration: {
+        shortest: 160, shorter: 220, short: 260, standard: 320,
+        complex: 460, enteringScreen: 460, leavingScreen: 280,
+      },
+      easing: {
+        easeInOut: "cubic-bezier(0.65, 0, 0.35, 1)",
+        easeOut: "cubic-bezier(0.22, 1, 0.36, 1)",
+        easeIn: "cubic-bezier(0.4, 0, 0.7, 0.2)",
+        sharp: "cubic-bezier(0.4, 0, 0.6, 1)",
+      },
+    } : undefined,
     typography: {
       fontFamily: stage.body,
       button: { textTransform: "none", fontWeight: 600, letterSpacing: 0.2 },
@@ -119,11 +131,16 @@ export function theatreTheme(night: boolean, motion = "full") {
       MuiDialog: {
         defaultProps: {
           // Fade the backdrop separately from the panel’s scale transition.
-          slotProps: motion === "full" ? {
+          slotProps: motion === "full" ? modern ? {
+            backdrop: { transitionDuration: { enter: 240, exit: 280 } },
+            transition: { easing: { enter: "cubic-bezier(0.22, 1, 0.36, 1)", exit: "cubic-bezier(0.4, 0, 0.7, 0.2)" } },
+          } : {
             backdrop: { transitionDuration: { enter: 155, exit: 225 } },
             transition: { easing: { enter: "cubic-bezier(.08,1,.15,1)", exit: "cubic-bezier(.75,0,.95,.4)" } },
           } : {},
-          transitionDuration: motion === "off" ? 0 : motion === "simple" ? { enter: 140, exit: 100 } : { enter: 420, exit: 230 },
+          transitionDuration: motion === "off" ? 0 : motion === "simple"
+            ? modern ? { enter: 200, exit: 140 } : { enter: 140, exit: 100 }
+            : modern ? { enter: 460, exit: 280 } : { enter: 420, exit: 230 },
         },
         styleOverrides: {
           root: {
